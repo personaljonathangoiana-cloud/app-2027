@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { requireAdmin, getSettings } from "@/lib/auth";
 import { RevenueChart } from "@/components/charts";
+import QuickSignup from "@/components/quick-signup";
 import { Avatar, StatCard, Trend } from "@/components/ui";
 import {
   money, monthISO, spMidnight, spParts, spDateOf, todayISO, addDaysISO, fmtTime, pctChange, monthLabel, focusLabel, STATUS_LABEL
@@ -97,6 +98,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   return (
     <div className="space-y-5 animate-in">
+      {/* Cadastro rápido de aluno */}
+      <QuickSignup personalName={settings.display_name} savedMessage={settings.quick_signup_message ?? null} />
+
       {/* KPIs */}
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Alunos Ativos" value={String(activeStudents)} trend={studentsTrend} Icon={Users} href="/admin/alunos" />

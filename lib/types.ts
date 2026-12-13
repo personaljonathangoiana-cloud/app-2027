@@ -40,6 +40,7 @@ export type WorkoutSession = {
 export type TrainerSettings = {
   admin_id: string; display_name: string; brand_name: string; brand_subtitle: string; motto: string;
   monthly_goal: number; whatsapp: string | null; hero_image_url: string | null;
+  quick_signup_message?: string | null;
 };
 
 /** O cliente Supabase sem tipos gerados devolve linhas genéricas; esta função tipa o resultado. */

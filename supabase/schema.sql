@@ -353,3 +353,25 @@ create policy "trainer deletes own files" on storage.objects for delete to authe
 -- Limpeza periódica opcional (rode de vez em quando, ou agende com pg_cron):
 -- delete from public.access_attempts where created_at < now() - interval '7 days';
 -- delete from public.student_sessions where expires_at < now() - interval '30 days';
+
+
+-- ---------------------------------------------------------------------------
+-- Cadastro rápido de aluno (link enviado pelo WhatsApp)
+-- ---------------------------------------------------------------------------
+alter table public.trainer_settings add column if not exists quick_signup_message text;
+
+create table if not exists public.student_invites (
+ id uuid primary key default gen_random_uuid(),
+ admin_id uuid not null references auth.users(id) on delete cascade,
+ token_hash text not null unique,
+ phone text not null,
+ created_at timestamptz not null default now(),
+ expires_at timestamptz not null,
+ used_at timestamptz,
+ student_id uuid references public.students(id) on delete set null
+);
+create index if not exists student_invites_admin_idx on public.student_invites(admin_id, created_at desc);
+alter table public.student_invites enable row level security;
+drop policy if exists "admin manages own invites" on public.student_invites;
+create policy "admin manages own invites" on public.student_invites for all
+ using (admin_id = auth.uid()) with check (admin_id = auth.uid());
