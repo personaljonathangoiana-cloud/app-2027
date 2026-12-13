@@ -1,0 +1,88 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: dark; --gold: #D6A84F; }
+* { box-sizing: border-box; }
+html { -webkit-tap-highlight-color: transparent; }
+body {
+  margin: 0; color: #f5f5f5; min-height: 100vh;
+  background:
+    radial-gradient(1200px 500px at 85% -10%, rgba(214,168,79,.10), transparent 60%),
+    radial-gradient(900px 600px at -10% 110%, rgba(214,168,79,.06), transparent 60%),
+    #070707;
+}
+input, select, textarea { color-scheme: dark; }
+::selection { background: rgba(214,168,79,.35); }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: #2a2418; border-radius: 10px; border: 2px solid #070707; }
+::-webkit-scrollbar-track { background: transparent; }
+
+@layer components {
+  .gold-text { color: #E3B85F; }
+  .gold-gradient { background: linear-gradient(135deg, #F3D48B 0%, #D6A84F 35%, #B07A28 65%, #F1CE7A 100%); }
+  .gold-gradient-text {
+    background: linear-gradient(160deg, #F8E2A8 0%, #D6A84F 40%, #9E7128 70%, #F1CE7A 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .gold-border { border-color: rgba(214,168,79,.28); }
+  .muted { color: #a3a3a3; }
+
+  /* Cartões no estilo da referência: preto profundo, borda dourada sutil */
+  .card {
+    position: relative; border-radius: 1rem; border: 1px solid rgba(214,168,79,.16);
+    background: linear-gradient(150deg, #171513 0%, #0e0e0e 45%, #0a0a0a 100%);
+    box-shadow: 0 20px 45px -25px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.03);
+  }
+  .card-glow::before {
+    content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(135deg, rgba(243,212,139,.35), transparent 30%, transparent 70%, rgba(214,168,79,.25));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor; mask-composite: exclude; padding: 1px;
+  }
+  .panel { @apply card; }
+  .card-title { @apply flex items-center gap-2.5 text-[15px] font-semibold text-white; }
+  .icon-tile { @apply grid h-12 w-12 shrink-0 place-items-center rounded-xl text-gold-soft; background: radial-gradient(circle at 30% 20%, rgba(243,212,139,.18), rgba(214,168,79,.05)); border: 1px solid rgba(214,168,79,.2); }
+
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-60; }
+  .btn-gold { @apply btn text-black shadow-gold hover:brightness-110; background: linear-gradient(135deg, #F3D48B 0%, #D6A84F 40%, #B98530 75%, #E9C46F 100%); }
+  .btn-outline { @apply btn border border-gold/60 text-gold-soft hover:bg-gold/10; }
+  .btn-ghost { @apply btn border border-neutral-800 bg-neutral-900/60 text-neutral-200 hover:border-gold/40 hover:text-white; }
+  .btn-danger { @apply btn border border-red-900/70 bg-red-950/40 text-red-300 hover:bg-red-900/40; }
+  .btn-sm { @apply px-3 py-1.5 text-xs rounded-lg; }
+
+  .label { @apply mb-1.5 block text-[11px] font-semibold uppercase tracking-[.12em] text-neutral-400; }
+  .input {
+    @apply w-full rounded-xl border border-neutral-800 bg-black/60 px-3.5 py-2.5 text-sm text-white outline-none transition
+      placeholder:text-neutral-600 focus:border-gold/70 focus:ring-2 focus:ring-gold/20;
+  }
+  textarea.input { @apply min-h-[90px] leading-relaxed; }
+
+  .badge { @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold; }
+  .badge-green { @apply badge border border-emerald-500/30 bg-emerald-500/10 text-emerald-300; }
+  .badge-gold { @apply badge border border-gold/30 bg-gold/10 text-gold-light; }
+  .badge-red { @apply badge border border-red-500/30 bg-red-500/10 text-red-300; }
+  .badge-gray { @apply badge border border-neutral-700 bg-neutral-800/60 text-neutral-300; }
+  .badge-blue { @apply badge border border-sky-500/30 bg-sky-500/10 text-sky-300; }
+
+  .table-wrap { @apply overflow-x-auto; }
+  .table { @apply w-full text-left text-sm; }
+  .table th { @apply whitespace-nowrap border-b border-neutral-800 px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-neutral-500; }
+  .table td { @apply border-b border-neutral-900 px-4 py-3 align-middle; }
+  .table tr:hover td { @apply bg-white/[.015]; }
+
+  .tab { @apply rounded-lg px-3.5 py-2 text-sm font-medium text-neutral-400 transition hover:text-white; }
+  .tab-active { @apply tab bg-gold/15 text-gold-light ring-1 ring-gold/30; }
+
+  .gold-streaks { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  .gold-streaks::before, .gold-streaks::after {
+    content: ""; position: absolute; width: 2px; height: 160%; top: -30%;
+    background: linear-gradient(to bottom, transparent, rgba(243,212,139,.55), transparent);
+    transform: rotate(38deg); filter: blur(.4px);
+  }
+  .gold-streaks::before { right: 22%; box-shadow: 0 0 18px 3px rgba(214,168,79,.25); }
+  .gold-streaks::after { right: 26%; opacity: .45; }
+}
+
+@keyframes fade-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.animate-in { animation: fade-in .35s ease both; }

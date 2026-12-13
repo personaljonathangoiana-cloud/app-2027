@@ -1,0 +1,187 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { requireAdmin } from "@/lib/auth";
+import { flash, intOrNull, isUuid, list, s, sOrNull } from "@/lib/forms";
+import { MUSCLE_IDS } from "@/lib/muscles";
+import { FOCUS_OPTIONS } from "@/lib/format";
+import { STARTER_EXERCISES } from "@/lib/starter-exercises";
+
+/* ------------------------------ Exercícios ------------------------------ */
+function exercisePayload(fd: FormData, adminId: string) {
+  const muscles = (k: string) => list(fd, k).filter(m => MUSCLE_IDS.includes(m));
+  const videoPath = s(fd, "video_path", 300);
+  const videoUrl = s(fd, "video_url", 500);
+  return {
+    name: s(fd, "name", 120),
+    description: sOrNull(fd, "description", 3000),
+    category: sOrNull(fd, "category", 60),
+    equipment: sOrNull(fd, "equipment", 120),
+    primary_muscles: muscles("primary"),
+    secondary_muscles: muscles("secondary"),
+    stabilizer_muscles: muscles("stabilizer"),
+    // Só aceita caminhos dentro da pasta do próprio personal
+    video_path: videoPath && videoPath.startsWith(`${adminId}/`) && !videoPath.includes("..") ? videoPath : null,
+    video_url: /^https:\/\/(www\.)?(youtube\.com|youtu\.be|vimeo\.com|drive\.google\.com|instagram\.com)\//i.test(videoUrl) ? videoUrl : null
+  };
+}
+
+export async function createExercise(fd: FormData) {
+  const { supabase, user } = await requireAdmin();
+  const data = exercisePayload(fd, user.id);
+  if (data.name.length < 2) flash("/admin/treinos/exercicios/novo", "Informe o nome do exercício.", "erro");
+  const { error } = await supabase.from("exercises").insert({ ...data, admin_id: user.id });
+  if (error) flash("/admin/treinos/exercicios/novo", "Erro ao salvar: " + error.message, "erro");
+  revalidatePath("/admin/treinos/exercicios");
+  flash("/admin/treinos/exercicios", `Exercício “${data.name}” cadastrado.`);
+}
+
+export async function updateExercise(id: string, fd: FormData) {
+  const { supabase, user } = await requireAdmin();
+  if (!isUuid(id)) flash("/admin/treinos/exercicios", "Exercício inválido.", "erro");
+  const data = exercisePayload(fd, user.id);
+  const { data: old } = await supabase.from("exercises").select("video_path").eq("id", id).maybeSingle();
+  const { error } = await supabase.from("exercises").update(data).eq("id", id);
+  if (error) flash(`/admin/treinos/exercicios/${id}`, "Erro ao salvar: " + error.message, "erro");
+  if (old?.video_path && old.video_path !== data.video_path) await supabase.storage.from("exercise-videos").remove([old.video_path]);
+  revalidatePath("/admin/treinos/exercicios");
+  flash("/admin/treinos/exercicios", "Exercício atualizado.");
+}
+
+export async function deleteExercise(id: string) {
+  const { supabase } = await requireAdmin();
+  if (!isUuid(id)) flash("/admin/treinos/exercicios", "Exercício inválido.", "erro");
+  const { data: ex } = await supabase.from("exercises").select("video_path").eq("id", id).maybeSingle();
+  const { error } = await supabase.from("exercises").delete().eq("id", id);
+  if (error) {
+    const inUse = error.code === "23503";
+    flash(`/admin/treinos/exercicios/${id}`, inUse ? "Este exercício está em uma ou mais fichas. Remova-o das fichas antes de excluir." : "Erro ao excluir: " + error.message, "erro");
+  }
+  if (ex?.video_path) await supabase.storage.from("exercise-videos").remove([ex.video_path]);
+  revalidatePath("/admin/treinos/exercicios");
+  flash("/admin/treinos/exercicios", "Exercício excluído.");
+}
+
+/** Cadastra uma biblioteca inicial de exercícios comuns (ignora nomes já existentes). */
+export async function seedExercises() {
+  const { supabase, user } = await requireAdmin();
+  const { data } = await supabase.from("exercises").select("name");
+  const existing = new Set((data || []).map((e: { name: string }) => e.name.toLowerCase()));
+  const toInsert = STARTER_EXERCISES.filter(e => !existing.has(e.name.toLowerCase())).map(e => ({ ...e, admin_id: user.id }));
+  if (toInsert.length) {
+    const { error } = await supabase.from("exercises").insert(toInsert);
+    if (error) flash("/admin/treinos/exercicios", "Erro: " + error.message, "erro");
+  }
+  revalidatePath("/admin/treinos/exercicios");
+  flash("/admin/treinos/exercicios", `${toInsert.length} exercícios adicionados à biblioteca.`);
+}
+
+/* -------------------------------- Fichas -------------------------------- */
+const FOCUS_VALUES = FOCUS_OPTIONS.map(f => f.value);
+function planPayload(fd: FormData) {
+  const focus = s(fd, "focus");
+  return {
+    name: s(fd, "name", 80),
+    focus: FOCUS_VALUES.includes(focus) ? focus : "outro",
+    weekday: sOrNull(fd, "weekday", 60),
+    notes: sOrNull(fd, "notes", 3000),
+    sort_order: intOrNull(fd, "sort_order") ?? 0
+  };
+}
+
+export async function createPlan(fd: FormData) {
+  const { supabase, user } = await requireAdmin();
+  const studentId = s(fd, "student_id");
+  if (!isUuid(studentId)) flash("/admin/treinos/fichas/nova", "Selecione o aluno.", "erro");
+  const data = planPayload(fd);
+  if (!data.name) flash(`/admin/treinos/fichas/nova?aluno=${studentId}`, "Dê um nome à ficha (ex.: Treino A).", "erro");
+  const { data: created, error } = await supabase.from("workout_plans").insert({ ...data, student_id: studentId, admin_id: user.id, active: true }).select("id").single();
+  if (error || !created) flash(`/admin/treinos/fichas/nova?aluno=${studentId}`, "Erro: " + (error?.message || ""), "erro");
+  revalidatePath("/admin/treinos");
+  flash(`/admin/treinos/fichas/${created.id}`, "Ficha criada! Agora adicione os exercícios.");
+}
+
+export async function updatePlan(id: string, fd: FormData) {
+  const { supabase } = await requireAdmin();
+  if (!isUuid(id)) flash("/admin/treinos", "Ficha inválida.", "erro");
+  const data = planPayload(fd);
+  const { error } = await supabase.from("workout_plans").update({ ...data, active: s(fd, "active") !== "false" }).eq("id", id);
+  if (error) flash(`/admin/treinos/fichas/${id}`, "Erro: " + error.message, "erro");
+  revalidatePath(`/admin/treinos/fichas/${id}`);
+  flash(`/admin/treinos/fichas/${id}`, "Ficha atualizada.");
+}
+
+export async function deletePlan(id: string) {
+  const { supabase } = await requireAdmin();
+  if (!isUuid(id)) flash("/admin/treinos", "Ficha inválida.", "erro");
+  const { data: plan } = await supabase.from("workout_plans").select("student_id").eq("id", id).maybeSingle();
+  await supabase.from("workout_plans").delete().eq("id", id);
+  revalidatePath("/admin/treinos");
+  flash(plan ? `/admin/alunos/${plan.student_id}` : "/admin/treinos", "Ficha excluída.");
+}
+
+export async function duplicatePlan(id: string, fd: FormData) {
+  const { supabase, user } = await requireAdmin();
+  const target = s(fd, "student_id");
+  if (!isUuid(id) || !isUuid(target)) flash(`/admin/treinos/fichas/${id}`, "Selecione o aluno de destino.", "erro");
+  const { data: plan } = await supabase.from("workout_plans").select("*").eq("id", id).maybeSingle();
+  if (!plan) flash("/admin/treinos", "Ficha não encontrada.", "erro");
+  const { data: created, error } = await supabase.from("workout_plans").insert({
+    admin_id: user.id, student_id: target, name: plan.name, focus: plan.focus, weekday: plan.weekday, notes: plan.notes, sort_order: plan.sort_order, active: true
+  }).select("id").single();
+  if (error || !created) flash(`/admin/treinos/fichas/${id}`, "Erro ao duplicar: " + (error?.message || ""), "erro");
+  const { data: items } = await supabase.from("workout_plan_items").select("exercise_id, sort_order, sets, reps, suggested_load, rest_seconds, instructions").eq("plan_id", id);
+  if (items?.length) await supabase.from("workout_plan_items").insert(items.map((i: Record<string, unknown>) => ({ ...i, plan_id: created.id })));
+  revalidatePath("/admin/treinos");
+  flash(`/admin/treinos/fichas/${created.id}`, "Ficha duplicada. Ajuste o que precisar para o novo aluno.");
+}
+
+function itemPayload(fd: FormData) {
+  return {
+    sets: intOrNull(fd, "sets"),
+    reps: sOrNull(fd, "reps", 40),
+    suggested_load: sOrNull(fd, "suggested_load", 40),
+    rest_seconds: intOrNull(fd, "rest_seconds"),
+    instructions: sOrNull(fd, "instructions", 1000)
+  };
+}
+
+export async function addPlanItem(planId: string, fd: FormData) {
+  const { supabase } = await requireAdmin();
+  const exerciseId = s(fd, "exercise_id");
+  if (!isUuid(planId) || !isUuid(exerciseId)) flash(`/admin/treinos/fichas/${planId}`, "Selecione um exercício.", "erro");
+  const { data: last } = await supabase.from("workout_plan_items").select("sort_order").eq("plan_id", planId).order("sort_order", { ascending: false }).limit(1).maybeSingle();
+  const { error } = await supabase.from("workout_plan_items").insert({ ...itemPayload(fd), plan_id: planId, exercise_id: exerciseId, sort_order: (last?.sort_order ?? -1) + 1 });
+  if (error) flash(`/admin/treinos/fichas/${planId}`, "Erro: " + error.message, "erro");
+  revalidatePath(`/admin/treinos/fichas/${planId}`);
+  flash(`/admin/treinos/fichas/${planId}#adicionar`, "Exercício adicionado.");
+}
+
+export async function updatePlanItem(planId: string, itemId: string, fd: FormData) {
+  const { supabase } = await requireAdmin();
+  if (!isUuid(planId) || !isUuid(itemId)) flash("/admin/treinos", "Item inválido.", "erro");
+  const { error } = await supabase.from("workout_plan_items").update(itemPayload(fd)).eq("id", itemId).eq("plan_id", planId);
+  if (error) flash(`/admin/treinos/fichas/${planId}`, "Erro: " + error.message, "erro");
+  revalidatePath(`/admin/treinos/fichas/${planId}`);
+  flash(`/admin/treinos/fichas/${planId}`, "Exercício atualizado.");
+}
+
+export async function removePlanItem(planId: string, itemId: string) {
+  const { supabase } = await requireAdmin();
+  if (!isUuid(planId) || !isUuid(itemId)) flash("/admin/treinos", "Item inválido.", "erro");
+  await supabase.from("workout_plan_items").delete().eq("id", itemId).eq("plan_id", planId);
+  revalidatePath(`/admin/treinos/fichas/${planId}`);
+  flash(`/admin/treinos/fichas/${planId}`, "Exercício removido da ficha.");
+}
+
+export async function movePlanItem(planId: string, itemId: string, direction: "up" | "down") {
+  const { supabase } = await requireAdmin();
+  if (!isUuid(planId) || !isUuid(itemId)) return;
+  const { data } = await supabase.from("workout_plan_items").select("id, sort_order").eq("plan_id", planId).order("sort_order").order("created_at");
+  const items = (data || []) as { id: string; sort_order: number | null }[];
+  const idx = items.findIndex(i => i.id === itemId);
+  const swap = direction === "up" ? idx - 1 : idx + 1;
+  if (idx < 0 || swap < 0 || swap >= items.length) return;
+  [items[idx], items[swap]] = [items[swap], items[idx]];
+  await Promise.all(items.map((it, i) => it.sort_order === i ? null : supabase.from("workout_plan_items").update({ sort_order: i }).eq("id", it.id)));
+  revalidatePath(`/admin/treinos/fichas/${planId}`);
+}

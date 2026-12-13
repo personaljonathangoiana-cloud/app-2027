@@ -1,0 +1,46 @@
+"use client";
+import { useActionState, useEffect, useState } from "react";
+import { KeyRound, MessageCircle, RefreshCw } from "lucide-react";
+import CopyButton from "@/components/copy-button";
+import { waLink } from "@/lib/format";
+import type { CodeState } from "@/app/admin/alunos/actions";
+
+export default function AccessCodePanel({ action, studentName, phone, hint, hasCode }: {
+  action: (prev: CodeState, fd: FormData) => Promise<CodeState>;
+  studentName: string; phone: string | null; hint: string | null; hasCode: boolean;
+}) {
+  const [state, formAction, pending] = useActionState(action, {});
+  const [origin, setOrigin] = useState("");
+  useEffect(() => setOrigin(window.location.origin), []);
+  const first = studentName.split(" ")[0];
+  const msg = state.code ? `Olá, ${first}! 💪 Seu acesso ao app de treinos está liberado.\n\n🔑 Código: ${state.code}\n📲 Acesse: ${origin}/aluno\n\nDica: depois de entrar, adicione o app à tela inicial do celular.` : "";
+
+  return (
+    <div className="space-y-4">
+      {state.code ? (
+        <div className="rounded-xl border border-gold/40 bg-gold/5 p-4 text-center">
+          <p className="text-xs uppercase tracking-widest text-neutral-400">Novo código de acesso</p>
+          <p className="my-2 select-all font-mono text-2xl font-bold tracking-[.2em] text-gold-light">{state.code}</p>
+          <p className="mb-3 text-xs text-amber-200/80">Anote ou envie agora: por segurança, ele não será exibido novamente.</p>
+          <div className="flex flex-wrap justify-center gap-2">
+            <CopyButton text={state.code} label="Copiar código" />
+            {phone && <a className="btn-gold btn-sm" target="_blank" rel="noreferrer" href={waLink(phone, msg)}><MessageCircle size={14} /> Enviar no WhatsApp</a>}
+            {!phone && <CopyButton text={msg} label="Copiar mensagem" />}
+          </div>
+        </div>
+      ) : (
+        <div className="flex items-center gap-3 rounded-xl border border-neutral-800 bg-black/40 p-4">
+          <KeyRound className="text-gold" size={20} />
+          <p className="text-sm">{hasCode ? <>Código ativo terminado em <b className="font-mono text-gold-light">{hint}</b></> : "Nenhum código ativo. Gere um para liberar o app."}</p>
+        </div>
+      )}
+      {state.error && <p className="text-sm text-red-400">{state.error}</p>}
+      <form action={formAction}>
+        <button disabled={pending} className={hasCode || state.code ? "btn-outline w-full" : "btn-gold w-full"}
+          onClick={e => { if ((hasCode || state.code) && !confirm("Gerar um novo código? O código atual deixará de funcionar.")) e.preventDefault(); }}>
+          <RefreshCw size={15} className={pending ? "animate-spin" : ""} /> {hasCode || state.code ? "Gerar novo código" : "Gerar código de acesso"}
+        </button>
+      </form>
+    </div>
+  );
+}

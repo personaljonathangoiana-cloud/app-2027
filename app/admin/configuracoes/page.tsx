@@ -1,0 +1,63 @@
+import { headers } from "next/headers";
+import { KeyRound, Palette, Smartphone, UserRound } from "lucide-react";
+import { requireAdmin, getSettings } from "@/lib/auth";
+import { PageHeader } from "@/components/ui";
+import { SubmitButton } from "@/components/confirm-button";
+import CopyButton from "@/components/copy-button";
+import HeroUpload from "@/components/hero-upload";
+import { changePassword, saveSettings } from "./actions";
+
+export const metadata = { title: "Configurações" };
+
+export default async function SettingsPage() {
+  const { user } = await requireAdmin();
+  const st = await getSettings();
+  const h = await headers();
+  const host = h.get("x-forwarded-host") || h.get("host") || "";
+  const proto = h.get("x-forwarded-proto") || "https";
+  const studentLink = `${proto}://${host}/aluno`;
+  return (
+    <div className="mx-auto max-w-4xl animate-in">
+      <PageHeader title="Configurações" subtitle="Personalize sua marca e sua conta." />
+      <form action={saveSettings} className="space-y-5">
+        <div className="card space-y-4 p-5 sm:p-6">
+          <h3 className="card-title"><Palette size={18} className="text-gold" /> Marca e painel</h3>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block"><span className="label">Seu nome (saudação “Olá, ...!”)</span><input name="display_name" defaultValue={st.display_name} className="input" /></label>
+            <label className="block"><span className="label">WhatsApp profissional</span><input name="whatsapp" defaultValue={st.whatsapp || ""} className="input" placeholder="(11) 99999-9999" /></label>
+            <label className="block"><span className="label">Nome da marca</span><input name="brand_name" defaultValue={st.brand_name} className="input" /></label>
+            <label className="block"><span className="label">Subtítulo</span><input name="brand_subtitle" defaultValue={st.brand_subtitle} className="input" /></label>
+            <label className="block sm:col-span-2"><span className="label">Frase do banner (a 1ª palavra fica em destaque dourado)</span><input name="motto" defaultValue={st.motto} maxLength={140} className="input" /></label>
+            <label className="block"><span className="label">Meta de faturamento mensal (R$)</span><input name="monthly_goal" inputMode="decimal" defaultValue={String(st.monthly_goal).replace(".", ",")} className="input" /></label>
+          </div>
+          <div><span className="label">Foto do banner do dashboard</span><HeroUpload adminId={user.id} initial={st.hero_image_url} /></div>
+          <div className="flex justify-end"><SubmitButton>Salvar</SubmitButton></div>
+        </div>
+      </form>
+
+      <div className="card mt-5 space-y-3 p-5 sm:p-6">
+        <h3 className="card-title"><Smartphone size={18} className="text-gold" /> Link do app para os alunos</h3>
+        <p className="text-sm text-neutral-400">Envie este link junto com o código de cada aluno. No celular, eles podem instalar o app na tela inicial.</p>
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-neutral-800 bg-black/50 p-3">
+          <code className="flex-1 break-all text-sm text-gold-light">{studentLink}</code>
+          <CopyButton text={studentLink} />
+        </div>
+      </div>
+
+      <div className="mt-5 grid gap-5 md:grid-cols-2">
+        <div className="card space-y-2 p-5 sm:p-6">
+          <h3 className="card-title"><UserRound size={18} className="text-gold" /> Conta</h3>
+          <p className="text-sm text-neutral-400">E-mail de acesso</p>
+          <p className="font-medium">{user.email}</p>
+          <p className="pt-2 text-xs text-neutral-500">Último login: {user.last_sign_in_at ? new Date(user.last_sign_in_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "—"}</p>
+        </div>
+        <form action={changePassword} className="card space-y-3 p-5 sm:p-6">
+          <h3 className="card-title"><KeyRound size={18} className="text-gold" /> Alterar senha</h3>
+          <input name="password" type="password" required minLength={10} autoComplete="new-password" className="input" placeholder="Nova senha (mín. 10 caracteres)" />
+          <input name="password2" type="password" required minLength={10} autoComplete="new-password" className="input" placeholder="Repita a nova senha" />
+          <SubmitButton className="btn-outline w-full">Alterar senha</SubmitButton>
+        </form>
+      </div>
+    </div>
+  );
+}

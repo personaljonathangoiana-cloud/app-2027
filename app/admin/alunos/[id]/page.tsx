@@ -1,0 +1,203 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Pencil, Dumbbell, Wallet, ClipboardList, MessageSquare, Smartphone, Plus, Target, ShieldAlert, History, CalendarDays, MessageCircle } from "lucide-react";
+import { requireAdmin } from "@/lib/auth";
+import { Avatar, PageHeader, StatusBadge } from "@/components/ui";
+import { ConfirmButton } from "@/components/confirm-button";
+import AccessCodePanel from "@/components/access-code-panel";
+import { endSessions, generateCode, revokeAccess } from "../actions";
+import { isUuid } from "@/lib/forms";
+import { fmtDate, focusLabel, money, waLink, todayISO } from "@/lib/format";
+import { row, rows, type Assessment, type Payment, type Student, type WorkoutPlan, type WorkoutSession, type Appointment } from "@/lib/types";
+
+export const metadata = { title: "Aluno" };
+
+export default async function StudentDetail({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!isUuid(id)) notFound();
+  const { supabase } = await requireAdmin();
+  const { data } = await supabase.from("students").select("*").eq("id", id).maybeSingle();
+  const st = row<Student>(data);
+  if (!st) notFound();
+
+  const [codeRes, sessRes, plansRes, paysRes, assessRes, workoutsRes, apptRes, unreadRes] = await Promise.all([
+    supabase.from("student_access_codes").select("code_hint, last_used_at, created_at").eq("student_id", id).eq("active", true).maybeSingle(),
+    supabase.from("student_sessions").select("id, user_agent, last_seen_at").eq("student_id", id).is("revoked_at", null).gt("expires_at", new Date().toISOString()),
+    supabase.from("workout_plans").select("*").eq("student_id", id).order("sort_order").order("name"),
+    supabase.from("payments").select("*").eq("student_id", id).order("due_at", { ascending: false }).limit(6),
+    supabase.from("physical_assessments").select("*").eq("student_id", id).order("assessed_at", { ascending: false }).limit(2),
+    supabase.from("workout_sessions").select("*").eq("student_id", id).order("completed_at", { ascending: false }).limit(8),
+    supabase.from("appointments").select("*").eq("student_id", id).gte("starts_at", new Date().toISOString()).order("starts_at").limit(3),
+    supabase.from("messages").select("id", { count: "exact", head: true }).eq("student_id", id).eq("sender", "student").is("read_at", null)
+  ]);
+  const code = row<{ code_hint: string | null; last_used_at: string | null }>(codeRes.data);
+  const devices = rows<{ id: string; user_agent: string | null; last_seen_at: string }>(sessRes.data);
+  const plans = rows<WorkoutPlan>(plansRes.data);
+  const payments = rows<Payment>(paysRes.data);
+  const assessments = rows<Assessment>(assessRes.data);
+  const workouts = rows<WorkoutSession>(workoutsRes.data);
+  const appts = rows<Appointment>(apptRes.data);
+  const today = todayISO();
+
+  return (
+    <div className="animate-in">
+      <PageHeader title={st.full_name} back="/admin/alunos" actions={<>
+        {st.phone && <a href={waLink(st.phone, `Olá, ${st.full_name.split(" ")[0]}!`)} target="_blank" rel="noreferrer" className="btn-ghost"><MessageCircle size={16} /> WhatsApp</a>}
+        <Link href={`/admin/comunicacao/${id}`} className="btn-ghost"><MessageSquare size={16} /> Mensagens{unreadRes.count ? <span className="rounded-full bg-red-600 px-1.5 text-[10px] text-white">{unreadRes.count}</span> : null}</Link>
+        <Link href={`/admin/alunos/${id}/editar`} className="btn-outline"><Pencil size={16} /> Editar</Link>
+      </>} />
+
+      <div className="grid gap-4 xl:grid-cols-[1fr_380px]">
+        <div className="space-y-4">
+          {/* Resumo */}
+          <div className="card flex flex-wrap items-center gap-5 p-5">
+            <Avatar name={st.full_name} size={68} />
+            <div className="min-w-[200px] flex-1 space-y-1">
+              <div className="flex items-center gap-2"><StatusBadge status={st.status} /><span className="text-xs text-neutral-500">aluno desde {fmtDate(st.start_date)}</span></div>
+              <p className="text-sm text-neutral-300">{[st.phone, st.email].filter(Boolean).join(" · ") || "Sem contato cadastrado"}</p>
+              {st.birth_date && <p className="text-xs text-neutral-500">Nascimento: {fmtDate(st.birth_date)}</p>}
+            </div>
+            <div className="text-right"><p className="text-xs text-neutral-500">Mensalidade</p><p className="font-display text-2xl font-bold">{money(st.monthly_fee, true)}</p>{st.due_day && <p className="text-xs text-neutral-500">vence dia {st.due_day}</p>}</div>
+          </div>
+          {(st.goals || st.restrictions || st.notes) && (
+            <div className="grid gap-4 md:grid-cols-3">
+              {st.goals && <InfoCard Icon={Target} title="Objetivos" text={st.goals} />}
+              {st.restrictions && <InfoCard Icon={ShieldAlert} title="Restrições" text={st.restrictions} warn />}
+              {st.notes && <InfoCard Icon={ClipboardList} title="Observações" text={st.notes} />}
+            </div>
+          )}
+
+          {/* Fichas */}
+          <div className="card p-5">
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="card-title"><Dumbbell size={19} className="text-gold" /> Fichas de treino</h3>
+              <Link href={`/admin/treinos/fichas/nova?aluno=${id}`} className="btn-gold btn-sm"><Plus size={14} /> Nova ficha</Link>
+            </div>
+            {plans.length === 0 ? <p className="py-6 text-center text-sm text-neutral-500">Nenhuma ficha criada para este aluno.</p> : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {plans.map(p => (
+                  <Link key={p.id} href={`/admin/treinos/fichas/${p.id}`} className="rounded-xl border border-neutral-800 bg-black/40 p-4 transition hover:border-gold/40">
+                    <div className="flex items-center justify-between"><p className="font-semibold">{p.name}</p>{p.active ? <span className="badge-green">Ativa</span> : <span className="badge-gray">Inativa</span>}</div>
+                    <p className="mt-1 text-xs text-neutral-400">{focusLabel(p.focus)}{p.weekday ? ` · ${p.weekday}` : ""}</p>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            {/* Histórico de treinos */}
+            <div className="card p-5">
+              <h3 className="card-title mb-3"><History size={19} className="text-gold" /> Treinos realizados</h3>
+              {workouts.length === 0 ? <p className="py-6 text-center text-sm text-neutral-500">O aluno ainda não registrou treinos no app.</p> : (
+                <ul className="divide-y divide-neutral-800 text-sm">
+                  {workouts.map(w => (
+                    <li key={w.id} className="flex items-center justify-between gap-2 py-2.5">
+                      <div><p className="font-medium">{w.plan_name || "Treino"}</p>{w.notes && <p className="line-clamp-1 text-xs text-neutral-500">“{w.notes}”</p>}</div>
+                      <div className="text-right text-xs text-neutral-400">{fmtDate(w.completed_at, { dateStyle: "short", timeStyle: "short" })}{w.effort ? <span className="block">esforço {w.effort}/10</span> : null}</div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            {/* Pagamentos */}
+            <div className="card p-5">
+              <div className="mb-3 flex items-center justify-between">
+                <h3 className="card-title"><Wallet size={19} className="text-gold" /> Pagamentos</h3>
+                <Link href={`/admin/financeiro?aluno=${id}`} className="text-xs text-gold-soft">Ver financeiro</Link>
+              </div>
+              {payments.length === 0 ? <p className="py-6 text-center text-sm text-neutral-500">Nenhum lançamento.</p> : (
+                <ul className="divide-y divide-neutral-800 text-sm">
+                  {payments.map(p => {
+                    const late = p.status === "pending" && !!p.due_at && p.due_at < today;
+                    return (
+                      <li key={p.id} className="flex items-center justify-between py-2.5">
+                        <div><p className="font-medium">{money(p.amount, true)}</p><p className="text-xs text-neutral-500">vence {fmtDate(p.due_at)}</p></div>
+                        <StatusBadge status={late ? "overdue" : p.status} />
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-4">
+          <div className="card card-glow p-5">
+            <h3 className="card-title mb-4"><Smartphone size={19} className="text-gold" /> Acesso ao app</h3>
+            <AccessCodePanel action={generateCode.bind(null, id)} studentName={st.full_name} phone={st.phone} hint={code?.code_hint || null} hasCode={!!code} />
+            {code?.last_used_at && <p className="mt-3 text-xs text-neutral-500">Último login com código: {fmtDate(code.last_used_at, { dateStyle: "short", timeStyle: "short" })}</p>}
+            <div className="mt-4 border-t border-neutral-800 pt-4">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">Aparelhos conectados ({devices.length})</p>
+              {devices.length === 0 ? <p className="text-xs text-neutral-500">Nenhum aparelho conectado.</p> : (
+                <ul className="mb-3 space-y-1 text-xs text-neutral-400">
+                  {devices.map(d => <li key={d.id}>• {deviceName(d.user_agent)} — visto {fmtDate(d.last_seen_at, { dateStyle: "short", timeStyle: "short" })}</li>)}
+                </ul>
+              )}
+              <div className="flex flex-wrap gap-2">
+                {devices.length > 0 && <form action={endSessions.bind(null, id)}><ConfirmButton className="btn-ghost btn-sm" message="Desconectar todos os aparelhos deste aluno? Ele precisará digitar o código novamente.">Desconectar aparelhos</ConfirmButton></form>}
+                {(code || devices.length > 0) && <form action={revokeAccess.bind(null, id)}><ConfirmButton message="Bloquear o acesso? O código será desativado e os aparelhos desconectados.">Bloquear acesso</ConfirmButton></form>}
+              </div>
+            </div>
+          </div>
+
+          <div className="card p-5">
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="card-title"><CalendarDays size={19} className="text-gold" /> Próximas aulas</h3>
+              <Link href={`/admin/agenda?aluno=${id}#nova`} className="text-xs text-gold-soft">Agendar</Link>
+            </div>
+            {appts.length === 0 ? <p className="text-sm text-neutral-500">Sem aulas agendadas.</p> : (
+              <ul className="space-y-2 text-sm">{appts.map(a => <li key={a.id} className="flex justify-between"><span>{fmtDate(a.starts_at, { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span><span className="text-neutral-400">{a.category}</span></li>)}</ul>
+            )}
+          </div>
+
+          <div className="card p-5">
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="card-title"><ClipboardList size={19} className="text-gold" /> Última avaliação</h3>
+              <Link href={`/admin/avaliacoes/nova?aluno=${id}`} className="text-xs text-gold-soft">Nova avaliação</Link>
+            </div>
+            {assessments.length === 0 ? <p className="text-sm text-neutral-500">Nenhuma avaliação registrada.</p> : (
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <Metric label="Peso" value={assessments[0].weight_kg} unit="kg" prev={assessments[1]?.weight_kg} />
+                <Metric label="Gordura" value={assessments[0].body_fat_percent} unit="%" prev={assessments[1]?.body_fat_percent} />
+                <Metric label="Altura" value={assessments[0].height_cm} unit="cm" />
+                <Link href={`/admin/avaliacoes?aluno=${id}`} className="col-span-3 mt-2 text-xs text-gold-soft">Ver histórico completo ({fmtDate(assessments[0].assessed_at)})</Link>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function InfoCard({ Icon, title, text, warn }: { Icon: typeof Target; title: string; text: string; warn?: boolean }) {
+  return (
+    <div className={`card p-4 ${warn ? "!border-amber-700/40" : ""}`}>
+      <p className={`mb-1.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider ${warn ? "text-amber-300" : "text-gold-soft"}`}><Icon size={14} /> {title}</p>
+      <p className="whitespace-pre-line text-sm text-neutral-300">{text}</p>
+    </div>
+  );
+}
+
+function Metric({ label, value, unit, prev }: { label: string; value: number | null; unit: string; prev?: number | null }) {
+  const diff = value != null && prev != null ? Math.round((Number(value) - Number(prev)) * 10) / 10 : null;
+  return (
+    <div className="rounded-xl border border-neutral-800 bg-black/40 p-3">
+      <p className="text-[11px] text-neutral-500">{label}</p>
+      <p className="font-display text-lg font-bold">{value != null ? `${Number(value).toLocaleString("pt-BR")}${unit}` : "—"}</p>
+      {diff !== null && diff !== 0 && <p className={`text-[11px] ${diff < 0 ? "text-emerald-400" : "text-amber-300"}`}>{diff > 0 ? "+" : ""}{diff.toLocaleString("pt-BR")}{unit}</p>}
+    </div>
+  );
+}
+
+function deviceName(ua: string | null) {
+  if (!ua) return "Aparelho";
+  if (/iphone/i.test(ua)) return "iPhone";
+  if (/ipad/i.test(ua)) return "iPad";
+  if (/android/i.test(ua)) return "Android";
+  if (/windows/i.test(ua)) return "Windows";
+  if (/mac os/i.test(ua)) return "Mac";
+  return "Navegador";
+}

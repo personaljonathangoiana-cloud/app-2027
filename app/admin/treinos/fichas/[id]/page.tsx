@@ -1,0 +1,127 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowDown, ArrowUp, Plus, Video, Copy, Trash2, Eye } from "lucide-react";
+import { requireAdmin } from "@/lib/auth";
+import { PageHeader } from "@/components/ui";
+import PlanFields from "@/components/plan-fields";
+import MuscleMap from "@/components/muscle-map";
+import { ConfirmButton, SubmitButton } from "@/components/confirm-button";
+import { addPlanItem, deletePlan, duplicatePlan, movePlanItem, removePlanItem, updatePlan, updatePlanItem } from "../../actions";
+import { isUuid } from "@/lib/forms";
+import { muscleLabel } from "@/lib/muscles";
+import { row, rows, type Exercise, type PlanItem, type WorkoutPlan } from "@/lib/types";
+
+export const metadata = { title: "Editar ficha" };
+
+export default async function PlanEditor({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!isUuid(id)) notFound();
+  const { supabase } = await requireAdmin();
+  const { data } = await supabase.from("workout_plans").select("*, students(full_name)").eq("id", id).maybeSingle();
+  const plan = row<WorkoutPlan & { students: { full_name: string } | null }>(data);
+  if (!plan) notFound();
+  const [itemsRes, exRes, stRes] = await Promise.all([
+    supabase.from("workout_plan_items").select("*, exercises(*)").eq("plan_id", id).order("sort_order").order("created_at"),
+    supabase.from("exercises").select("id, name, category").order("category").order("name"),
+    supabase.from("students").select("id, full_name").eq("status", "active").order("full_name")
+  ]);
+  const items = rows<PlanItem>(itemsRes.data);
+  const exercises = rows<Pick<Exercise, "id" | "name" | "category">>(exRes.data);
+  const students = rows<{ id: string; full_name: string }>(stRes.data).filter(s => s.id !== plan.student_id);
+  const byCat = new Map<string, typeof exercises>();
+  for (const e of exercises) { const k = e.category || "Outros"; byCat.set(k, [...(byCat.get(k) || []), e]); }
+
+  const union = (k: "primary_muscles" | "secondary_muscles" | "stabilizer_muscles") => [...new Set(items.flatMap(i => i.exercises?.[k] || []))];
+  const primary = union("primary_muscles");
+  const secondary = union("secondary_muscles").filter(m => !primary.includes(m));
+  const stabilizer = union("stabilizer_muscles").filter(m => !primary.includes(m) && !secondary.includes(m));
+
+  return (
+    <div className="animate-in">
+      <PageHeader title={plan.name} subtitle={`Ficha de ${plan.students?.full_name || "aluno"}`} back={`/admin/alunos/${plan.student_id}`}
+        actions={<Link href={`/admin/alunos/${plan.student_id}`} className="btn-ghost"><Eye size={16} /> Ver aluno</Link>} />
+
+      <div className="grid gap-5 xl:grid-cols-[1fr_380px]">
+        <div className="space-y-3">
+          {items.length === 0 && <div className="card p-8 text-center text-sm text-neutral-400">Nenhum exercício ainda. Adicione o primeiro abaixo.</div>}
+          {items.map((it, idx) => (
+            <div key={it.id} className="card p-4 sm:p-5">
+              <div className="mb-3 flex items-start gap-3">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg gold-gradient font-display font-bold text-black">{idx + 1}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold">{it.exercises?.name || "Exercício removido"} {(it.exercises?.video_path || it.exercises?.video_url) && <Video size={14} className="ml-1 inline text-gold" />}</p>
+                  <p className="text-xs text-neutral-500">{(it.exercises?.primary_muscles || []).map(muscleLabel).join(", ") || it.exercises?.category || ""}</p>
+                </div>
+                <div className="flex gap-1">
+                  <form action={movePlanItem.bind(null, id, it.id, "up")}><button disabled={idx === 0} className="btn-ghost !p-2 disabled:opacity-30" aria-label="Subir"><ArrowUp size={14} /></button></form>
+                  <form action={movePlanItem.bind(null, id, it.id, "down")}><button disabled={idx === items.length - 1} className="btn-ghost !p-2 disabled:opacity-30" aria-label="Descer"><ArrowDown size={14} /></button></form>
+                  <form action={removePlanItem.bind(null, id, it.id)}><ConfirmButton className="btn-danger !p-2" message="Remover este exercício da ficha?"><Trash2 size={14} /></ConfirmButton></form>
+                </div>
+              </div>
+              <form action={updatePlanItem.bind(null, id, it.id)} className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <ItemFields item={it} />
+                <div className="col-span-2 flex justify-end sm:col-span-4"><SubmitButton className="btn-ghost btn-sm" pendingText="Salvando...">Salvar</SubmitButton></div>
+              </form>
+            </div>
+          ))}
+
+          <form id="adicionar" action={addPlanItem.bind(null, id)} className="card card-glow scroll-mt-24 space-y-4 p-5">
+            <h3 className="card-title"><Plus size={18} className="text-gold" /> Adicionar exercício</h3>
+            {exercises.length === 0 ? (
+              <p className="text-sm text-neutral-400">Sua biblioteca está vazia. <Link className="text-gold-soft" href="/admin/treinos/exercicios">Cadastre exercícios</Link> primeiro.</p>
+            ) : (
+              <>
+                <select name="exercise_id" required defaultValue="" className="input">
+                  <option value="" disabled>Escolha o exercício</option>
+                  {[...byCat.entries()].map(([cat, list]) => (
+                    <optgroup key={cat} label={cat}>{list.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}</optgroup>
+                  ))}
+                </select>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4"><ItemFields /></div>
+                <div className="flex justify-end"><SubmitButton pendingText="Adicionando..."><Plus size={16} /> Adicionar à ficha</SubmitButton></div>
+              </>
+            )}
+          </form>
+        </div>
+
+        <div className="space-y-4">
+          <div className="card p-5">
+            <h3 className="card-title mb-3">Músculos trabalhados na ficha</h3>
+            <MuscleMap primary={primary} secondary={secondary} stabilizer={stabilizer} showLegend />
+          </div>
+          <form action={updatePlan.bind(null, id)} className="card space-y-4 p-5">
+            <h3 className="card-title">Configurações da ficha</h3>
+            <PlanFields plan={plan} />
+            <label className="block"><span className="label">Status</span>
+              <select name="active" defaultValue={plan.active === false ? "false" : "true"} className="input"><option value="true">Ativa (aparece para o aluno)</option><option value="false">Inativa (oculta)</option></select>
+            </label>
+            <SubmitButton className="btn-gold w-full">Salvar ficha</SubmitButton>
+          </form>
+          {students.length > 0 && (
+            <form action={duplicatePlan.bind(null, id)} className="card space-y-3 p-5">
+              <h3 className="card-title"><Copy size={17} className="text-gold" /> Duplicar para outro aluno</h3>
+              <select name="student_id" required defaultValue="" className="input"><option value="" disabled>Selecione o aluno</option>{students.map(s => <option key={s.id} value={s.id}>{s.full_name}</option>)}</select>
+              <SubmitButton className="btn-outline w-full" pendingText="Duplicando...">Duplicar ficha</SubmitButton>
+            </form>
+          )}
+          <form action={deletePlan.bind(null, id)} className="card flex items-center justify-between p-5">
+            <span className="text-sm text-neutral-400">Excluir esta ficha</span>
+            <ConfirmButton message="Excluir esta ficha? O histórico de treinos do aluno é mantido.">Excluir</ConfirmButton>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ItemFields({ item }: { item?: PlanItem }) {
+  return (
+    <>
+      <label className="block"><span className="label">Séries</span><input name="sets" type="number" min={1} max={20} defaultValue={item?.sets ?? 3} className="input" /></label>
+      <label className="block"><span className="label">Repetições</span><input name="reps" defaultValue={item?.reps ?? "10-12"} className="input" placeholder="10-12 / 30s" /></label>
+      <label className="block"><span className="label">Carga</span><input name="suggested_load" defaultValue={item?.suggested_load ?? ""} className="input" placeholder="20 kg" /></label>
+      <label className="block"><span className="label">Descanso (s)</span><input name="rest_seconds" type="number" min={0} max={600} step={5} defaultValue={item?.rest_seconds ?? 60} className="input" /></label>
+      <label className="col-span-2 block sm:col-span-4"><span className="label">Instruções para o aluno</span><input name="instructions" defaultValue={item?.instructions ?? ""} className="input" placeholder="Ex.: cadência lenta na descida, drop-set na última série" /></label>
+    </>
+  );
+}
