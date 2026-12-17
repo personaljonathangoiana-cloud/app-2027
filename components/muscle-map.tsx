@@ -1,70 +1,27 @@
-import { MUSCLES, ROLE_COLORS, ROLE_LABELS, type MuscleRole } from "@/lib/muscles";
+"use client";
+import { useEffect, useId, useMemo, useState } from "react";
+import { MUSCLES, ROLE_LABELS, type MuscleRole } from "@/lib/muscles";
+import { BODY_ANCHORS, BODY_H, BODY_PATHS, BODY_W, type ViewKey } from "@/components/muscle-map-data";
 
-type Shape =
-  | { kind: "ellipse"; cx: number; cy: number; rx: number; ry: number; rot?: number }
-  | { kind: "path"; d: string }
-  | { kind: "rect"; x: number; y: number; w: number; h: number; r: number };
+type Gender = "m" | "f";
+type Side = "f" | "b";
 
-const mirrorE = (cx: number, cy: number, rx: number, ry: number, rot = 0): Shape[] => [
-  { kind: "ellipse", cx, cy, rx, ry, rot }, { kind: "ellipse", cx: 200 - cx, cy, rx, ry, rot: -rot }
-];
+/** Músculos ativados em vermelho (principal forte, secundário suave); estabilizador só com contorno tracejado. */
+const ROLE_OPACITY: Record<MuscleRole, number> = { primary: 1, secondary: 0.6, stabilizer: 0 };
+const ROLE_DOT: Record<MuscleRole, string> = { primary: "#EF4444", secondary: "#F28B82", stabilizer: "transparent" };
+const GOLD = "#D6A84F";
+const STORAGE_KEY = "jg-muscle-gender";
 
-/** Regiões musculares desenhadas sobre a silhueta (coordenadas 0–200 x 0–400). */
-const FRONT: Record<string, Shape[]> = {
-  deltoides: mirrorE(58, 87, 11, 12),
-  peitoral: [
-    { kind: "path", d: "M99 82 Q80 77 67 90 Q66 112 82 120 Q96 123 99 114 Z" },
-    { kind: "path", d: "M101 82 Q120 77 133 90 Q134 112 118 120 Q104 123 101 114 Z" }
-  ],
-  biceps: mirrorE(50, 124, 8, 20, 10),
-  antebracos: mirrorE(40, 192, 7, 22, 7),
-  abdomen: [{ kind: "rect", x: 89, y: 126, w: 22, h: 68, r: 7 }],
-  obliquos: mirrorE(79, 162, 6, 26),
-  quadriceps: mirrorE(84, 268, 12, 34, 1),
-  adutores: mirrorE(95, 246, 4.5, 17),
-  panturrilhas: mirrorE(84, 336, 7, 22)
-};
-const BACK: Record<string, Shape[]> = {
-  trapezio: [{ kind: "path", d: "M100 54 L121 76 L109 126 L100 134 L91 126 L79 76 Z" }],
-  deltoides: mirrorE(58, 87, 11, 12),
-  dorsais: [
-    { kind: "path", d: "M86 102 Q69 108 70 130 Q75 158 92 172 L96 138 Z" },
-    { kind: "path", d: "M114 102 Q131 108 130 130 Q125 158 108 172 L104 138 Z" }
-  ],
-  triceps: mirrorE(50, 124, 8, 20, 10),
-  antebracos: mirrorE(40, 192, 7, 22, 7),
-  lombar: [{ kind: "rect", x: 89, y: 168, w: 22, h: 32, r: 7 }],
-  abdutores: mirrorE(75, 211, 5.5, 10),
-  gluteos: mirrorE(88, 222, 13, 15),
-  posteriores: mirrorE(85, 274, 11, 30, 1),
-  panturrilhas: mirrorE(84, 332, 10, 22)
+const SHORT: Record<string, string> = {
+  peitoral: "PEITORAL", deltoides: "OMBROS", biceps: "BÍCEPS", triceps: "TRÍCEPS", antebracos: "ANTEBRAÇO", trapezio: "TRAPÉZIO",
+  dorsais: "DORSAIS", lombar: "LOMBAR", abdomen: "ABDÔMEN", obliquos: "OBLÍQUOS", gluteos: "GLÚTEOS", abdutores: "GLÚTEO MÉDIO",
+  quadriceps: "QUADRÍCEPS", posteriores: "POSTERIORES", adutores: "ADUTORES", panturrilhas: "PANTURRILHA"
 };
 
-function Silhouette() {
-  const c = "#1b1b1b";
-  return (
-    <g>
-      <circle cx="100" cy="32" r="18" fill={c} />
-      <rect x="92" y="46" width="16" height="16" rx="4" fill={c} />
-      <path d="M62 72 Q100 60 138 72 L146 94 L132 150 L125 206 L75 206 L68 150 L54 94 Z" fill={c} />
-      <path d="M75 200 L125 200 L130 238 L70 238 Z" fill={c} />
-      <g stroke={c} strokeLinecap="round" fill="none">
-        <path d="M56 86 L44 160" strokeWidth="22" /><path d="M144 86 L156 160" strokeWidth="22" />
-        <path d="M44 160 L36 226" strokeWidth="17" /><path d="M156 160 L164 226" strokeWidth="17" />
-        <path d="M85 226 L84 306" strokeWidth="30" /><path d="M115 226 L116 306" strokeWidth="30" />
-        <path d="M84 306 L84 374" strokeWidth="20" /><path d="M116 306 L116 374" strokeWidth="20" />
-      </g>
-      <circle cx="35" cy="236" r="8" fill={c} /><circle cx="165" cy="236" r="8" fill={c} />
-      <ellipse cx="81" cy="384" rx="12" ry="6" fill={c} /><ellipse cx="119" cy="384" rx="12" ry="6" fill={c} />
-    </g>
-  );
-}
-
-function ShapeEl({ s, fill, stroke }: { s: Shape; fill: string; stroke: string }) {
-  if (s.kind === "ellipse") return <ellipse cx={s.cx} cy={s.cy} rx={s.rx} ry={s.ry} transform={s.rot ? `rotate(${s.rot} ${s.cx} ${s.cy})` : undefined} fill={fill} stroke={stroke} strokeWidth="1" />;
-  if (s.kind === "rect") return <rect x={s.x} y={s.y} width={s.w} height={s.h} rx={s.r} fill={fill} stroke={stroke} strokeWidth="1" />;
-  return <path d={s.d} fill={fill} stroke={stroke} strokeWidth="1" />;
-}
+const VW = 860;                    // largura total do desenho (corpo no centro, etiquetas nas laterais)
+const OFF = (VW - BODY_W) / 2;     // deslocamento do corpo
+const PILL_H = 40;
+const GAP = 56;
 
 export type MuscleMapProps = {
   primary?: string[] | null;
@@ -73,37 +30,77 @@ export type MuscleMapProps = {
   onMuscleClick?: (id: string) => void;
   showLegend?: boolean;
   className?: string;
+  /** Força o modelo masculino ou feminino. Sem isso, o usuário escolhe pelos botões. */
+  gender?: Gender;
 };
 
-export default function MuscleMap({ primary, secondary, stabilizer, onMuscleClick, showLegend = true, className = "" }: MuscleMapProps) {
+type Callout = { id: string; role: MuscleRole; text: string; ax: number; ay: number; side: "L" | "R"; y: number; w: number };
+
+function Segmented<T extends string>({ value, onChange, items, label }: { value: T; onChange: (v: T) => void; items: { key: T; label: string }[]; label: string }) {
+  return (
+    <div className="inline-flex rounded-full border border-gold/40 bg-black/60 p-0.5" role="group" aria-label={label}>
+      {items.map(it => (
+        <button key={it.key} type="button" onClick={() => onChange(it.key)} aria-pressed={value === it.key}
+          className={`rounded-full px-3.5 py-1 text-[12px] font-semibold transition ${value === it.key ? "bg-gold-soft text-black" : "text-neutral-200 hover:text-gold-light"}`}>
+          {it.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export default function MuscleMap({ primary, secondary, stabilizer, onMuscleClick, showLegend = true, className = "", gender }: MuscleMapProps) {
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const [chosen, setChosen] = useState<Gender>("m");
+  useEffect(() => {
+    if (gender) return;
+    try { const s = window.localStorage.getItem(STORAGE_KEY); if (s === "m" || s === "f") setChosen(s); } catch { /* sem armazenamento */ }
+  }, [gender]);
+  const current: Gender = gender ?? chosen;
+  const choose = (g: Gender) => { setChosen(g); try { window.localStorage.setItem(STORAGE_KEY, g); } catch { /* sem armazenamento */ } };
+
   const roleOf = (id: string): MuscleRole | null =>
     primary?.includes(id) ? "primary" : secondary?.includes(id) ? "secondary" : stabilizer?.includes(id) ? "stabilizer" : null;
   const label = (id: string) => MUSCLES.find(m => m.id === id)?.label || id;
 
-  const renderView = (map: Record<string, Shape[]>, offsetX: number) => (
-    <g transform={`translate(${offsetX} 0)`}>
-      <Silhouette />
-      {Object.entries(map).map(([id, shapes]) => {
-        const role = roleOf(id);
-        const fill = role ? ROLE_COLORS[role] : "#2b2b2b";
-        const stroke = role ? "rgba(255,255,255,.35)" : "#3a3a3a";
-        return (
-          <g key={id} onClick={onMuscleClick ? () => onMuscleClick(id) : undefined}
-            style={{ cursor: onMuscleClick ? "pointer" : "default", filter: role ? `drop-shadow(0 0 4px ${fill})` : undefined }}
-            opacity={role ? 0.92 : 1}>
-            <title>{`${label(id)}${role ? ` — ${ROLE_LABELS[role]}` : ""}`}</title>
-            {shapes.map((s, i) => <ShapeEl key={i} s={s} fill={fill} stroke={stroke} />)}
-          </g>
-        );
-      })}
-      {/* detalhes do abdômen (decorativos) */}
-      {map === FRONT && (
-        <g stroke="rgba(0,0,0,.45)" strokeWidth="1.2" pointerEvents="none">
-          <line x1="100" y1="128" x2="100" y2="192" /><line x1="90" y1="148" x2="110" y2="148" /><line x1="90" y1="170" x2="110" y2="170" />
-        </g>
-      )}
-    </g>
-  );
+  const countIn = (side: Side) => Object.keys(BODY_PATHS[`m${side}` as ViewKey]).filter(id => roleOf(id)).length;
+  const [side, setSide] = useState<Side>(() => (countIn("f") === 0 && countIn("b") > 0 ? "b" : "f"));
+  const key = `${current}${side}` as ViewKey;
+  const paths = BODY_PATHS[key];
+
+  const callouts = useMemo<Callout[]>(() => {
+    const cx = VW / 2;
+    const items = Object.keys(paths).map(id => ({ id, role: roleOf(id) })).filter((x): x is { id: string; role: MuscleRole } => !!x.role)
+      .map(x => ({ ...x, pts: (BODY_ANCHORS[key][x.id] || []).map(([px, py]) => [px + OFF, py] as [number, number]) }))
+      .filter(x => x.pts.length)
+      .sort((a, b) => a.pts[0][1] - b.pts[0][1]);
+    const count = { L: 0, R: 0 };
+    const out: Callout[] = [];
+    for (const it of items) {
+      const cands = it.pts.map(p => ({ p, s: (p[0] < cx - 20 ? "L" : p[0] > cx + 20 ? "R" : null) as "L" | "R" | null }));
+      const sided = cands.filter(c => c.s);
+      let pick: { p: [number, number]; s: "L" | "R" };
+      if (sided.length) {
+        const best = sided.reduce((a, b) => (count[b.s as "L" | "R"] < count[a.s as "L" | "R"] ? b : a));
+        pick = { p: best.p, s: best.s as "L" | "R" };
+      } else {
+        const s: "L" | "R" = count.L <= count.R ? "L" : "R";
+        pick = { p: cands[0].p, s };
+      }
+      count[pick.s]++;
+      const text = SHORT[it.id] || label(it.id).toUpperCase();
+      out.push({ id: it.id, role: it.role, text, ax: pick.p[0], ay: pick.p[1], side: pick.s, y: pick.p[1], w: 34 + text.length * 12.6 });
+    }
+    for (const s of ["L", "R"] as const) {
+      let prev = 10 + PILL_H / 2 - GAP;
+      for (const c of out.filter(o => o.side === s).sort((a, b) => a.y - b.y)) { c.y = Math.max(c.y, prev + GAP); prev = c.y; }
+      const arr = out.filter(o => o.side === s).sort((a, b) => b.y - a.y);
+      let next = BODY_H - 10 - PILL_H / 2 + GAP;
+      for (const c of arr) { c.y = Math.min(c.y, next - GAP); next = c.y; }
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, primary, secondary, stabilizer]);
 
   const active = (["primary", "secondary", "stabilizer"] as MuscleRole[])
     .map(r => ({ r, ids: (r === "primary" ? primary : r === "secondary" ? secondary : stabilizer) || [] }))
@@ -111,25 +108,62 @@ export default function MuscleMap({ primary, secondary, stabilizer, onMuscleClic
 
   return (
     <div className={className}>
-      <svg viewBox="0 0 400 412" className="mx-auto w-full max-w-[420px]" role="img" aria-label="Mapa muscular: frente e costas">
-        {renderView(FRONT, 0)}
-        {renderView(BACK, 200)}
-        <text x="100" y="408" textAnchor="middle" fill="#8a8a8a" fontSize="11" letterSpacing="2">FRENTE</text>
-        <text x="300" y="408" textAnchor="middle" fill="#8a8a8a" fontSize="11" letterSpacing="2">COSTAS</text>
+      <div className="mb-3 flex flex-wrap items-center justify-center gap-2">
+        {!gender && <Segmented value={current} onChange={choose} label="Modelo do corpo" items={[{ key: "m", label: "Masculino" }, { key: "f", label: "Feminino" }]} />}
+        <Segmented value={side} onChange={setSide} label="Lado do corpo" items={[{ key: "f", label: "Frente" }, { key: "b", label: "Costas" }]} />
+      </div>
+      <svg viewBox={`0 0 ${VW} ${BODY_H}`} className="mx-auto w-full max-w-[560px]" role="img" aria-label={`Mapa muscular: ${side === "f" ? "frente" : "costas"}`}>
+        <defs>
+          {Object.entries(paths).map(([id, d]) => <clipPath key={id} id={`${uid}-${id}`}><path d={d} /></clipPath>)}
+        </defs>
+        <g transform={`translate(${OFF} 0)`}>
+          <image href={`/body/v2-${key}-base.webp`} x="0" y="0" width={BODY_W} height={BODY_H} />
+          {Object.entries(paths).map(([id, d]) => {
+            const role = roleOf(id);
+            if (!role) return null;
+            if (role === "stabilizer") return <path key={id} d={d} fill="none" stroke={GOLD} strokeWidth="3" strokeDasharray="10 7" strokeLinejoin="round" pointerEvents="none" />;
+            return (
+              <g key={id} pointerEvents="none" style={{ filter: role === "primary" ? "drop-shadow(0 0 8px rgba(239,68,68,.85))" : "drop-shadow(0 0 6px rgba(239,68,68,.5))" }}>
+                <image href={`/body/v2-${key}-red.webp`} x="0" y="0" width={BODY_W} height={BODY_H} clipPath={`url(#${uid}-${id})`} opacity={ROLE_OPACITY[role]} />
+              </g>
+            );
+          })}
+          {Object.entries(paths).map(([id, d]) => {
+            const role = roleOf(id);
+            return (
+              <path key={id} d={d} fill="transparent" onClick={onMuscleClick ? () => onMuscleClick(id) : undefined} style={{ cursor: onMuscleClick ? "pointer" : "default" }}>
+                <title>{`${label(id)}${role ? ` — ${ROLE_LABELS[role]}` : ""}`}</title>
+              </path>
+            );
+          })}
+        </g>
+        {callouts.map(c => {
+          const xr = c.side === "L" ? OFF - 12 : VW - OFF + 12;           // borda da etiqueta voltada para o corpo
+          const x0 = c.side === "L" ? xr - c.w : xr;
+          const strong = c.role === "primary";
+          return (
+            <g key={c.id} pointerEvents="none">
+              <line x1={xr} y1={c.y} x2={c.ax} y2={c.ay} stroke={GOLD} strokeWidth="2" opacity={strong ? 0.95 : 0.7} />
+              <circle cx={c.ax} cy={c.ay} r="8" fill="#0a0a0a" stroke={GOLD} strokeWidth="3" opacity={strong ? 1 : 0.8} />
+              <rect x={x0} y={c.y - PILL_H / 2} width={c.w} height={PILL_H} rx={PILL_H / 2} fill="#0a0a0a" stroke={GOLD} strokeWidth={strong ? 3 : 2} opacity={strong ? 1 : 0.85} />
+              <text x={x0 + c.w / 2} y={c.y} textAnchor="middle" dominantBaseline="central" fill="#fff" fontSize="19" fontWeight="800" textLength={c.w - 34} lengthAdjust="spacingAndGlyphs" className="font-display">{c.text}</text>
+            </g>
+          );
+        })}
       </svg>
       {showLegend && (
         <div className="mt-3 space-y-2 text-xs">
           <div className="flex flex-wrap justify-center gap-3">
             {(["primary", "secondary", "stabilizer"] as MuscleRole[]).map(r => (
               <span key={r} className="inline-flex items-center gap-1.5 text-neutral-300">
-                <span className="h-2.5 w-2.5 rounded-full" style={{ background: ROLE_COLORS[r] }} />{ROLE_LABELS[r]}
+                <span className="h-2.5 w-2.5 rounded-full" style={r === "stabilizer" ? { border: `1.5px dashed ${GOLD}` } : { background: ROLE_DOT[r] }} />{ROLE_LABELS[r]}
               </span>
             ))}
           </div>
           {active.length > 0 && (
             <div className="space-y-1 text-center text-neutral-400">
               {active.map(({ r, ids }) => (
-                <p key={r}><span style={{ color: ROLE_COLORS[r] }} className="font-semibold">{ROLE_LABELS[r]}:</span> {ids.map(label).join(", ")}</p>
+                <p key={r}><span style={{ color: r === "stabilizer" ? GOLD : ROLE_DOT[r] }} className="font-semibold">{ROLE_LABELS[r]}:</span> {ids.map(label).join(", ")}</p>
               ))}
             </div>
           )}
