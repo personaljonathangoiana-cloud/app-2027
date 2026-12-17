@@ -38,7 +38,7 @@ export default function ExercisePicker({ exercises }: { exercises: PickerExercis
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {sel.map(id => (
               <button key={id} type="button" onClick={() => toggle(id)}
-                className="inline-flex items-center gap-1 rounded-full border border-red-500/50 bg-red-950/40 px-2.5 py-1 text-xs font-semibold text-red-100">
+                className="inline-flex items-center gap-1 rounded-full border border-orange-500/50 bg-orange-950/40 px-2.5 py-1 text-xs font-semibold text-orange-100">
                 {muscleLabel(id)} <X size={12} />
               </button>
             ))}

@@ -6,9 +6,14 @@ import { BODY_ANCHORS, BODY_H, BODY_PATHS, BODY_W, type ViewKey } from "@/compon
 type Gender = "m" | "f";
 type Side = "f" | "b";
 
-/** Músculos ativados em vermelho (principal forte, secundário suave); estabilizador só com contorno tracejado. */
-const ROLE_OPACITY: Record<MuscleRole, number> = { primary: 1, secondary: 0.6, stabilizer: 0 };
-const ROLE_DOT: Record<MuscleRole, string> = { primary: "#EF4444", secondary: "#F28B82", stabilizer: "transparent" };
+/** Principal: laranja nítido e brilhante; secundário: salmão mais claro; estabilizador: só contorno tracejado azul claro. */
+const ROLE_DOT: Record<MuscleRole, string> = { primary: "#FF4A1C", secondary: "#E0735A", stabilizer: "transparent" };
+const ROLE_GLOW: Record<MuscleRole, string> = {
+  primary: "drop-shadow(0 0 8px rgba(255,90,20,.85))",
+  secondary: "drop-shadow(0 0 6px rgba(224,115,90,.5))",
+  stabilizer: "none"
+};
+const STAB = "#7DD3FC";
 const GOLD = "#D6A84F";
 const STORAGE_KEY = "jg-muscle-gender";
 
@@ -121,10 +126,10 @@ export default function MuscleMap({ primary, secondary, stabilizer, onMuscleClic
           {Object.entries(paths).map(([id, d]) => {
             const role = roleOf(id);
             if (!role) return null;
-            if (role === "stabilizer") return <path key={id} d={d} fill="none" stroke={GOLD} strokeWidth="3" strokeDasharray="10 7" strokeLinejoin="round" pointerEvents="none" />;
+            if (role === "stabilizer") return <path key={id} d={d} fill="none" stroke={STAB} strokeWidth="3" strokeDasharray="10 7" strokeLinejoin="round" pointerEvents="none" />;
             return (
-              <g key={id} pointerEvents="none" style={{ filter: role === "primary" ? "drop-shadow(0 0 8px rgba(239,68,68,.85))" : "drop-shadow(0 0 6px rgba(239,68,68,.5))" }}>
-                <image href={`/body/v2-${key}-red.webp`} x="0" y="0" width={BODY_W} height={BODY_H} clipPath={`url(#${uid}-${id})`} opacity={ROLE_OPACITY[role]} />
+              <g key={id} pointerEvents="none" style={{ filter: ROLE_GLOW[role] }}>
+                <image href={`/body/v3-${key}-${role === "primary" ? "pri" : "sec"}.webp`} x="0" y="0" width={BODY_W} height={BODY_H} clipPath={`url(#${uid}-${id})`} />
               </g>
             );
           })}
@@ -156,14 +161,14 @@ export default function MuscleMap({ primary, secondary, stabilizer, onMuscleClic
           <div className="flex flex-wrap justify-center gap-3">
             {(["primary", "secondary", "stabilizer"] as MuscleRole[]).map(r => (
               <span key={r} className="inline-flex items-center gap-1.5 text-neutral-300">
-                <span className="h-2.5 w-2.5 rounded-full" style={r === "stabilizer" ? { border: `1.5px dashed ${GOLD}` } : { background: ROLE_DOT[r] }} />{ROLE_LABELS[r]}
+                <span className="h-2.5 w-2.5 rounded-full" style={r === "stabilizer" ? { border: `1.5px dashed ${STAB}` } : { background: ROLE_DOT[r] }} />{ROLE_LABELS[r]}
               </span>
             ))}
           </div>
           {active.length > 0 && (
             <div className="space-y-1 text-center text-neutral-400">
               {active.map(({ r, ids }) => (
-                <p key={r}><span style={{ color: r === "stabilizer" ? GOLD : ROLE_DOT[r] }} className="font-semibold">{ROLE_LABELS[r]}:</span> {ids.map(label).join(", ")}</p>
+                <p key={r}><span style={{ color: r === "stabilizer" ? STAB : ROLE_DOT[r] }} className="font-semibold">{ROLE_LABELS[r]}:</span> {ids.map(label).join(", ")}</p>
               ))}
             </div>
           )}
