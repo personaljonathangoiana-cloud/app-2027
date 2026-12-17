@@ -5,6 +5,7 @@ import { requireAdmin } from "@/lib/auth";
 import { PageHeader } from "@/components/ui";
 import PlanFields from "@/components/plan-fields";
 import MuscleMap from "@/components/muscle-map";
+import ExercisePicker from "@/components/exercise-picker";
 import { ConfirmButton, SubmitButton } from "@/components/confirm-button";
 import { addPlanItem, deletePlan, duplicatePlan, movePlanItem, removePlanItem, updatePlan, updatePlanItem } from "../../actions";
 import { isUuid } from "@/lib/forms";
@@ -22,14 +23,12 @@ export default async function PlanEditor({ params }: { params: Promise<{ id: str
   if (!plan) notFound();
   const [itemsRes, exRes, stRes] = await Promise.all([
     supabase.from("workout_plan_items").select("*, exercises(*)").eq("plan_id", id).order("sort_order").order("created_at"),
-    supabase.from("exercises").select("id, name, category").order("category").order("name"),
+    supabase.from("exercises").select("id, name, category, primary_muscles, secondary_muscles, stabilizer_muscles").order("category").order("name"),
     supabase.from("students").select("id, full_name").eq("status", "active").order("full_name")
   ]);
   const items = rows<PlanItem>(itemsRes.data);
-  const exercises = rows<Pick<Exercise, "id" | "name" | "category">>(exRes.data);
+  const exercises = rows<Pick<Exercise, "id" | "name" | "category" | "primary_muscles" | "secondary_muscles" | "stabilizer_muscles">>(exRes.data);
   const students = rows<{ id: string; full_name: string }>(stRes.data).filter(s => s.id !== plan.student_id);
-  const byCat = new Map<string, typeof exercises>();
-  for (const e of exercises) { const k = e.category || "Outros"; byCat.set(k, [...(byCat.get(k) || []), e]); }
 
   const union = (k: "primary_muscles" | "secondary_muscles" | "stabilizer_muscles") => [...new Set(items.flatMap(i => i.exercises?.[k] || []))];
   const primary = union("primary_muscles");
@@ -71,12 +70,7 @@ export default async function PlanEditor({ params }: { params: Promise<{ id: str
               <p className="text-sm text-neutral-400">Sua biblioteca está vazia. <Link className="text-gold-soft" href="/admin/treinos/exercicios">Cadastre exercícios</Link> primeiro.</p>
             ) : (
               <>
-                <select name="exercise_id" required defaultValue="" className="input">
-                  <option value="" disabled>Escolha o exercício</option>
-                  {[...byCat.entries()].map(([cat, list]) => (
-                    <optgroup key={cat} label={cat}>{list.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}</optgroup>
-                  ))}
-                </select>
+                <ExercisePicker exercises={exercises} />
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4"><ItemFields /></div>
                 <div className="flex justify-end"><SubmitButton pendingText="Adicionando..."><Plus size={16} /> Adicionar à ficha</SubmitButton></div>
               </>
