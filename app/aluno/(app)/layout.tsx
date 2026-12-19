@@ -6,6 +6,7 @@ import { createServiceClient } from "@/lib/supabase/admin";
 import { Monogram } from "@/components/brand";
 import StudentNav from "@/components/student-nav";
 import Flash from "@/components/flash";
+import PushGate from "@/components/push-gate";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +32,7 @@ export default async function StudentAppLayout({ children }: { children: React.R
       <Suspense fallback={null}><Flash /></Suspense>
       <main className="mx-auto max-w-lg px-4 pt-5">{children}</main>
       <StudentNav unread={count || 0} />
+      <PushGate />
     </div>
   );
 }

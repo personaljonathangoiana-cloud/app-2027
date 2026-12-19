@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { flash, intOrNull, isUuid, s, sOrNull } from "@/lib/forms";
 import { localInputToISO, spDateOf } from "@/lib/format";
+import { pushToStudents } from "@/lib/push";
 
 export async function createAppointment(fd: FormData) {
   const { supabase, user } = await requireAdmin();
@@ -19,6 +20,8 @@ export async function createAppointment(fd: FormData) {
   });
   const { error } = await supabase.from("appointments").insert(rowsToInsert);
   if (error) flash("/admin/agenda#nova", "Erro ao agendar: " + error.message, "erro");
+  const when1 = start.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  await pushToStudents([studentId], { title: rowsToInsert.length > 1 ? "Novas aulas agendadas" : "Aula agendada", body: rowsToInsert.length > 1 ? `Primeira aula: ${when1} (+${rowsToInsert.length - 1} semanas)` : when1, url: "/aluno/inicio", tag: "agenda" });
   revalidatePath("/admin/agenda"); revalidatePath("/admin");
   flash(`/admin/agenda?semana=${spDateOf(start)}`, rowsToInsert.length > 1 ? `${rowsToInsert.length} aulas agendadas.` : "Aula agendada.");
 }

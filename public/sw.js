@@ -2,7 +2,7 @@
    - arquivos estáticos (/_next/static, ícones): cache-first
    - páginas: sempre da rede; sem internet, mostra /offline
    - nunca guarda respostas de API, dados de alunos ou vídeos */
-const VERSION = "jg-v2";
+const VERSION = "jg-v3";
 const STATIC = `${VERSION}-static`;
 const PRECACHE = ["/offline", "/icons/icon-192.png", "/icons/icon-512.png", "/manifest.webmanifest"];
 
@@ -29,4 +29,27 @@ self.addEventListener("fetch", (e) => {
   if (req.mode === "navigate") {
     e.respondWith(fetch(req).catch(() => caches.match("/offline").then((r) => r || new Response("Sem conexão", { status: 503 }))));
   }
+});
+
+/* ---- Notificações push ---- */
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { title: "JG Performance", body: e.data ? e.data.text() : "" }; }
+  const title = d.title || "JG Performance";
+  e.waitUntil(self.registration.showNotification(title, {
+    body: d.body || "",
+    icon: "/icons/icon-192.png",
+    badge: "/icons/icon-192.png",
+    tag: d.tag || undefined,
+    renotify: !!d.tag,
+    data: { url: d.url || "/aluno/inicio" }
+  }));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || "/aluno/inicio";
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+    for (const c of list) { if ("focus" in c) { c.navigate(url).catch(() => {}); return c.focus(); } }
+    return self.clients.openWindow(url);
+  }));
 });

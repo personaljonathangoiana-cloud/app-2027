@@ -1,0 +1,61 @@
+"use client";
+import { useEffect, useState } from "react";
+import { Download, MoreVertical, PlusSquare, Share } from "lucide-react";
+
+type BIPEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
+
+export function usePlatform() {
+  const [p, setP] = useState<{ ios: boolean; android: boolean; standalone: boolean; ready: boolean }>({ ios: false, android: false, standalone: false, ready: false });
+  useEffect(() => {
+    const ua = navigator.userAgent;
+    const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const android = /Android/i.test(ua);
+    const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
+    setP({ ios, android, standalone, ready: true });
+  }, []);
+  return p;
+}
+
+/** Passo a passo de instalação (iPhone/Android). Não aparece se o app já está instalado ou no computador. */
+export default function InstallGuide({ compact = false }: { compact?: boolean }) {
+  const { ios, android, standalone, ready } = usePlatform();
+  const [evt, setEvt] = useState<BIPEvent | null>(null);
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    const on = (e: Event) => { e.preventDefault(); setEvt(e as BIPEvent); };
+    const installed = () => setDone(true);
+    window.addEventListener("beforeinstallprompt", on);
+    window.addEventListener("appinstalled", installed);
+    return () => { window.removeEventListener("beforeinstallprompt", on); window.removeEventListener("appinstalled", installed); };
+  }, []);
+  if (!ready || standalone || (!ios && !android)) return null;
+
+  const install = async () => { if (!evt) return; await evt.prompt(); const r = await evt.userChoice.catch(() => null); if (r?.outcome === "accepted") setDone(true); setEvt(null); };
+
+  return (
+    <div className={`rounded-2xl border border-gold/40 bg-gold/[.06] text-left ${compact ? "p-4" : "p-5"}`}>
+      <div className="flex items-center gap-2 font-display text-base font-bold text-gold-light"><Download size={18} /> Instale o app no seu celular</div>
+      {done ? (
+        <p className="mt-2 text-sm text-neutral-200">Pronto! Abra o app <b>pela tela inicial</b> do celular e digite seu código de acesso lá.</p>
+      ) : ios ? (
+        <ol className="mt-3 space-y-2.5 text-sm text-neutral-200">
+          <li className="flex gap-2"><span className="font-bold text-gold-soft">1.</span><span>Abra este endereço no <b>Safari</b>.</span></li>
+          <li className="flex gap-2"><span className="font-bold text-gold-soft">2.</span><span>Toque em <Share size={14} className="mx-0.5 inline text-gold-light" /> <b>Compartilhar</b> (barra de baixo).</span></li>
+          <li className="flex gap-2"><span className="font-bold text-gold-soft">3.</span><span>Escolha <PlusSquare size={14} className="mx-0.5 inline text-gold-light" /> <b>Adicionar à Tela de Início</b> e toque em <b>Adicionar</b>.</span></li>
+          <li className="flex gap-2"><span className="font-bold text-gold-soft">4.</span><span>Abra o app <b>pelo ícone na tela inicial</b> e digite seu código lá.</span></li>
+        </ol>
+      ) : evt ? (
+        <div className="mt-3 space-y-2">
+          <p className="text-sm text-neutral-200">Um toque e o app fica na sua tela inicial, como qualquer outro aplicativo.</p>
+          <button type="button" onClick={() => void install()} className="btn-gold w-full justify-center"><Download size={16} /> Instalar app</button>
+        </div>
+      ) : (
+        <ol className="mt-3 space-y-2.5 text-sm text-neutral-200">
+          <li className="flex gap-2"><span className="font-bold text-gold-soft">1.</span><span>Abra este endereço no <b>Chrome</b>.</span></li>
+          <li className="flex gap-2"><span className="font-bold text-gold-soft">2.</span><span>Toque no menu <MoreVertical size={14} className="mx-0.5 inline text-gold-light" /> e em <b>Instalar app</b> (ou <b>Adicionar à tela inicial</b>).</span></li>
+          <li className="flex gap-2"><span className="font-bold text-gold-soft">3.</span><span>Abra o app <b>pelo ícone na tela inicial</b> e digite seu código lá.</span></li>
+        </ol>
+      )}
+    </div>
+  );
+}

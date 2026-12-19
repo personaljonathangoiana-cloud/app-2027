@@ -7,6 +7,8 @@
   "start_url": "/?origem=app",
   "scope": "/",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "prefer_related_applications": false,
   "orientation": "portrait",
   "background_color": "#070707",
   "theme_color": "#070707",
