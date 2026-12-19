@@ -17,6 +17,7 @@ export type PlanItem = {
   suggested_load: string | null; hz?: string | null; rest_seconds: number | null; instructions: string | null; exercises: Exercise | null;
 };
 export type Payment = {
+  classes?: number | null;
   id: string; student_id: string; amount: number; due_at: string | null; paid_at: string | null; payment_method: string | null;
   status: "pending" | "paid" | "overdue" | "cancelled"; notes: string | null; reference_month: string | null;
   students?: { full_name: string } | null;
