@@ -7,6 +7,8 @@ import { ConfirmButton } from "@/components/confirm-button";
 import AccessCodePanel from "@/components/access-code-panel";
 import { endSessions, generateCode, revokeAccess } from "../actions";
 import { isUuid } from "@/lib/forms";
+import StartWorkout from "@/components/start-workout";
+import { buildStartPlans } from "@/lib/start-workout-data";
 import { fmtDate, focusLabel, money, waLink, todayISO } from "@/lib/format";
 import { row, rows, type Assessment, type Payment, type Student, type WorkoutPlan, type WorkoutSession, type Appointment } from "@/lib/types";
 
@@ -38,6 +40,7 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
   const workouts = rows<WorkoutSession>(workoutsRes.data);
   const appts = rows<Appointment>(apptRes.data);
   const today = todayISO();
+  const startPlans = await buildStartPlans(supabase, id).catch(() => []);
 
   return (
     <div className="animate-in">
@@ -46,6 +49,10 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
         <Link href={`/admin/comunicacao/${id}`} className="btn-ghost"><MessageSquare size={16} /> Mensagens{unreadRes.count ? <span className="rounded-full bg-red-600 px-1.5 text-[10px] text-white">{unreadRes.count}</span> : null}</Link>
         <Link href={`/admin/alunos/${id}/editar`} className="btn-outline"><Pencil size={16} /> Editar</Link>
       </>} />
+
+      <div className="mb-4">
+        <StartWorkout studentId={id} studentName={st.full_name} plans={startPlans} newPlanHref={`/admin/treinos/fichas/nova?aluno=${id}`} />
+      </div>
 
       <div className="grid gap-4 xl:grid-cols-[1fr_380px]">
         <div className="space-y-4">
