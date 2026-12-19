@@ -8,6 +8,7 @@ export default function InstagramField({ defaultValue = "" }: { defaultValue?: s
   const [raw, setRaw] = useState(defaultValue ? "@" + defaultValue : "");
   const [confirmed, setConfirmed] = useState(!!defaultValue);
   const [open, setOpen] = useState(false);
+  const [none, setNone] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const user = cleanInstagram(raw);
   const valid = isValidInstagram(user);
@@ -20,9 +21,9 @@ export default function InstagramField({ defaultValue = "" }: { defaultValue?: s
 
   return (
     <div ref={box} className="relative">
-      <input type="hidden" name="instagram" value={confirmed && valid ? user : ""} />
-      <input value={raw} onChange={e => { setRaw(e.target.value); setConfirmed(false); setOpen(true); }} onFocus={() => setOpen(true)}
-        autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={120} className="input" placeholder="@seuperfil" />
+      <input type="hidden" name="instagram" value={none ? "não tenho" : confirmed && valid ? user : ""} />
+      <input value={raw} onChange={e => { setRaw(e.target.value); setConfirmed(false); setOpen(true); setNone(false); }} onFocus={() => setOpen(true)}
+        autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={120} className="input" placeholder="@seu.usuario" />
       {open && user && (
         <div className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-xl border border-gold/40 bg-neutral-950 shadow-2xl">
           {valid ? (
@@ -37,6 +38,9 @@ export default function InstagramField({ defaultValue = "" }: { defaultValue?: s
         <p className="mt-2 flex items-center gap-2 text-xs text-emerald-400"><BadgeCheck size={14} /> Perfil escolhido: <b>@{user}</b>
           <a href={`https://instagram.com/${user}`} target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-1 text-gold-light underline">Conferir <ExternalLink size={12} /></a></p>
       )}
+      <label className="mt-2 flex items-center gap-2 text-xs text-neutral-400">
+        <input type="checkbox" checked={none} onChange={e => { setNone(e.target.checked); if (e.target.checked) { setRaw(""); setConfirmed(false); setOpen(false); } }} /> Não tenho Instagram
+      </label>
       {raw && !confirmed && !open && <p className="mt-2 text-xs text-amber-300">Toque no perfil sugerido para confirmar.</p>}
     </div>
   );

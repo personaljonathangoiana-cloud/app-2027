@@ -18,10 +18,20 @@ export async function completeSignup(token: string, fd: FormData) {
 
   const fullName = s(fd, "full_name", 120);
   const phone = normalizeBrPhone(s(fd, "phone", 30));
-  const email = sOrNull(fd, "email", 120);
+  const num = (v: string) => Number(v.replace(",", ".").replace(/[^0-9.]/g, ""));
+  let height = num(s(fd, "height", 10)); if (height > 3 && height < 260) height = height / 100; // aceita 170 como 1,70
+  const weight = num(s(fd, "weight", 10));
+  const birth = s(fd, "birth_date", 12);
+  const ig = s(fd, "instagram", 60);
+  const health = s(fd, "restrictions", 2000);
   if (fullName.length < 2) back("Informe seu nome completo.");
   if (!phone) back("Informe um WhatsApp válido, com DDD.");
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) back("Informe um e-mail válido ou deixe o campo em branco.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(birth) || birth < "1920-01-01" || birth > new Date().toISOString().slice(0, 10)) back("Informe sua data de nascimento.");
+  if (!(height >= 0.5 && height <= 2.6)) back("Informe uma altura válida, por exemplo 1,70.");
+  if (!(weight >= 20 && weight <= 400)) back("Informe um peso válido, por exemplo 68,5.");
+  const igUser = cleanInstagram(ig);
+  if (!(isValidInstagram(igUser) || ig.toLowerCase() === "não tenho")) back("Escolha seu perfil do Instagram no menu ou marque “Não tenho Instagram”.");
+  if (health.length < 2) back("Preencha as observações de saúde. Se não tiver nada, escreva “Nenhuma”.");
 
   const db = createServiceClient();
   const { data: inv } = await db.from("student_invites").select("id, admin_id, expires_at, used_at")
@@ -41,10 +51,11 @@ export async function completeSignup(token: string, fd: FormData) {
     admin_id: invite.admin_id,
     full_name: fullName,
     phone: formatBrPhone(phone),
-    email,
-    instagram: (() => { const u = cleanInstagram(s(fd, "instagram", 60)); return u && isValidInstagram(u) ? u : null; })(),
-    goals: sOrNull(fd, "goals", 2000),
-    restrictions: sOrNull(fd, "restrictions", 2000),
+    birth_date: birth,
+    height_m: Math.round(height * 100) / 100,
+    weight_kg: Math.round(weight * 10) / 10,
+    instagram: isValidInstagram(igUser) ? igUser : "não tenho",
+    restrictions: health,
     start_date: new Date().toISOString().slice(0, 10),
     monthly_fee: 0,
     status: "active"

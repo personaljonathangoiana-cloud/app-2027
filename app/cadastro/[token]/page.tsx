@@ -6,6 +6,7 @@ import { createServiceClient } from "@/lib/supabase/admin";
 import { clientIpHash, isRateLimited, recordAttempt } from "@/lib/student-session";
 import { hashInviteToken, isPlausibleInviteToken } from "@/lib/quick-signup";
 import { formatBrPhone } from "@/lib/quick-signup-shared";
+import InstallGuide from "@/components/install-guide";
 import InstagramField from "@/components/instagram-field";
 import { completeSignup } from "./actions";
 
@@ -52,20 +53,22 @@ export default async function SignupPage({ params, searchParams }: { params: Pro
   return (
     <Shell>
       <BrandBlock name={brand?.brand_name || PUBLIC_BRAND.name} subtitle={brand?.brand_subtitle || PUBLIC_BRAND.subtitle} />
-      <h1 className="mt-7 text-center font-display text-2xl font-bold">Faça seu cadastro</h1>
-      <p className="mb-6 mt-2 text-center text-sm text-neutral-400">
-        Leva menos de 1 minuto. Depois você já acessa seus treinos{brand?.display_name ? ` com ${brand.display_name}` : ""}.
-      </p>
+      <h1 className="mt-7 text-center font-display text-2xl font-bold">Seu cadastro</h1>
+      <p className="mb-5 mt-2 text-center text-sm text-neutral-400">Preencha seus dados para acessar o app de treinos. Leva menos de 1 minuto.</p>
+      <div className="mb-5"><InstallGuide compact /></div>
       {erro && <p className="mb-4 rounded-xl border border-red-500/40 bg-red-950/60 p-3 text-sm text-red-100" role="alert">{erro}</p>}
       <form action={completeSignup.bind(null, token)} className="space-y-4">
-        <Field label="Nome completo *"><input name="full_name" required minLength={2} maxLength={120} autoComplete="name" className="input" placeholder="Ex.: Ana Silva" /></Field>
+        <Field label="Nome completo *"><input name="full_name" required minLength={2} maxLength={120} autoComplete="name" className="input" placeholder="Seu nome e sobrenome" /></Field>
         <Field label="WhatsApp *"><input name="phone" type="tel" required defaultValue={formatBrPhone(invite.phone)} autoComplete="tel" className="input" placeholder="(11) 99999-9999" /></Field>
-        <Field label="E-mail"><input name="email" type="email" maxLength={120} autoComplete="email" className="input" placeholder="voce@email.com" /></Field>
-        <Field label="Instagram"><InstagramField /></Field>
-        <Field label="Objetivos"><textarea name="goals" maxLength={2000} className="input" placeholder="Hipertrofia, emagrecimento, condicionamento..." /></Field>
-        <Field label="Restrições / lesões / cuidados"><textarea name="restrictions" maxLength={2000} className="input" placeholder="Ex.: dor no joelho direito" /></Field>
-        <p className="text-xs text-neutral-500">Ao enviar, você autoriza o uso dessas informações apenas para o seu acompanhamento de treinos.</p>
+        <Field label="Data de nascimento *"><input name="birth_date" type="date" required className="input" max={new Date().toISOString().slice(0, 10)} /></Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Altura *"><div className="relative"><input name="height" required inputMode="decimal" className="input !pr-9" placeholder="1,70" /><span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-neutral-400">m</span></div></Field>
+          <Field label="Peso *"><div className="relative"><input name="weight" required inputMode="decimal" className="input !pr-9" placeholder="68,5" /><span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-neutral-400">kg</span></div></Field>
+        </div>
+        <Field label="Instagram *"><InstagramField /></Field>
+        <Field label="Observações de saúde *"><textarea name="restrictions" required maxLength={2000} className="input" placeholder="Doenças, cirurgias, lesões, dores ou remédios de uso contínuo. Se não tiver nada, escreva “Nenhuma”." /></Field>
         <SubmitButton className="btn-gold w-full !py-3.5 text-base" pendingText="Cadastrando...">Concluir cadastro</SubmitButton>
+        <p className="text-center text-xs text-neutral-500">Só você e seu personal veem essas informações.</p>
       </form>
     </Shell>
   );
