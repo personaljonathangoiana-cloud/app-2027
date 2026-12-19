@@ -1,3 +1,4 @@
+import AdminInstallBanner from "@/components/admin-install-banner";
 import IshapeFab from "@/components/ishape-fab";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -47,7 +48,7 @@ export default async function AdminShell({ children }: { children: React.ReactNo
           </div>
         </header>
         <Suspense fallback={null}><Flash /></Suspense>
-        <main className="relative z-10 mx-auto max-w-[1600px] px-4 pb-10 pt-4 sm:px-6 lg:px-8">{children}</main>
+        <main className="relative z-10 mx-auto max-w-[1600px] px-4 pb-10 pt-4 sm:px-6 lg:px-8"><AdminInstallBanner />{children}</main>
       </div>
       <IshapeFab />
     </div>

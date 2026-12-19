@@ -4,10 +4,17 @@ import { cookies } from "next/headers";
 import { Dumbbell, ShieldCheck } from "lucide-react";
 import { BrandBlock } from "@/components/brand";
 import { PUBLIC_BRAND } from "@/lib/brand";
+import { createClient } from "@/lib/supabase/server";
+import { isAllowedAdmin } from "@/lib/admin-emails";
 
 export default async function Home() {
   // Aluno com sessão salva vai direto para os treinos (útil quando o app é aberto pela tela inicial)
   if ((await cookies()).get("jg_aluno")) redirect("/aluno/inicio");
+  // Personal já logado (ex.: app aberto pela tela inicial) vai direto ao painel
+  try {
+    const { data: { user } } = await (await createClient()).auth.getUser();
+    if (user && isAllowedAdmin(user.email)) redirect("/admin");
+  } catch (e) { if (e && typeof e === "object" && "digest" in e) throw e; }
   return (
     <main className="relative grid min-h-screen place-items-center overflow-hidden p-5">
       <div className="gold-streaks" />
