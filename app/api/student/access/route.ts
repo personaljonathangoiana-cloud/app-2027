@@ -14,14 +14,14 @@ export async function POST(request: Request) {
     }
     if (!isPlausibleCode(code)) {
       await recordAttempt(ipHash, false);
-      return NextResponse.json({ error: "Digite o código completo no formato JG-XXXX-XXXX." }, { status: 400 });
+      return NextResponse.json({ error: "Digite o código completo (4 caracteres depois do JG-)." }, { status: 400 });
     }
     const db = createServiceClient();
     const { data } = await db.from("student_access_codes")
-      .select("id, student_id, admin_id, active, students(status, admin_id)")
+      .select("id, student_id, admin_id, active, expires_at, students(status, admin_id)")
       .eq("code_hash", hashAccessCode(code)).maybeSingle();
-    const rec = data as unknown as { id: string; student_id: string; admin_id: string; active: boolean; students: { status: string; admin_id: string } | null } | null;
-    if (!rec || !rec.active || rec.students?.status !== "active" || rec.students.admin_id !== rec.admin_id) {
+    const rec = data as unknown as { id: string; student_id: string; admin_id: string; active: boolean; expires_at: string | null; students: { status: string; admin_id: string } | null } | null;
+    if (!rec || !rec.active || (rec.expires_at && new Date(rec.expires_at) < new Date()) || rec.students?.status !== "active" || rec.students.admin_id !== rec.admin_id) {
       await recordAttempt(ipHash, false);
       return NextResponse.json({ error: GENERIC_ERROR }, { status: 401 });
     }

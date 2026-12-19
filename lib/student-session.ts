@@ -8,7 +8,8 @@ import { createServiceClient } from "@/lib/supabase/admin";
 export const STUDENT_COOKIE = "jg_aluno";
 const SESSION_DAYS = 30;
 const RATE_WINDOW_MINUTES = 15;
-const RATE_MAX_FAILS = 8;
+const RATE_MAX_FAILS = 6;
+const GLOBAL_MAX_FAILS = 40; // trava geral: protege o código curto contra tentativas vindas de muitos aparelhos
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // sem 0/O, 1/I/L para evitar confusão
 
 function secret() {
@@ -20,19 +21,22 @@ function hmac(purpose: string, value: string) {
   return createHmac("sha256", secret()).update(`${purpose}:${value}`).digest("hex");
 }
 
-/** Gera um código no formato JG-XXXX-XXXX (~40 bits de aleatoriedade). */
+/** Gera o código curto JG-XXXX (4 caracteres). Vale por CODE_VALID_DAYS dias e tem limite global de tentativas. */
+export const CODE_VALID_DAYS = 7;
 export function generateAccessCode() {
   let s = "";
-  for (let i = 0; i < 8; i++) s += ALPHABET[randomInt(ALPHABET.length)];
-  return `JG-${s.slice(0, 4)}-${s.slice(4)}`;
+  for (let i = 0; i < 4; i++) s += ALPHABET[randomInt(ALPHABET.length)];
+  return `JG-${s}`;
 }
 function normalizeCode(input: string) {
   const raw = input.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  return raw.length === 10 && raw.startsWith("JG") ? raw.slice(2) : raw;
+  return (raw.length === 6 || raw.length === 10) && raw.startsWith("JG") ? raw.slice(2) : raw;
 }
-export function isPlausibleCode(input: string) { return normalizeCode(input).length === 8; }
+// aceita o código curto (4) e os códigos longos antigos (8)
+export function isPlausibleCode(input: string) { const n = normalizeCode(input).length; return n === 4 || n === 8; }
 export function hashAccessCode(input: string) { return hmac("code", normalizeCode(input)); }
-export function codeHint(code: string) { return normalizeCode(code).slice(-4); }
+/** Pista exibida ao personal: nunca revela o código curto inteiro. */
+export function codeHint(code: string) { const n = normalizeCode(code); return n.length <= 4 ? n.slice(-2) : n.slice(-4); }
 
 /* ----------------------------- rate limiting ----------------------------- */
 export async function clientIpHash() {
@@ -45,7 +49,9 @@ export async function isRateLimited(ipHash: string) {
   const since = new Date(Date.now() - RATE_WINDOW_MINUTES * 60_000).toISOString();
   const { count } = await db.from("access_attempts").select("id", { count: "exact", head: true })
     .eq("ip_hash", ipHash).eq("success", false).gte("created_at", since);
-  return (count || 0) >= RATE_MAX_FAILS;
+  if ((count || 0) >= RATE_MAX_FAILS) return true;
+  const { count: all } = await db.from("access_attempts").select("id", { count: "exact", head: true }).eq("success", false).gte("created_at", since);
+  return (all || 0) >= GLOBAL_MAX_FAILS;
 }
 export async function recordAttempt(ipHash: string, success: boolean) {
   await createServiceClient().from("access_attempts").insert({ ip_hash: ipHash, success });

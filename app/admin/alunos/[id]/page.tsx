@@ -25,7 +25,7 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
   if (!st) notFound();
 
   const [codeRes, sessRes, plansRes, paysRes, assessRes, workoutsRes, apptRes, unreadRes] = await Promise.all([
-    supabase.from("student_access_codes").select("code_hint, last_used_at, created_at").eq("student_id", id).eq("active", true).maybeSingle(),
+    supabase.from("student_access_codes").select("code_hint, last_used_at, created_at, expires_at").eq("student_id", id).eq("active", true).maybeSingle(),
     supabase.from("student_sessions").select("id, user_agent, last_seen_at").eq("student_id", id).is("revoked_at", null).gt("expires_at", new Date().toISOString()),
     supabase.from("workout_plans").select("*").eq("student_id", id).order("sort_order").order("name"),
     supabase.from("payments").select("*").eq("student_id", id).order("due_at", { ascending: false }).limit(6),
@@ -150,7 +150,7 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
         <div className="space-y-4">
           <div className="card card-glow p-5">
             <h3 className="card-title mb-4"><Smartphone size={19} className="text-gold" /> Acesso ao app</h3>
-            <AccessCodePanel action={generateCode.bind(null, id)} studentName={st.full_name} phone={st.phone} hint={code?.code_hint || null} hasCode={!!code} />
+            <AccessCodePanel action={generateCode.bind(null, id)} studentName={st.full_name} phone={st.phone} hint={code?.code_hint || null} hasCode={!!code} expiresAt={(code as { expires_at?: string | null } | null)?.expires_at || null} />
             {code?.last_used_at && <p className="mt-3 text-xs text-neutral-500">Último login com código: {fmtDate(code.last_used_at, { dateStyle: "short", timeStyle: "short" })}</p>}
             <div className="mt-4 border-t border-neutral-800 pt-4">
               <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">Aparelhos conectados ({devices.length})</p>

@@ -491,3 +491,4 @@ drop policy if exists "admin manages own fixed costs" on public.fixed_costs;
 create policy "admin manages own fixed costs" on public.fixed_costs for all using (admin_id = auth.uid()) with check (admin_id = auth.uid());
 alter table public.trainer_settings add column if not exists prolabore numeric(12,2) not null default 0;
 alter table public.trainer_settings add column if not exists result_goal numeric(12,2) not null default 0;
+alter table public.student_access_codes add column if not exists expires_at timestamptz;

@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { flash, intOrNull, isDate, isUuid, nOrNull, s, sOrNull } from "@/lib/forms";
-import { codeHint, generateAccessCode, hashAccessCode } from "@/lib/student-session";
+import { CODE_VALID_DAYS, codeHint, generateAccessCode, hashAccessCode } from "@/lib/student-session";
 
 function studentPayload(fd: FormData) {
   const due = intOrNull(fd, "due_day");
@@ -63,10 +63,11 @@ export async function generateCode(studentId: string, _prev: CodeState, _fd: For
   if (!st) return { error: "Aluno não encontrado." };
   if (st.status !== "active") return { error: "Ative o aluno antes de gerar um código." };
   await supabase.from("student_access_codes").update({ active: false, revoked_at: new Date().toISOString() }).eq("student_id", studentId).eq("active", true);
-  for (let attempt = 0; attempt < 3; attempt++) {
+  await supabase.from("student_access_codes").delete().eq("active", false); // libera códigos curtos antigos para reuso
+  for (let attempt = 0; attempt < 12; attempt++) {
     const code = generateAccessCode();
     const { error } = await supabase.from("student_access_codes").insert({
-      student_id: studentId, admin_id: user.id, code_hash: hashAccessCode(code), code_hint: codeHint(code), active: true
+      student_id: studentId, admin_id: user.id, code_hash: hashAccessCode(code), code_hint: codeHint(code), active: true, expires_at: new Date(Date.now() + CODE_VALID_DAYS * 86_400_000).toISOString()
     });
     if (!error) { revalidatePath(`/admin/alunos/${studentId}`); return { code }; }
     if (!error.message.includes("duplicate")) return { error: "Erro ao gerar código: " + error.message };
