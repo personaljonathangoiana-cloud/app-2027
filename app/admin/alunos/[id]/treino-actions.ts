@@ -2,11 +2,11 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { isUuid } from "@/lib/forms";
-import { firstName } from "@/lib/format";
-import { buildReport, type HistSession, type Report, type SaveItem } from "@/lib/workout-report";
+import { firstName, spMidnight, todayISO } from "@/lib/format";
+import { buildReport, type HistSession, type Planned, type Report, type SaveItem } from "@/lib/workout-report";
 
 export type SaveInput = {
-  planId: string; startedAt: number; notes: string | null;
+  planId: string; startedAt: number; notes: string | null; checkinId?: string | null;
   items: {
     planItemId: string | null; exerciseId: string; name: string; setsPlanned: number;
     sets: number | null; loadKg: number | null; reps: number | null; isTime: boolean;
@@ -37,9 +37,13 @@ export async function saveTrainerWorkout(studentId: string, input: SaveInput): P
     if (!plan || (plan as { student_id: string }).student_id !== studentId) return { ok: false, error: "Ficha não encontrada para este aluno." };
 
     // só aceita exercícios que realmente fazem parte da ficha
-    const { data: planItems } = await supabase.from("workout_plan_items").select("exercise_id, sets, exercises(name)").eq("plan_id", input.planId);
+    const { data: planItems } = await supabase.from("workout_plan_items").select("*, exercises(name)").eq("plan_id", input.planId);
     const allowed = new Map<string, string>();
-    for (const pi of (planItems || []) as unknown as { exercise_id: string; exercises: { name: string } | null }[]) allowed.set(pi.exercise_id, pi.exercises?.name || "Exercício");
+    const prescribed = new Map<string, Planned>(); // prescrição lida da ficha no servidor (não vem do navegador)
+    for (const pi of (planItems || []) as unknown as { exercise_id: string; sets: number | null; reps: string | null; suggested_load: string | null; rest_seconds: number | null; hz?: string | null; exercises: { name: string } | null }[]) {
+      allowed.set(pi.exercise_id, pi.exercises?.name || "Exercício");
+      prescribed.set(pi.exercise_id, { sets: pi.sets ?? null, reps: pi.reps ?? null, load: pi.suggested_load ?? null, rest: pi.rest_seconds ?? null, hz: pi.hz ?? null });
+    }
 
     const items: SaveItem[] = [];
     for (const raw of input.items.slice(0, 60)) {
@@ -48,8 +52,8 @@ export async function saveTrainerWorkout(studentId: string, input: SaveInput): P
         planItemId: isUuid(raw.planItemId) ? raw.planItemId : null, exerciseId: raw.exerciseId, name: allowed.get(raw.exerciseId) || "Exercício",
         setsPlanned: clampNum(raw.setsPlanned, 0, 50) ?? 0, sets: clampNum(raw.sets, 0, 50),
         loadKg: clampNum(raw.loadKg, 0, 2000, 2), reps: clampNum(raw.reps, 0, 3600), isTime: !!raw.isTime,
-        hr: clampNum(raw.hr, 30, 260), speed: typeof raw.speed === "string" && SPEEDS.includes(raw.speed) ? raw.speed : null,
-        rpe: clampNum(raw.rpe, 1, 10), notes: text(raw.notes, 500)
+        hr: clampNum(raw.hr, 1, 400), speed: typeof raw.speed === "string" && SPEEDS.includes(raw.speed) ? raw.speed : null,
+        rpe: clampNum(raw.rpe, 1, 10), notes: text(raw.notes, 500), planned: prescribed.get(raw.exerciseId)
       };
       if (it.sets === null && it.loadKg === null && it.reps === null && it.hr === null && it.rpe === null && !it.speed && !it.notes) continue;
       items.push(it);
@@ -83,12 +87,16 @@ export async function saveTrainerWorkout(studentId: string, input: SaveInput): P
       actual_load: i.loadKg !== null ? `${i.loadKg} kg` : null,
       actual_reps: i.reps !== null ? `${i.reps}${i.isTime ? "s" : ""}` : null,
       sets_done: i.sets, load_kg: i.loadKg, reps_done: i.reps, is_time: i.isTime, hr_bpm: i.hr, speed: i.speed, rpe: i.rpe,
-      notes: i.notes
+      notes: i.notes,
+      planned_sets: i.planned?.sets ?? null, planned_reps: i.planned?.reps ?? null, planned_load: i.planned?.load ?? null,
+      planned_rest: i.planned?.rest ?? null, planned_hz: i.planned?.hz ?? null
     })));
     if (itemsError) {
       await supabase.from("workout_sessions").delete().eq("id", sessionId); // não deixa sessão pela metade
       return { ok: false, error: "Não foi possível salvar as métricas do treino. Tente novamente." };
     }
+
+    if (isUuid(input.checkinId)) await supabase.from("student_checkins").update({ session_id: sessionId, plan_id: input.planId }).eq("id", input.checkinId).eq("student_id", studentId);
 
     const report = buildReport({
       sessionId, planId: input.planId, planName: (plan as { name: string }).name, nowISO: now.toISOString(),
@@ -99,5 +107,28 @@ export async function saveTrainerWorkout(studentId: string, input: SaveInput): P
     return { ok: true, report };
   } catch {
     return { ok: false, error: "Algo deu errado ao salvar. Tente novamente." };
+  }
+}
+
+export type CheckinResult = { ok: true; id: string; at: string; already: boolean } | { ok: false; error: string };
+
+/** Check-in do aluno ao começar o treino. Se já houve check-in hoje, devolve o mesmo (não duplica). */
+export async function checkInStudent(studentId: string): Promise<CheckinResult> {
+  try {
+    if (!isUuid(studentId)) return { ok: false, error: "Aluno inválido." };
+    const { supabase, user } = await requireAdmin();
+    const { data: student } = await supabase.from("students").select("id").eq("id", studentId).maybeSingle();
+    if (!student) return { ok: false, error: "Aluno não encontrado." };
+    const { data: existing } = await supabase.from("student_checkins").select("id, checked_in_at").eq("student_id", studentId)
+      .gte("checked_in_at", spMidnight(todayISO())).order("checked_in_at", { ascending: false }).limit(1);
+    const ex = (existing || [])[0] as { id: string; checked_in_at: string } | undefined;
+    if (ex) return { ok: true, id: ex.id, at: ex.checked_in_at, already: true };
+    const { data: created, error } = await supabase.from("student_checkins").insert({ student_id: studentId, admin_id: user.id }).select("id, checked_in_at").single();
+    if (error || !created) return { ok: false, error: "Não foi possível registrar o check-in agora. Tente novamente." };
+    revalidatePath(`/admin/alunos/${studentId}`);
+    const c = created as { id: string; checked_in_at: string };
+    return { ok: true, id: c.id, at: c.checked_in_at, already: false };
+  } catch {
+    return { ok: false, error: "Algo deu errado no check-in. Tente novamente." };
   }
 }

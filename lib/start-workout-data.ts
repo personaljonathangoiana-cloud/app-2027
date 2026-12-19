@@ -6,7 +6,7 @@ import { rows, type Exercise, type PlanItem, type WorkoutPlan } from "@/lib/type
 
 export type SheetExercise = {
   itemId: string; exerciseId: string; name: string; description: string | null; equipment: string | null; category: string | null;
-  sets: number; reps: string | null; isTime: boolean; load: string | null; rest: number | null; instructions: string | null;
+  sets: number; reps: string | null; isTime: boolean; load: string | null; rest: number | null; hz: string | null; instructions: string | null;
   videoUrl: string | null; externalUrl: string | null; primary: string[]; secondary: string[]; stabilizer: string[];
   last: { loadKg: number | null; reps: number | null; sets: number | null; date: string } | null;
 };
@@ -59,7 +59,7 @@ export async function buildStartPlans(supabase: ServerSupabase, studentId: strin
       const ex = i.exercises as Exercise;
       return {
         itemId: i.id, exerciseId: ex.id, name: ex.name, description: ex.description, equipment: ex.equipment, category: ex.category,
-        sets: i.sets && i.sets > 0 ? i.sets : 3, reps: i.reps, isTime: isTimeReps(i.reps), load: i.suggested_load, rest: i.rest_seconds,
+        sets: i.sets && i.sets > 0 ? i.sets : 3, reps: i.reps, isTime: isTimeReps(i.reps), load: i.suggested_load, rest: i.rest_seconds, hz: i.hz ?? null,
         instructions: i.instructions, videoUrl: ex.video_path ? signedMap.get(ex.video_path) || null : null, externalUrl: ex.video_url,
         primary: ex.primary_muscles || [], secondary: ex.secondary_muscles || [], stabilizer: ex.stabilizer_muscles || [],
         last: lastByExercise.get(ex.id) || null
@@ -83,4 +83,14 @@ export async function buildStartPlans(supabase: ServerSupabase, studentId: strin
     }
   }
   return built;
+}
+
+/** Check-in de hoje (se já foi feito), para não perguntar de novo. Tolera a tabela ainda não existir. */
+export async function getTodayCheckin(supabase: ServerSupabase, studentId: string): Promise<{ id: string; at: string } | null> {
+  try {
+    const { data } = await supabase.from("student_checkins").select("id, checked_in_at").eq("student_id", studentId)
+      .gte("checked_in_at", spMidnight(todayISO())).order("checked_in_at", { ascending: false }).limit(1);
+    const r = (data || [])[0] as { id: string; checked_in_at: string } | undefined;
+    return r ? { id: r.id, at: r.checked_in_at } : null;
+  } catch { return null; }
 }

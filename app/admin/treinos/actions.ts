@@ -129,8 +129,11 @@ export async function duplicatePlan(id: string, fd: FormData) {
     admin_id: user.id, student_id: target, name: plan.name, focus: plan.focus, weekday: plan.weekday, notes: plan.notes, sort_order: plan.sort_order, active: true
   }).select("id").single();
   if (error || !created) flash(`/admin/treinos/fichas/${id}`, "Erro ao duplicar: " + (error?.message || ""), "erro");
-  const { data: items } = await supabase.from("workout_plan_items").select("exercise_id, sort_order, sets, reps, suggested_load, rest_seconds, instructions").eq("plan_id", id);
-  if (items?.length) await supabase.from("workout_plan_items").insert(items.map((i: Record<string, unknown>) => ({ ...i, plan_id: created.id })));
+  const { data: items } = await supabase.from("workout_plan_items").select("*").eq("plan_id", id);
+  if (items?.length) await supabase.from("workout_plan_items").insert(items.map((i: Record<string, unknown>) => {
+    const { id: _id, plan_id: _plan, created_at: _created, ...rest } = i; // eslint-disable-line @typescript-eslint/no-unused-vars
+    return { ...rest, plan_id: created.id };
+  }));
   revalidatePath("/admin/treinos");
   flash(`/admin/treinos/fichas/${created.id}`, "Ficha duplicada. Ajuste o que precisar para o novo aluno.");
 }
@@ -141,7 +144,8 @@ function itemPayload(fd: FormData) {
     reps: sOrNull(fd, "reps", 40),
     suggested_load: sOrNull(fd, "suggested_load", 40),
     rest_seconds: intOrNull(fd, "rest_seconds"),
-    instructions: sOrNull(fd, "instructions", 1000)
+    instructions: sOrNull(fd, "instructions", 1000),
+    ...(sOrNull(fd, "hz", 40) ? { hz: sOrNull(fd, "hz", 40) } : {}) // só envia se preenchido (não exige a coluna para o resto)
   };
 }
 
@@ -159,7 +163,7 @@ export async function addPlanItem(planId: string, fd: FormData) {
 export async function updatePlanItem(planId: string, itemId: string, fd: FormData) {
   const { supabase } = await requireAdmin();
   if (!isUuid(planId) || !isUuid(itemId)) flash("/admin/treinos", "Item inválido.", "erro");
-  const { error } = await supabase.from("workout_plan_items").update(itemPayload(fd)).eq("id", itemId).eq("plan_id", planId);
+  const { error } = await supabase.from("workout_plan_items").update({ ...itemPayload(fd), hz: sOrNull(fd, "hz", 40) }).eq("id", itemId).eq("plan_id", planId);
   if (error) flash(`/admin/treinos/fichas/${planId}`, "Erro: " + error.message, "erro");
   revalidatePath(`/admin/treinos/fichas/${planId}`);
   flash(`/admin/treinos/fichas/${planId}`, "Exercício atualizado.");

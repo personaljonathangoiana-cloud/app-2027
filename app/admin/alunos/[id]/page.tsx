@@ -8,7 +8,7 @@ import AccessCodePanel from "@/components/access-code-panel";
 import { endSessions, generateCode, revokeAccess } from "../actions";
 import { isUuid } from "@/lib/forms";
 import StartWorkout from "@/components/start-workout";
-import { buildStartPlans } from "@/lib/start-workout-data";
+import { buildStartPlans, getTodayCheckin } from "@/lib/start-workout-data";
 import { fmtDate, focusLabel, money, waLink, todayISO } from "@/lib/format";
 import { row, rows, type Assessment, type Payment, type Student, type WorkoutPlan, type WorkoutSession, type Appointment } from "@/lib/types";
 
@@ -40,7 +40,7 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
   const workouts = rows<WorkoutSession>(workoutsRes.data);
   const appts = rows<Appointment>(apptRes.data);
   const today = todayISO();
-  const startPlans = await buildStartPlans(supabase, id).catch(() => []);
+  const [startPlans, todayCheckin] = await Promise.all([buildStartPlans(supabase, id).catch(() => []), getTodayCheckin(supabase, id)]);
 
   return (
     <div className="animate-in">
@@ -51,7 +51,7 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
       </>} />
 
       <div className="mb-4">
-        <StartWorkout studentId={id} studentName={st.full_name} plans={startPlans} newPlanHref={`/admin/treinos/fichas/nova?aluno=${id}`} />
+        <StartWorkout studentId={id} studentName={st.full_name} plans={startPlans} todayCheckin={todayCheckin} newPlanHref={`/admin/treinos/fichas/nova?aluno=${id}`} />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[1fr_380px]">

@@ -115,6 +115,7 @@ function ItemFields({ item }: { item?: PlanItem }) {
       <label className="block"><span className="label">Repetições</span><input name="reps" defaultValue={item?.reps ?? "10-12"} className="input" placeholder="10-12 / 30s" /></label>
       <label className="block"><span className="label">Carga</span><input name="suggested_load" defaultValue={item?.suggested_load ?? ""} className="input" placeholder="20 kg" /></label>
       <label className="block"><span className="label">Descanso (s)</span><input name="rest_seconds" type="number" min={0} max={600} step={5} defaultValue={item?.rest_seconds ?? 60} className="input" /></label>
+      <label className="block"><span className="label">HTZ</span><input name="hz" defaultValue={item?.hz ?? ""} className="input" placeholder="Ex.: 85 Hz" /></label>
       <label className="col-span-2 block sm:col-span-4"><span className="label">Instruções para o aluno</span><input name="instructions" defaultValue={item?.instructions ?? ""} className="input" placeholder="Ex.: cadência lenta na descida, drop-set na última série" /></label>
     </>
   );

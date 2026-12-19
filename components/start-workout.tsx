@@ -5,13 +5,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Activity, ArrowLeft, ArrowRight, Check, ChevronRight, Clock, Dumbbell, Heart, Info, Minus, Play, Plus, Repeat, SkipForward, Timer, TrendingDown, TrendingUp, Trophy, X } from "lucide-react";
 import ExerciseDemo from "@/components/exercise-demo";
-import { saveTrainerWorkout } from "@/app/admin/alunos/[id]/treino-actions";
+import { checkInStudent, saveTrainerWorkout } from "@/app/admin/alunos/[id]/treino-actions";
 import { delta, headline, type Metrics, type Report } from "@/lib/workout-report";
 import type { SheetExercise, SheetPlan } from "@/lib/start-workout-data";
 
 type Entry = { sets: string; load: string; reps: string; hr: string; speed: string; rpe: string; notes: string; done: boolean; skipped: boolean };
 type Stage = "pick" | "run" | "summary";
-type Draft = { planId: string; idx: number; step: "show" | "log"; startedAt: number; entries: Record<string, Entry>; savedAt: number };
+type Draft = { planId: string; idx: number; step: "show" | "log"; startedAt: number; entries: Record<string, Entry>; savedAt: number; checkinId?: string | null };
 
 const SPEEDS = ["Lenta", "Controlada", "Moderada", "Rápida", "Explosiva"];
 const MUSCLE: Record<string, string> = {
@@ -40,7 +40,7 @@ function defaults(ex: SheetExercise): Entry {
     sets: String(ex.sets || 3),
     load: ex.last?.loadKg != null ? String(ex.last.loadKg).replace(".", ",") : firstDec(ex.load),
     reps: ex.isTime ? firstInt(ex.reps) : (ex.last?.reps != null ? String(ex.last.reps) : firstInt(ex.reps)),
-    hr: "", speed: "", rpe: "", notes: "", done: false, skipped: false
+    hr: firstInt(ex.hz), speed: "", rpe: "", notes: "", done: false, skipped: false
   };
 }
 
@@ -131,7 +131,7 @@ function DeltaRow({ label, cur, base, unit, good = true, digits = 1, showPct = t
   );
 }
 
-export default function StartWorkout({ studentId, studentName, plans, newPlanHref }: { studentId: string; studentName: string; plans: SheetPlan[]; newPlanHref: string }) {
+export default function StartWorkout({ studentId, studentName, plans, todayCheckin, newPlanHref }: { studentId: string; studentName: string; plans: SheetPlan[]; todayCheckin: { id: string; at: string } | null; newPlanHref: string }) {
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
@@ -150,6 +150,11 @@ export default function StartWorkout({ studentId, studentName, plans, newPlanHre
   const [showFull, setShowFull] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [rest, setRest] = useState<number | null>(null);
+  const [checkinId, setCheckinId] = useState<string | null>(todayCheckin?.id ?? null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [ckBusy, setCkBusy] = useState(false);
+  const [ckError, setCkError] = useState<string | null>(null);
+  const touch = useRef<{ x: number; y: number } | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const draftKey = `jg-trainer-draft-${studentId}`;
 
@@ -173,8 +178,8 @@ export default function StartWorkout({ studentId, studentName, plans, newPlanHre
   // salva o rascunho a cada mudança durante o treino
   useEffect(() => {
     if (stage !== "run" || !planId) return;
-    try { window.localStorage.setItem(draftKey, JSON.stringify({ planId, idx, step, startedAt, entries, savedAt: Date.now() } satisfies Draft)); } catch { /* sem armazenamento */ }
-  }, [stage, planId, idx, step, startedAt, entries, draftKey]);
+    try { window.localStorage.setItem(draftKey, JSON.stringify({ planId, idx, step, startedAt, entries, savedAt: Date.now(), checkinId } satisfies Draft)); } catch { /* sem armazenamento */ }
+  }, [stage, planId, idx, step, startedAt, entries, draftKey, checkinId]);
 
   // abrir / fechar com animação
   const openSheet = () => {
@@ -182,11 +187,25 @@ export default function StartWorkout({ studentId, studentName, plans, newPlanHre
     setError(null);
     if (stage !== "run" && stage !== "summary") {
       if (d) setStage("pick");
-      else if (plans.length === 1) { begin(plans[0]); }
+      else if (suggested) begin(suggested);
       else setStage("pick");
     }
     setOpen(true);
     requestAnimationFrame(() => requestAnimationFrame(() => setShown(true)));
+  };
+  // clicar em COMEÇAR TREINO: se ainda não houve check-in hoje, pergunta antes
+  const startFlow = () => {
+    setCkError(null);
+    if (checkinId || stage === "run" || stage === "summary") openSheet();
+    else setConfirmOpen(true);
+  };
+  const confirmCheckin = async () => {
+    setCkBusy(true); setCkError(null);
+    const res = await checkInStudent(studentId).catch(() => null);
+    setCkBusy(false);
+    if (!res) { setCkError("Não foi possível registrar o check-in agora. Tente novamente."); return; }
+    if (!res.ok) { setCkError(res.error); return; }
+    setCheckinId(res.id); setConfirmOpen(false); openSheet();
   };
   const closeSheet = useCallback(() => {
     setShown(false);
@@ -216,28 +235,25 @@ export default function StartWorkout({ studentId, studentName, plans, newPlanHre
     setStage("run");
   }
   function resume(d: Draft) {
-    setPlanId(d.planId); setIdx(Math.min(d.idx, (plans.find(p => p.id === d.planId)?.items.length || 1) - 1)); setStep(d.step); setDir(1);
+    setCheckinId(d.checkinId ?? checkinId); setPlanId(d.planId); setIdx(Math.min(d.idx, (plans.find(p => p.id === d.planId)?.items.length || 1) - 1)); setStep(d.step); setDir(1);
     setEntries(d.entries); setStartedAt(d.startedAt); setReport(null); setError(null); setRest(null); setStage("run");
   }
-
-  const entry: Entry | null = ex ? entries[ex.itemId] || defaults(ex) : null;
-  const patch = (p: Partial<Entry>) => { if (!ex || !entry) return; setEntries(prev => ({ ...prev, [ex.itemId]: { ...entry, ...p } })); };
 
   const total = plan?.items.length || 0;
   const goto = (i: number, s: "show" | "log") => { setDir(i > idx || (i === idx && s === "log") ? 1 : -1); setIdx(i); setStep(s); setRest(null); };
 
   async function finish(p: SheetPlan, ents: Record<string, Entry>) {
     setStage("summary"); setSaving(true); setError(null); setShowFull(false);
-    const items = p.items.filter(i => { const e = ents[i.itemId]; return e && e.done && !e.skipped; }).map(i => {
-      const e = ents[i.itemId];
+    const items = p.items.filter(i => !(ents[i.itemId]?.skipped)).map(i => {
+      const e = ents[i.itemId] || defaults(i);
       return {
         planItemId: i.itemId, exerciseId: i.exerciseId, name: i.name, setsPlanned: i.sets,
         sets: toNum(e.sets), loadKg: toNum(e.load), reps: toNum(e.reps), isTime: i.isTime,
         hr: toNum(e.hr), speed: e.speed || null, rpe: toNum(e.rpe), notes: e.notes.trim() || null
       };
     });
-    if (items.length === 0) { setSaving(false); setError("Nenhum exercício foi registrado. Volte e registre ao menos um exercício."); return; }
-    const res = await saveTrainerWorkout(studentId, { planId: p.id, startedAt, notes: null, items }).catch(() => null);
+    if (items.length === 0) { setSaving(false); setError("Todos os exercícios estão marcados como não realizados. Volte e ajuste a lista."); return; }
+    const res = await saveTrainerWorkout(studentId, { planId: p.id, startedAt, notes: null, checkinId, items }).catch(() => null);
     setSaving(false);
     if (!res) { setError("Não foi possível salvar agora. Seus dados continuam guardados — tente novamente."); return; }
     if (!res.ok) { setError(res.error); return; }
@@ -246,13 +262,28 @@ export default function StartWorkout({ studentId, studentName, plans, newPlanHre
     clearDraft();
   }
 
-  function next(skip = false) {
-    if (!plan || !ex || !entry) return;
-    const merged = { ...entries, [ex.itemId]: { ...entry, done: !skip, skipped: skip } };
-    setEntries(merged);
-    if (idx + 1 >= total) { void finish(plan, merged); return; }
-    goto(idx + 1, "show");
-  }
+  function slideNext() { if (idx + 1 >= total) goto(idx, "log"); else goto(idx + 1, "show"); }
+  function slidePrev() { if (idx > 0) goto(idx - 1, "show"); }
+  const toggleSkip = (itemId: string, e: Entry) => setEntries(prev => ({ ...prev, [itemId]: { ...e, skipped: !e.skipped } }));
+  const setField = (itemId: string, e: Entry, p: Partial<Entry>) => setEntries(prev => ({ ...prev, [itemId]: { ...e, ...p } }));
+  const onTouchStart = (ev: React.TouchEvent) => { const t = ev.touches[0]; touch.current = { x: t.clientX, y: t.clientY }; };
+  const onTouchEnd = (ev: React.TouchEvent) => {
+    const st = touch.current; touch.current = null;
+    if (!st || stage !== "run" || step !== "show") return;
+    const t = ev.changedTouches[0]; const dx = t.clientX - st.x, dy = t.clientY - st.y;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+    if (dx < 0) slideNext(); else slidePrev();
+  };
+  useEffect(() => {
+    if (!open || stage !== "run" || step !== "show") return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement | null)?.closest?.("input,textarea")) return;
+      if (e.key === "ArrowRight") slideNext(); else if (e.key === "ArrowLeft") slidePrev();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, stage, step, idx, total]);
 
   const finalize = () => { clearDraft(); setStage("pick"); setPlanId(null); setReport(null); closeSheet(); router.refresh(); };
 
@@ -260,8 +291,7 @@ export default function StartWorkout({ studentId, studentName, plans, newPlanHre
   const dots = (
     <div className="flex items-center gap-1">
       {Array.from({ length: total }).map((_, i) => {
-        const e = plan ? entries[plan.items[i].itemId] : null;
-        const st = i === idx ? "bg-gold-light" : e?.done ? "bg-gold" : e?.skipped ? "bg-neutral-600" : "bg-white/15";
+        const st = i === idx ? "bg-gold-light" : i < idx || step === "log" ? "bg-gold" : "bg-white/15";
         return <button key={i} type="button" onClick={() => goto(i, "show")} aria-label={`Exercício ${i + 1}`} className="group flex h-6 flex-1 items-center"><span className={`h-1.5 w-full rounded-full transition-all duration-500 ${st} ${i === idx ? "shadow-[0_0_10px_rgba(243,212,139,.7)]" : "group-hover:bg-gold/60"}`} /></button>;
       })}
     </div>
@@ -295,12 +325,12 @@ export default function StartWorkout({ studentId, studentName, plans, newPlanHre
   const pickView = (
     <div className="space-y-4 p-4 sm:p-6">
       <div>
-        <h2 className="font-display text-2xl font-bold text-white">Escolha o treino de hoje</h2>
-        <p className="text-sm text-neutral-400">Treino de {studentName.split(" ")[0]}. Os dados ficam guardados se você fechar esta tela.</p>
+        <h2 className="font-display text-2xl font-bold text-white">{plans.length > 1 ? "Escolha a ficha do treino" : "Ficha do treino"}</h2>
+        <p className="text-sm text-neutral-400">Fichas vigentes de {studentName.split(" ")[0]}. Os dados ficam guardados se você fechar esta tela.</p>
       </div>
       {draft && (() => {
         const dp = plans.find(p => p.id === draft.planId)!;
-        const done = Object.values(draft.entries).filter(e => e.done).length;
+        const done = (Object.values(draft.entries) as Entry[]).filter(e => e.done).length;
         return (
           <div className="rounded-2xl border border-gold/50 bg-gold/10 p-4">
             <div className="text-xs font-semibold uppercase tracking-wider text-gold-light">Treino em andamento</div>
@@ -308,7 +338,7 @@ export default function StartWorkout({ studentId, studentName, plans, newPlanHre
             <div className="text-xs text-neutral-300">{done} de {dp.items.length} exercícios registrados</div>
             <div className="mt-3 flex flex-wrap gap-2">
               <button type="button" className="btn-gold btn-sm" onClick={() => resume(draft)}><Play size={14} /> Continuar</button>
-              <button type="button" className="btn-ghost btn-sm" onClick={() => { clearDraft(); }}>Descartar</button>
+              <button type="button" className="btn-ghost btn-sm" onClick={() => { clearDraft(); if (suggested) begin(suggested); }}>Descartar e começar do início</button>
             </div>
           </div>
         );
@@ -342,7 +372,7 @@ export default function StartWorkout({ studentId, studentName, plans, newPlanHre
         <ExerciseDemo primary={ex.primary} secondary={ex.secondary} stabilizer={ex.stabilizer} isTime={ex.isTime} videoUrl={ex.videoUrl} externalUrl={ex.externalUrl} />
         <div className="space-y-4">
           <div>
-            <div className="text-xs font-semibold uppercase tracking-wider text-gold-soft">Exercício {idx + 1} de {total}</div>
+            <div className="text-xs font-semibold uppercase tracking-wider text-gold-soft">Exercício {idx + 1} de {total} · deslize para o lado</div>
             <h2 className="font-display text-2xl font-bold leading-tight text-white sm:text-3xl">{ex.name}</h2>
             {(ex.equipment || ex.category) && <div className="mt-0.5 text-xs text-neutral-400">{[ex.category, ex.equipment].filter(Boolean).join(" · ")}</div>}
           </div>
@@ -350,7 +380,8 @@ export default function StartWorkout({ studentId, studentName, plans, newPlanHre
             <Tile icon={<Repeat size={13} />} label="Séries" value={String(ex.sets)} />
             <Tile icon={ex.isTime ? <Timer size={13} /> : <Dumbbell size={13} />} label={ex.isTime ? "Tempo" : "Repetições"} value={ex.reps || "—"} sub={ex.isTime ? "isometria" : undefined} />
             <Tile icon={<Clock size={13} />} label="Descanso" value={ex.rest ? `${ex.rest}s` : "—"} />
-            <Tile icon={<Dumbbell size={13} />} label="Carga sugerida" value={ex.load || "—"} sub={ex.last?.loadKg != null ? `última vez: ${kg(ex.last.loadKg)}` : undefined} />
+            <Tile icon={<Dumbbell size={13} />} label="Carga" value={ex.load || "—"} sub={ex.last?.loadKg != null ? `última vez: ${kg(ex.last.loadKg)}` : undefined} />
+            <Tile icon={<Activity size={13} />} label="HTZ" value={ex.hz || "—"} />
           </div>
           <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[.025] p-3.5">
             {roleChips(ex.primary, "border-[#FF4A1C]/60 bg-[#FF4A1C]/15 text-[#FFB59F]", "Principais")}
@@ -380,55 +411,41 @@ export default function StartWorkout({ studentId, studentName, plans, newPlanHre
     </div>
   );
 
-  const logView = plan && ex && entry && (
-    <div key={`log-${idx}`} className="mx-auto max-w-3xl space-y-4 p-4 sm:p-6" style={slide}>
+  const registerView = plan && (
+    <div key="register" className="mx-auto max-w-3xl space-y-4 p-4 sm:p-6" style={{ animation: `jg-in-right .45s ${EASE} both` }}>
       <div>
-        <div className="text-xs font-semibold uppercase tracking-wider text-gold-soft">Registro · exercício {idx + 1} de {total}</div>
-        <h2 className="font-display text-2xl font-bold text-white">{ex.name}</h2>
-        <div className="text-xs text-neutral-400">Planejado: {ex.sets} séries × {ex.reps || "—"}{ex.load ? ` · ${ex.load}` : ""}</div>
+        <div className="text-xs font-semibold uppercase tracking-wider text-gold-soft">Registro do treino de hoje</div>
+        <h2 className="font-display text-2xl font-bold text-white">Dados reais da execução</h2>
+        <p className="text-xs text-neutral-400">Os campos já vêm com o previsto na ficha. Altere o que foi diferente e toque em “Gerar relatório”.</p>
       </div>
-      {ex.last && (
-        <div className="flex items-center gap-2 rounded-2xl border border-gold/25 bg-gold/[.07] px-3.5 py-2.5 text-xs text-gold-light">
-          <Activity size={14} className="shrink-0" />
-          Última vez ({fmtShort(ex.last.date)}): {[ex.last.sets ? `${ex.last.sets} séries` : null, ex.last.loadKg != null ? kg(ex.last.loadKg) : null, ex.last.reps != null ? (ex.isTime ? `${ex.last.reps}s` : `${ex.last.reps} reps`) : null].filter(Boolean).join(" · ")}
-        </div>
-      )}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Stepper label="Séries feitas" value={entry.sets} onChange={v => patch({ sets: v })} max={50} />
-        <Stepper label="Carga" suffix="kg" value={entry.load} onChange={v => patch({ load: v })} step={2.5} max={2000} decimals />
-        <Stepper label={ex.isTime ? "Tempo" : "Repetições"} suffix={ex.isTime ? "segundos" : "por série"} value={entry.reps} onChange={v => patch({ reps: v })} step={ex.isTime ? 5 : 1} max={3600} />
-        <Stepper label="HTZ" suffix="bpm" value={entry.hr} onChange={v => patch({ hr: v })} step={5} min={30} max={260} />
-      </div>
-      <div>
-        <span className="label">Velocidade</span>
-        <div className="flex flex-wrap gap-2">
-          {SPEEDS.map(s => (
-            <button key={s} type="button" aria-pressed={entry.speed === s} onClick={() => patch({ speed: entry.speed === s ? "" : s })}
-              className={`rounded-full border px-4 py-2 text-sm font-semibold transition active:scale-95 ${entry.speed === s ? "border-gold-light bg-gold-soft text-black" : "border-white/15 text-neutral-200 hover:border-gold/60"}`}>{s}</button>
-          ))}
-        </div>
-      </div>
-      <div>
-        <span className="label">Esforço percebido (1 leve · 10 máximo)</span>
-        <div className="grid grid-cols-10 gap-1.5">
-          {Array.from({ length: 10 }).map((_, i) => {
-            const v = String(i + 1), on = entry.rpe === v;
-            return <button key={v} type="button" aria-pressed={on} onClick={() => patch({ rpe: on ? "" : v })} className={`h-11 rounded-xl border text-sm font-bold transition active:scale-95 ${on ? "border-gold-light bg-gold-soft text-black" : "border-white/15 text-neutral-200 hover:border-gold/60"}`}>{v}</button>;
-          })}
-        </div>
-      </div>
-      <div>
-        <label className="label" htmlFor="jg-obs">Observações</label>
-        <textarea id="jg-obs" className="input min-h-[84px]" maxLength={500} placeholder="Ajustes, dores, percepção do aluno…" value={entry.notes} onChange={e => patch({ notes: e.target.value })} />
-      </div>
-      {ex.rest ? (
-        <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/[.03] px-4 py-3">
-          <div className="text-sm text-neutral-300">Descanso de {ex.rest}s</div>
-          {rest === null
-            ? <button type="button" className="btn-outline btn-sm" onClick={() => setRest(ex.rest)}><Timer size={14} /> Iniciar descanso</button>
-            : <button type="button" className="btn-ghost btn-sm font-display text-lg text-gold-light" onClick={() => setRest(null)}>{mmss(rest)} · parar</button>}
-        </div>
-      ) : null}
+      {plan.items.map((it, n) => {
+        const e = entries[it.itemId] || defaults(it);
+        const prevLine = [`${it.sets} séries`, it.reps ? (it.isTime ? `${it.reps}` : `${it.reps} reps`) : null, it.load, it.hz ? `HTZ ${it.hz}` : null, it.rest ? `${it.rest}s descanso` : null].filter(Boolean).join(" · ");
+        return (
+          <div key={it.itemId} className={`rounded-2xl border border-gold/20 bg-white/[.025] p-4 transition ${e.skipped ? "opacity-50" : ""}`}>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-gold-soft">Exercício {n + 1}</div>
+                <div className="font-display text-lg font-bold leading-tight text-white">{it.name}</div>
+                <div className="mt-0.5 text-[11px] text-neutral-400">Previsto: {prevLine}</div>
+                {it.last && <div className="text-[11px] text-neutral-500">Última vez ({fmtShort(it.last.date)}): {[it.last.sets ? `${it.last.sets} séries` : null, it.last.loadKg != null ? kg(it.last.loadKg) : null, it.last.reps != null ? (it.isTime ? `${it.last.reps}s` : `${it.last.reps} reps`) : null].filter(Boolean).join(" · ")}</div>}
+              </div>
+              <button type="button" aria-pressed={e.skipped} onClick={() => toggleSkip(it.itemId, e)} className={`shrink-0 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition ${e.skipped ? "border-rose-400/60 bg-rose-500/15 text-rose-200" : "border-white/15 text-neutral-300 hover:border-gold/50"}`}>{e.skipped ? "Não realizado" : "Realizado"}</button>
+            </div>
+            {!e.skipped && (
+              <div className="mt-3 space-y-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Stepper label="Séries feitas" value={e.sets} onChange={v => setField(it.itemId, e, { sets: v })} max={50} />
+                  <Stepper label="Carga" suffix="kg" value={e.load} onChange={v => setField(it.itemId, e, { load: v })} step={2.5} max={2000} decimals />
+                  <Stepper label={it.isTime ? "Tempo / isometria" : "Repetições"} suffix={it.isTime ? "segundos" : "por série"} value={e.reps} onChange={v => setField(it.itemId, e, { reps: v })} step={it.isTime ? 5 : 1} max={3600} />
+                  <Stepper label="HTZ" suffix="Hz" value={e.hr} onChange={v => setField(it.itemId, e, { hr: v })} step={5} min={1} max={400} />
+                </div>
+                <input className="input" maxLength={500} placeholder="Observações (opcional)" aria-label={`Observações de ${it.name}`} value={e.notes} onChange={ev => setField(it.itemId, e, { notes: ev.target.value })} />
+              </div>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 
@@ -485,7 +502,7 @@ export default function StartWorkout({ studentId, studentName, plans, newPlanHre
               <DeltaRow label="Carga média" cur={report.current.loadAvg} base={base?.loadAvg ?? null} unit="kg" />
               <DeltaRow label="Volume total" cur={report.current.volume} base={base?.volume ?? null} unit="kg" digits={0} />
               <DeltaRow label="Repetições" cur={report.current.reps} base={base?.reps ?? null} unit="reps" digits={0} />
-              <DeltaRow label="HTZ médio" cur={report.current.hrAvg} base={base?.hrAvg ?? null} unit="bpm" digits={0} good={false} showPct={false} />
+              <DeltaRow label="HTZ médio (eletroestimulação)" cur={report.current.hrAvg} base={base?.hrAvg ?? null} unit="Hz" digits={0} good={false} showPct={false} />
               <DeltaRow label="Esforço médio" cur={report.current.rpeAvg} base={base?.rpeAvg ?? null} unit="/10" good={false} showPct={false} />
               <DeltaRow label="Duração" cur={report.current.duration} base={base?.duration ?? null} unit="min" digits={0} good={false} showPct={false} />
             </div>
@@ -505,13 +522,17 @@ export default function StartWorkout({ studentId, studentName, plans, newPlanHre
               {report.exercises.map((l, i) => (
                 <div key={i} className="rounded-2xl border border-white/10 bg-white/[.03] p-3.5">
                   <div className="font-display text-base font-bold text-white">{l.name}</div>
-                  <div className="mt-1 grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-neutral-300 sm:grid-cols-4">
+                  {l.planned && (
+                    <div className="mt-1.5 rounded-xl bg-black/40 px-3 py-2 text-[11px] text-neutral-400">
+                      <span className="font-semibold text-gold-soft">Previsto:</span> {[l.planned.sets != null ? `${l.planned.sets} séries` : null, l.planned.reps, l.planned.load, l.planned.hz ? `HTZ ${l.planned.hz}` : null, l.planned.rest ? `${l.planned.rest}s descanso` : null].filter(Boolean).join(" · ") || "—"}
+                    </div>
+                  )}
+                  <div className="mt-1.5 text-[11px] font-semibold text-gold-soft">Realizado</div>
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-neutral-300 sm:grid-cols-4">
                     <div>Séries: <b className="text-white">{l.sets ?? "—"}</b></div>
                     <div>Carga: <b className="text-white">{kg(l.loadKg)}</b>{l.prevLoadKg != null && <span className="text-neutral-500"> (antes {kg(l.prevLoadKg)})</span>}</div>
                     <div>{l.isTime ? "Tempo" : "Reps"}: <b className="text-white">{l.reps ?? "—"}{l.isTime && l.reps != null ? "s" : ""}</b>{l.prevReps != null && <span className="text-neutral-500"> (antes {l.prevReps})</span>}</div>
                     <div>HTZ: <b className="text-white">{l.hr ?? "—"}</b></div>
-                    <div>Velocidade: <b className="text-white">{l.speed || "—"}</b></div>
-                    <div>Esforço: <b className="text-white">{l.rpe ?? "—"}</b></div>
                   </div>
                   {l.notes && <div className="mt-1.5 text-xs italic text-neutral-400">“{l.notes}”</div>}
                 </div>
@@ -527,14 +548,13 @@ export default function StartWorkout({ studentId, studentName, plans, newPlanHre
   const lastEx = idx + 1 >= total;
   const footer = stage === "run" && plan ? (
     <div className="flex items-center gap-2 border-t border-gold/15 bg-black/60 px-3 py-3 backdrop-blur sm:px-6" style={{ paddingBottom: "max(.75rem, env(safe-area-inset-bottom))" }}>
-      <button type="button" className="btn-ghost" onClick={() => (step === "log" ? goto(idx, "show") : idx > 0 ? goto(idx - 1, "log") : setStage(plans.length > 1 ? "pick" : "run"))} disabled={step === "show" && idx === 0 && plans.length <= 1} aria-label="Voltar">
+      <button type="button" className="btn-ghost" onClick={() => (step === "log" ? goto(total - 1, "show") : slidePrev())} disabled={step === "show" && idx === 0} aria-label="Voltar">
         <ArrowLeft size={16} /> <span className="hidden sm:inline">Voltar</span>
       </button>
-      <div className="flex-1" />
-      {step === "log" && <button type="button" className="btn-ghost" onClick={() => next(true)}><SkipForward size={15} /> <span className="hidden sm:inline">Pular</span></button>}
+      <div className="flex-1 text-center text-[11px] font-semibold text-neutral-500">{step === "show" ? `${idx + 1} / ${total}` : "Registro"}</div>
       {step === "show"
-        ? <button type="button" className="btn-gold px-6" onClick={() => goto(idx, "log")}>Registrar performance <ArrowRight size={16} /></button>
-        : <button type="button" className="btn-gold px-6" onClick={() => next(false)}>{lastEx ? "Concluir treino" : "Próximo"} {lastEx ? <Check size={16} /> : <ArrowRight size={16} />}</button>}
+        ? <button type="button" className="btn-gold px-6" onClick={slideNext}>{lastEx ? "Ir para o registro" : "Próximo"} <ArrowRight size={16} /></button>
+        : <button type="button" className="btn-gold px-6" onClick={() => void finish(plan, entries)}>Gerar relatório <Check size={16} /></button>}
     </div>
   ) : stage === "summary" && !saving && report ? (
     <div className="border-t border-gold/15 bg-black/60 px-3 py-3 backdrop-blur sm:px-6" style={{ paddingBottom: "max(.75rem, env(safe-area-inset-bottom))" }}>
@@ -563,7 +583,7 @@ export default function StartWorkout({ studentId, studentName, plans, newPlanHre
             )}
           </div>
           {suggested ? (
-            <button type="button" onClick={openSheet} className="btn-gold relative w-full justify-center py-3.5 text-base font-extrabold tracking-wide sm:w-auto sm:px-8" style={{ animation: "jg-ring 2.6s ease-out infinite" }}>
+            <button type="button" onClick={startFlow} className="btn-gold relative w-full justify-center py-3.5 text-base font-extrabold tracking-wide sm:w-auto sm:px-8" style={{ animation: "jg-ring 2.6s ease-out infinite" }}>
               <Play size={18} className="fill-current" /> COMEÇAR TREINO
             </button>
           ) : (
@@ -571,6 +591,24 @@ export default function StartWorkout({ studentId, studentName, plans, newPlanHre
           )}
         </div>
       </section>
+
+      {mounted && confirmOpen && createPortal(
+        <div className="fixed inset-0 z-[70] grid place-items-center p-4" role="alertdialog" aria-modal="true" aria-label="Confirmar check-in">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-md" onClick={() => !ckBusy && setConfirmOpen(false)} style={{ animation: "jg-fade .25s ease both" }} />
+          <style>{`@keyframes jg-fade{from{opacity:0}to{opacity:1}}@keyframes jg-pop-in{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}`}</style>
+          <div className="relative w-full max-w-sm rounded-3xl border border-gold/40 bg-[#0a0908] p-6 text-center shadow-[0_0_60px_rgba(214,168,79,.2)]" style={{ animation: "jg-pop-in .35s cubic-bezier(.22,1,.36,1) both" }}>
+            <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-gold-soft text-black"><Check size={22} /></div>
+            <h3 className="mt-3 font-display text-xl font-bold text-white">Fazer check-in?</h3>
+            <p className="mt-1 text-sm text-neutral-300">Registrar a presença de <b className="text-white">{studentName.split(" ")[0]}</b> agora e começar o treino.</p>
+            {ckError && <p className="mt-3 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">{ckError}</p>}
+            <div className="mt-5 flex flex-col gap-2">
+              <button type="button" className="btn-gold justify-center" disabled={ckBusy} onClick={() => void confirmCheckin()}>{ckBusy ? "Registrando…" : "Sim, fazer check-in e continuar"}</button>
+              <button type="button" className="btn-ghost justify-center" disabled={ckBusy} onClick={() => setConfirmOpen(false)}>Cancelar</button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
 
       {mounted && open && createPortal(
         <div className="fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label="Começar treino">
@@ -606,9 +644,9 @@ export default function StartWorkout({ studentId, studentName, plans, newPlanHre
               </div>
               {inRun && <div className="mt-2">{dots}</div>}
             </div>
-            <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            <div ref={bodyRef} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} className="min-h-0 flex-1 overflow-y-auto overscroll-contain" style={{ touchAction: "pan-y" }}>
               {stage === "pick" && pickView}
-              {inRun && (step === "show" ? showView : logView)}
+              {inRun && (step === "show" ? showView : registerView)}
               {stage === "summary" && summaryView}
             </div>
             {footer}

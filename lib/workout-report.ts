@@ -4,7 +4,9 @@ export type SaveItem = {
   planItemId: string | null; exerciseId: string; name: string; setsPlanned: number;
   sets: number | null; loadKg: number | null; reps: number | null; isTime: boolean;
   hr: number | null; speed: string | null; rpe: number | null; notes: string | null;
+  planned?: Planned | null;
 };
+export type Planned = { sets: number | null; reps: string | null; load: string | null; rest: number | null; hz: string | null };
 
 /** Linha de item de sessão como vem do banco (inclui sessões antigas, feitas pelo app do aluno). */
 export type HistItem = {
@@ -28,6 +30,7 @@ export type ExerciseLine = {
   name: string; loadKg: number | null; sets: number | null; reps: number | null; isTime: boolean;
   hr: number | null; speed: string | null; rpe: number | null; notes: string | null;
   prevLoadKg: number | null; prevReps: number | null; prevSets: number | null; prevDate: string | null;
+  planned: Planned | null;
 };
 
 export type Report = {
@@ -135,7 +138,8 @@ export function buildReport(args: {
     return {
       name: i.name, loadKg: i.loadKg, sets: i.sets, reps: i.reps, isTime: i.isTime, hr: i.hr, speed: i.speed, rpe: i.rpe, notes: i.notes,
       prevLoadKg: found ? itemLoad(found.it) : null, prevReps: found ? itemReps(found.it) : null,
-      prevSets: found ? num(found.it.sets_done) : null, prevDate: found ? found.date : null
+      prevSets: found ? num(found.it.sets_done) : null, prevDate: found ? found.date : null,
+      planned: i.planned ?? null
     };
   });
 

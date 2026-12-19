@@ -14,7 +14,7 @@ export type WorkoutPlan = {
 };
 export type PlanItem = {
   id: string; plan_id: string; exercise_id: string; sort_order: number | null; sets: number | null; reps: string | null;
-  suggested_load: string | null; rest_seconds: number | null; instructions: string | null; exercises: Exercise | null;
+  suggested_load: string | null; hz?: string | null; rest_seconds: number | null; instructions: string | null; exercises: Exercise | null;
 };
 export type Payment = {
   id: string; student_id: string; amount: number; due_at: string | null; paid_at: string | null; payment_method: string | null;
