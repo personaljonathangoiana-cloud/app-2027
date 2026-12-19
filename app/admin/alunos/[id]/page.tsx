@@ -9,6 +9,7 @@ import { endSessions, generateCode, revokeAccess } from "../actions";
 import { isUuid } from "@/lib/forms";
 import StartWorkout from "@/components/start-workout";
 import { buildStartPlans, getTodayCheckin } from "@/lib/start-workout-data";
+import { setClassAdjust } from "./treino-actions";
 import { getClassBalance } from "@/lib/class-balance";
 import { fmtDate, focusLabel, money, waLink, todayISO } from "@/lib/format";
 import { row, rows, type Assessment, type Payment, type Student, type WorkoutPlan, type WorkoutSession, type Appointment } from "@/lib/types";
@@ -119,6 +120,13 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
                 <p className={`mb-2 rounded-xl border px-3 py-2 text-xs ${balance.remaining > 0 ? "border-gold/30 text-gold-light" : "border-amber-500/40 text-amber-300"}`}>
                   Saldo de aulas: <b>{balance.remaining}</b> {balance.remaining === 1 ? "restante" : "restantes"} ({balance.credits} pagas · {balance.used} feitas)
                 </p>
+              )}
+              {balance?.hasPackages && (
+                <form action={setClassAdjust.bind(null, id)} className="mb-3 flex items-center gap-2 text-xs text-neutral-400">
+                  <label htmlFor="adjust" className="flex-1">Aulas já usadas antes do app (ajuste manual)</label>
+                  <input id="adjust" name="adjust" type="number" min={0} max={200} defaultValue={balance.adjust} className="input !w-20 !py-1.5 text-center" />
+                  <button className="btn-outline btn-sm">Salvar</button>
+                </form>
               )}
               {payments.length === 0 ? <p className="py-6 text-center text-sm text-neutral-500">Nenhum lançamento.</p> : (
                 <ul className="divide-y divide-neutral-800 text-sm">

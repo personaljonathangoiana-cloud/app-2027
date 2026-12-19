@@ -167,3 +167,13 @@ async function feeNotices(supabase: Db, adminId: string, studentId: string) {
     }
   } catch { /* aviso é opcional */ }
 }
+
+
+/** Ajuste manual: aulas do pacote que o aluno já usou antes do app registrar check-ins (0 a 200). */
+export async function setClassAdjust(studentId: string, fd: FormData) {
+  if (!isUuid(studentId)) return;
+  const { supabase } = await requireAdmin();
+  const n = Math.max(0, Math.min(200, Math.round(Number(String(fd.get("adjust") || "0").replace(",", ".")) || 0)));
+  await supabase.from("students").update({ classes_adjust: n }).eq("id", studentId);
+  revalidatePath(`/admin/alunos/${studentId}`);
+}

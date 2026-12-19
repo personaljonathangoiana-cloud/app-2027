@@ -8,11 +8,11 @@ const montserrat = Montserrat({ subsets: ["latin"], weight: ["600", "700", "800"
 const script = Great_Vibes({ subsets: ["latin"], weight: "400", variable: "--font-script", display: "swap" });
 
 export const metadata: Metadata = {
-  title: { default: process.env.NEXT_PUBLIC_APP_NAME || "JG Personal Trainer", template: "%s | JG Personal" },
+  title: { default: process.env.NEXT_PUBLIC_APP_NAME || "JG PERFORMANCE", template: "%s | JG PERFORMANCE" },
   description: "Treinos, agenda e acompanhamento personalizado.",
   manifest: "/manifest.webmanifest",
-  applicationName: "JG Personal",
-  appleWebApp: { capable: true, title: "JG Personal", statusBarStyle: "black-translucent" },
+  applicationName: "JG PERFORMANCE",
+  appleWebApp: { capable: true, title: "JG PERFORMANCE", statusBarStyle: "black-translucent" },
   icons: {
     icon: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }, { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" }],
     apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }]

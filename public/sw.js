@@ -1,4 +1,4 @@
-/* Service worker do JG Personal — cache seguro:
+/* Service worker do JG PERFORMANCE — cache seguro:
    - arquivos estáticos (/_next/static, ícones): cache-first
    - páginas: sempre da rede; sem internet, mostra /offline
    - nunca guarda respostas de API, dados de alunos ou vídeos */

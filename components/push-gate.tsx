@@ -77,7 +77,7 @@ export default function PushGate() {
             <p className="text-sm text-neutral-300">Para usar o app, libere as notificações nas configurações do aparelho e volte aqui.</p>
             <div className="rounded-2xl border border-gold/30 bg-white/[.03] p-4 text-left text-sm text-neutral-200">
               {ios
-                ? <><b className="text-gold-light">iPhone:</b> Ajustes → Notificações → <b>JG Personal</b> → ative <b>Permitir Notificações</b>.</>
+                ? <><b className="text-gold-light">iPhone:</b> Ajustes → Notificações → <b>JG PERFORMANCE</b> → ative <b>Permitir Notificações</b>.</>
                 : <><b className="text-gold-light">Android:</b> toque e segure o ícone do app → <b>Informações do app</b> → <b>Notificações</b> → ative. No Chrome: cadeado ao lado do endereço → <b>Permissões</b> → Notificações → Permitir.</>}
             </div>
             <button type="button" className="btn-gold w-full justify-center" onClick={() => void evaluate()}>Já liberei, verificar</button>
