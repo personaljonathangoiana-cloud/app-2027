@@ -104,13 +104,13 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
       )}
 
       <div className="card overflow-hidden">
-        <p className="border-b border-neutral-800 px-4 py-3 text-sm font-semibold">Vencimentos de {monthLabel(month, true)}</p>
+        <p className="border-b border-neutral-800 px-4 py-3 text-sm font-semibold">Pagamentos de {monthLabel(month, true)}</p>
         {monthList.length === 0 ? (
-          <EmptyState Icon={Wallet} title="Nenhum lançamento neste mês" text="Use “Gerar mensalidades” para criar as cobranças dos alunos ativos automaticamente (valor e dia de vencimento vêm do cadastro do aluno)." />
+          <EmptyState Icon={Wallet} title="Nenhum lançamento neste mês" text="Use “Gerar mensalidades” para criar as cobranças dos alunos ativos automaticamente (valor e dia do pagamento vêm do cadastro do aluno)." />
         ) : (
           <div className="table-wrap">
             <table className="table">
-              <thead><tr><th>Aluno</th><th>Vencimento</th><th>Valor</th><th>Status</th><th className="text-right">Ações</th></tr></thead>
+              <thead><tr><th>Aluno</th><th>Data do pagamento</th><th>Valor</th><th>Status</th><th className="text-right">Ações</th></tr></thead>
               <tbody>{monthList.filter(p => !isLate(p)).map(p => <Row key={p.id} p={p} />)}</tbody>
             </table>
           </div>
@@ -126,7 +126,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
           </label>
           <label className="block"><span className="label">Valor (R$) *</span><input name="amount" required inputMode="decimal" className="input" placeholder="350,00" /></label>
           <label className="block"><span className="label">Aulas do pacote</span><input name="classes" type="number" min={0} max={200} inputMode="numeric" className="input" placeholder="10 (opcional)" /></label>
-          <label className="block"><span className="label">Vencimento *</span><input name="due_at" type="date" required defaultValue={today} className="input" /></label>
+          <label className="block"><span className="label">Data do pagamento *</span><input name="due_at" type="date" required defaultValue={today} className="input" /></label>
           <label className="block"><span className="label">Descrição</span><input name="notes" className="input" placeholder="Avaliação física, pacote..." /></label>
         </div>
         <div className="flex flex-wrap items-center gap-4">

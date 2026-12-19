@@ -38,7 +38,7 @@ export async function createPayment(fd: FormData) {
   const studentId = s(fd, "student_id");
   const amount = nOrNull(fd, "amount");
   const due = s(fd, "due_at");
-  if (!isUuid(studentId) || amount === null || amount < 0 || !isDate(due)) flash(back + "#novo", "Preencha aluno, valor e vencimento.", "erro");
+  if (!isUuid(studentId) || amount === null || amount < 0 || !isDate(due)) flash(back + "#novo", "Preencha aluno, valor e data do pagamento.", "erro");
   const classes = Math.round(nOrNull(fd, "classes") ?? 0);
   const paidNow = s(fd, "paid_now") === "on";
   const method = s(fd, "payment_method");
