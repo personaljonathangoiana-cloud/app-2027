@@ -38,10 +38,12 @@ export async function createPayment(fd: FormData) {
   const amount = nOrNull(fd, "amount");
   const due = s(fd, "due_at");
   if (!isUuid(studentId) || amount === null || amount < 0 || !isDate(due)) flash(back + "#novo", "Preencha aluno, valor e vencimento.", "erro");
+  const classes = Math.round(nOrNull(fd, "classes") ?? 0);
   const paidNow = s(fd, "paid_now") === "on";
   const method = s(fd, "payment_method");
   const { error } = await supabase.from("payments").insert({
     admin_id: user.id, student_id: studentId, amount, due_at: due, notes: sOrNull(fd, "notes", 300),
+    ...(classes > 0 ? { classes: Math.min(200, classes) } : {}),
     status: paidNow ? "paid" : "pending", paid_at: paidNow ? new Date().toISOString() : null,
     payment_method: paidNow && PAYMENT_METHODS.includes(method) ? method : null
   });

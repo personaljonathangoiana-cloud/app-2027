@@ -37,10 +37,9 @@ export async function changePassword(fd: FormData) {
 
 export async function saveNotifySettings(fd: FormData) {
   const { supabase, user } = await requireAdmin();
-  const nth = Math.min(60, Math.max(1, Math.round(nOrNull(fd, "fee_reminder_class") ?? 10)));
   const { error } = await supabase.from("trainer_settings").upsert({
     admin_id: user.id, notify_class_reminder: fd.get("notify_class_reminder") === "on", notify_fee: fd.get("notify_fee") === "on",
-    fee_reminder_class: nth, notify_overdue: fd.get("notify_overdue") === "on", updated_at: new Date().toISOString()
+    notify_overdue: fd.get("notify_overdue") === "on", updated_at: new Date().toISOString()
   }, { onConflict: "admin_id" });
   if (error) flash("/admin/configuracoes", "Erro ao salvar: " + error.message, "erro");
   flash("/admin/configuracoes", "Notificações salvas.");

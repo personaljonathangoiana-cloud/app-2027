@@ -100,6 +100,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [ckBusy, setCkBusy] = useState(false);
   const [ckError, setCkError] = useState<string | null>(null);
+  const [trial, setTrial] = useState(false);
   const touch = useRef<{ x: number; y: number } | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const draftKey = `jg-trainer-draft-${studentId}`;
@@ -147,7 +148,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
   };
   const confirmCheckin = async () => {
     setCkBusy(true); setCkError(null);
-    const res = await checkInStudent(studentId).catch(() => null);
+    const res = await checkInStudent(studentId, trial).catch(() => null);
     setCkBusy(false);
     if (!res) { setCkError("Não foi possível registrar o check-in agora. Tente novamente."); return; }
     if (!res.ok) { setCkError(res.error); return; }
@@ -471,6 +472,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
             <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-gold-soft text-black"><Check size={22} /></div>
             <h3 className="mt-3 font-display text-xl font-bold text-white">Fazer check-in?</h3>
             <p className="mt-1 text-sm text-neutral-300">Registrar a presença de <b className="text-white">{studentName.split(" ")[0]}</b> agora e começar o treino.</p>
+            <label className="mt-4 flex items-center justify-center gap-2 text-xs text-neutral-300"><input type="checkbox" checked={trial} onChange={e => setTrial(e.target.checked)} className="h-4 w-4 accent-[#D6A84F]" /> Aula experimental (não desconta do pacote)</label>
             {ckError && <p className="mt-3 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">{ckError}</p>}
             <div className="mt-5 flex flex-col gap-2">
               <button type="button" className="btn-gold justify-center" disabled={ckBusy} onClick={() => void confirmCheckin()}>{ckBusy ? "Registrando…" : "Sim, fazer check-in e continuar"}</button>

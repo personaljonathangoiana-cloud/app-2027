@@ -9,6 +9,7 @@ import { endSessions, generateCode, revokeAccess } from "../actions";
 import { isUuid } from "@/lib/forms";
 import StartWorkout from "@/components/start-workout";
 import { buildStartPlans, getTodayCheckin } from "@/lib/start-workout-data";
+import { getClassBalance } from "@/lib/class-balance";
 import { fmtDate, focusLabel, money, waLink, todayISO } from "@/lib/format";
 import { row, rows, type Assessment, type Payment, type Student, type WorkoutPlan, type WorkoutSession, type Appointment } from "@/lib/types";
 
@@ -40,6 +41,7 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
   const workouts = rows<WorkoutSession>(workoutsRes.data);
   const appts = rows<Appointment>(apptRes.data);
   const today = todayISO();
+  const balance = await getClassBalance(supabase, id).catch(() => null);
   const [startPlans, todayCheckin] = await Promise.all([buildStartPlans(supabase, id).catch(() => []), getTodayCheckin(supabase, id)]);
 
   return (
@@ -113,6 +115,11 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
                 <h3 className="card-title"><Wallet size={19} className="text-gold" /> Pagamentos</h3>
                 <Link href={`/admin/financeiro?aluno=${id}`} className="text-xs text-gold-soft">Ver financeiro</Link>
               </div>
+              {balance?.hasPackages && (
+                <p className={`mb-2 rounded-xl border px-3 py-2 text-xs ${balance.remaining > 0 ? "border-gold/30 text-gold-light" : "border-amber-500/40 text-amber-300"}`}>
+                  Saldo de aulas: <b>{balance.remaining}</b> {balance.remaining === 1 ? "restante" : "restantes"} ({balance.credits} pagas · {balance.used} feitas)
+                </p>
+              )}
               {payments.length === 0 ? <p className="py-6 text-center text-sm text-neutral-500">Nenhum lançamento.</p> : (
                 <ul className="divide-y divide-neutral-800 text-sm">
                   {payments.map(p => {

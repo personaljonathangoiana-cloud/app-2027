@@ -120,11 +120,12 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
       <form id="novo" action={createPayment} className="card card-glow mt-6 scroll-mt-24 space-y-4 p-5 sm:p-6">
         <input type="hidden" name="back" value={back} />
         <h3 className="card-title"><Plus size={18} className="text-gold" /> Novo lançamento</h3>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <label className="block"><span className="label">Aluno *</span>
             <select name="student_id" required defaultValue={sp.aluno || ""} className="input"><option value="" disabled>Selecione</option>{students.map(s => <option key={s.id} value={s.id}>{s.full_name}</option>)}</select>
           </label>
           <label className="block"><span className="label">Valor (R$) *</span><input name="amount" required inputMode="decimal" className="input" placeholder="350,00" /></label>
+          <label className="block"><span className="label">Aulas do pacote</span><input name="classes" type="number" min={0} max={200} inputMode="numeric" className="input" placeholder="10 (opcional)" /></label>
           <label className="block"><span className="label">Vencimento *</span><input name="due_at" type="date" required defaultValue={today} className="input" /></label>
           <label className="block"><span className="label">Descrição</span><input name="notes" className="input" placeholder="Avaliação física, pacote..." /></label>
         </div>

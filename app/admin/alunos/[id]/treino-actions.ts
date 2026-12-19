@@ -4,6 +4,7 @@ import { requireAdmin } from "@/lib/auth";
 import { isUuid } from "@/lib/forms";
 import { firstName, spMidnight, todayISO } from "@/lib/format";
 import { pushToStudents } from "@/lib/push";
+import { getClassBalance } from "@/lib/class-balance";
 import { buildReport, type HistSession, type Planned, type Report, type SaveItem } from "@/lib/workout-report";
 
 export type SaveInput = {
@@ -115,7 +116,7 @@ export async function saveTrainerWorkout(studentId: string, input: SaveInput): P
 export type CheckinResult = { ok: true; id: string; at: string; already: boolean } | { ok: false; error: string };
 
 /** Check-in do aluno ao começar o treino. Se já houve check-in hoje, devolve o mesmo (não duplica). */
-export async function checkInStudent(studentId: string): Promise<CheckinResult> {
+export async function checkInStudent(studentId: string, isTrial = false): Promise<CheckinResult> {
   try {
     if (!isUuid(studentId)) return { ok: false, error: "Aluno inválido." };
     const { supabase, user } = await requireAdmin();
@@ -125,9 +126,9 @@ export async function checkInStudent(studentId: string): Promise<CheckinResult> 
       .gte("checked_in_at", spMidnight(todayISO())).order("checked_in_at", { ascending: false }).limit(1);
     const ex = (existing || [])[0] as { id: string; checked_in_at: string } | undefined;
     if (ex) return { ok: true, id: ex.id, at: ex.checked_in_at, already: true };
-    const { data: created, error } = await supabase.from("student_checkins").insert({ student_id: studentId, admin_id: user.id }).select("id, checked_in_at").single();
+    const { data: created, error } = await supabase.from("student_checkins").insert({ student_id: studentId, admin_id: user.id, is_trial: !!isTrial }).select("id, checked_in_at").single();
     if (error || !created) return { ok: false, error: "Não foi possível registrar o check-in agora. Tente novamente." };
-    await feeNotices(supabase, user.id, studentId);
+    if (!isTrial) await feeNotices(supabase, user.id, studentId);
     revalidatePath(`/admin/alunos/${studentId}`);
     const c = created as { id: string; checked_in_at: string };
     return { ok: true, id: c.id, at: c.checked_in_at, already: false };
@@ -144,18 +145,15 @@ async function feeNotices(supabase: Db, adminId: string, studentId: string) {
     const { data: st } = await supabase.from("trainer_settings").select("notify_fee, fee_reminder_class, notify_overdue").eq("admin_id", adminId).maybeSingle();
     const cfg = { fee: true, nth: 10, overdue: true, ...(st ? { fee: (st as { notify_fee: boolean }).notify_fee, nth: (st as { fee_reminder_class: number }).fee_reminder_class, overdue: (st as { notify_overdue: boolean }).notify_overdue } : {}) };
 
-    // 1) lembrete na N-ésima aula do ciclo (ciclo = desde o último pagamento registrado como pago)
-    if (cfg.fee) {
-      const { data: lastPaid } = await supabase.from("payments").select("paid_at").eq("student_id", studentId).eq("status", "paid").not("paid_at", "is", null).order("paid_at", { ascending: false }).limit(1);
-      const since = (lastPaid as { paid_at: string }[] | null)?.[0]?.paid_at;
-      let q = supabase.from("student_checkins").select("id", { count: "exact", head: true }).eq("student_id", studentId);
-      if (since) q = q.gte("checked_in_at", since);
-      const { count } = await q;
-      if (count === cfg.nth) await pushToStudents([studentId], { title: "Lembrete de mensalidade", body: `Você já fez ${cfg.nth} aulas neste ciclo. Fique atento à renovação do seu plano.`, url: "/aluno/inicio", tag: "mensalidade" });
-    }
+    // 1) pacote de aulas: aviso na última aula do pacote (saldo = aulas pagas − check-ins)
+    const bal = await getClassBalance(supabase, studentId);
+    if (bal.hasPackages && cfg.fee && bal.used === bal.credits)
+      await pushToStudents([studentId], { title: "Lembrete de renovação", body: "Esta foi a última aula do seu pacote. Fale com seu personal para renovar.", url: "/aluno/inicio", tag: "mensalidade" });
 
-    // 2) atraso: uma única vez, na primeira aula depois do vencimento sem pagamento registrado
-    if (cfg.overdue) {
+    // 2) atraso: uma única vez — primeira aula além do pacote sem novo pagamento, ou aula após vencimento em aberto
+    if (cfg.overdue && bal.hasPackages && bal.used === bal.credits + 1)
+      await pushToStudents([studentId], { title: "Pacote encerrado", body: "Seu pacote de aulas terminou e não há novo pagamento registrado. Fale com seu personal.", url: "/aluno/inicio", tag: "atraso" });
+    else if (cfg.overdue) {
       const { data: late } = await supabase.from("payments").select("id, due_at").eq("student_id", studentId).in("status", ["pending", "overdue"]).is("overdue_notified_at", null).lt("due_at", todayISO()).order("due_at", { ascending: false });
       const list = (late || []) as { id: string; due_at: string }[];
       if (list.length) {

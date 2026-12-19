@@ -437,3 +437,7 @@ alter table public.trainer_settings add column if not exists notify_fee boolean 
 alter table public.trainer_settings add column if not exists fee_reminder_class int not null default 10 check (fee_reminder_class between 1 and 60);
 alter table public.trainer_settings add column if not exists notify_overdue boolean not null default true;
 -- O lembrete de aula roda via pg_cron + pg_net chamando /api/cron/lembretes a cada 5 minutos (configurado no projeto Supabase).
+
+-- Pacotes de aulas e aulas experimentais
+alter table public.payments add column if not exists classes int check (classes is null or classes between 0 and 200);
+alter table public.student_checkins add column if not exists is_trial boolean not null default false;
