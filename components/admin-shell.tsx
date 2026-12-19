@@ -1,3 +1,4 @@
+import IshapeFab from "@/components/ishape-fab";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Bell, CalendarDays, LogOut } from "lucide-react";
@@ -48,6 +49,7 @@ export default async function AdminShell({ children }: { children: React.ReactNo
         <Suspense fallback={null}><Flash /></Suspense>
         <main className="relative z-10 mx-auto max-w-[1600px] px-4 pb-10 pt-4 sm:px-6 lg:px-8">{children}</main>
       </div>
+      <IshapeFab />
     </div>
   );
 }
