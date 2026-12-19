@@ -5,8 +5,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Activity, ArrowLeft, ArrowRight, Check, ChevronRight, Clock, Dumbbell, Heart, Info, Minus, Play, Plus, Repeat, SkipForward, Timer, TrendingDown, TrendingUp, Trophy, X } from "lucide-react";
 import ExerciseDemo from "@/components/exercise-demo";
+import WorkoutReportView from "@/components/workout-report-view";
 import { checkInStudent, saveTrainerWorkout } from "@/app/admin/alunos/[id]/treino-actions";
-import { delta, headline, type Metrics, type Report } from "@/lib/workout-report";
+import type { Report } from "@/lib/workout-report";
 import type { SheetExercise, SheetPlan } from "@/lib/start-workout-data";
 
 type Entry = { sets: string; load: string; reps: string; hr: string; speed: string; rpe: string; notes: string; done: boolean; skipped: boolean };
@@ -44,19 +45,6 @@ function defaults(ex: SheetExercise): Entry {
   };
 }
 
-function useCountUp(target: number, run: boolean, ms = 1100) {
-  const [v, setV] = useState(0);
-  useEffect(() => {
-    if (!run) { setV(0); return; }
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) { setV(target); return; }
-    let raf = 0; const t0 = performance.now();
-    const tick = (t: number) => { const p = Math.min(1, (t - t0) / ms); setV(target * (1 - Math.pow(1 - p, 3))); if (p < 1) raf = requestAnimationFrame(tick); };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [target, run, ms]);
-  return v;
-}
-
 function Stepper({ value, onChange, step = 1, min = 0, max = 9999, suffix, label, decimals = false }: {
   value: string; onChange: (v: string) => void; step?: number; min?: number; max?: number; suffix?: string; label: string; decimals?: boolean;
 }) {
@@ -91,46 +79,6 @@ function Tile({ icon, label, value, sub }: { icon: React.ReactNode; label: strin
   );
 }
 
-function Sparkline({ points }: { points: { date: string; loadAvg: number }[] }) {
-  if (points.length < 2) return null;
-  const W = 300, H = 70, pad = 8;
-  const vals = points.map(p => p.loadAvg);
-  const min = Math.min(...vals), max = Math.max(...vals), span = max - min || 1;
-  const xy = points.map((p, i) => [pad + (i * (W - pad * 2)) / (points.length - 1), H - pad - ((p.loadAvg - min) / span) * (H - pad * 2)] as const);
-  const d = xy.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
-  const area = `${d} L${xy[xy.length - 1][0]} ${H} L${xy[0][0]} ${H} Z`;
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="h-20 w-full" role="img" aria-label="Evolução da carga média nos últimos treinos desta ficha">
-      <defs><linearGradient id="jg-spark" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#D6A84F" stopOpacity=".35" /><stop offset="1" stopColor="#D6A84F" stopOpacity="0" /></linearGradient></defs>
-      <path d={area} fill="url(#jg-spark)" />
-      <path d={d} fill="none" stroke="#F3D48B" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" pathLength={1} style={{ strokeDasharray: 1, strokeDashoffset: 0, animation: "jg-draw 1.2s ease-out both" }} />
-      {xy.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={i === xy.length - 1 ? 4.5 : 2.8} fill={i === xy.length - 1 ? "#F3D48B" : "#D6A84F"} />)}
-    </svg>
-  );
-}
-
-function DeltaRow({ label, cur, base, unit, good = true, digits = 1, showPct = true }: { label: string; cur: number | null; base: number | null; unit: string; good?: boolean; digits?: number; showPct?: boolean }) {
-  const d = delta(cur, base);
-  if (cur === null) return null;
-  const up = d ? d.abs > 0 : false, down = d ? d.abs < 0 : false;
-  const tone = !d || !good || (!up && !down) ? "text-neutral-300" : up ? "text-emerald-400" : "text-rose-400";
-  const f = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: digits });
-  return (
-    <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[.03] px-4 py-3">
-      <div className="min-w-0">
-        <div className="text-[13px] font-semibold text-white">{label}</div>
-        <div className="text-[11px] text-neutral-400">{f(cur)} {unit}{base !== null ? ` · antes ${f(base)} ${unit}` : ""}</div>
-      </div>
-      {d ? (
-        <div className={`flex shrink-0 items-center gap-1 font-display text-base font-bold ${tone}`}>
-          {up ? <TrendingUp size={16} /> : down ? <TrendingDown size={16} /> : null}
-          {showPct && d.pct !== null ? pct(d.pct) : `${d.abs > 0 ? "+" : ""}${f(d.abs)} ${unit}`}
-        </div>
-      ) : <span className="text-[11px] text-neutral-500">sem base</span>}
-    </div>
-  );
-}
-
 export default function StartWorkout({ studentId, studentName, plans, todayCheckin, newPlanHref }: { studentId: string; studentName: string; plans: SheetPlan[]; todayCheckin: { id: string; at: string } | null; newPlanHref: string }) {
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
@@ -146,8 +94,6 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
   const [report, setReport] = useState<Report | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [cmp, setCmp] = useState<"prev" | "month">("prev");
-  const [showFull, setShowFull] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [rest, setRest] = useState<number | null>(null);
   const [checkinId, setCheckinId] = useState<string | null>(todayCheckin?.id ?? null);
@@ -243,7 +189,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
   const goto = (i: number, s: "show" | "log") => { setDir(i > idx || (i === idx && s === "log") ? 1 : -1); setIdx(i); setStep(s); setRest(null); };
 
   async function finish(p: SheetPlan, ents: Record<string, Entry>) {
-    setStage("summary"); setSaving(true); setError(null); setShowFull(false);
+    setStage("summary"); setSaving(true); setError(null);
     const items = p.items.filter(i => !(ents[i.itemId]?.skipped)).map(i => {
       const e = ents[i.itemId] || defaults(i);
       return {
@@ -258,7 +204,6 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
     if (!res) { setError("Não foi possível salvar agora. Seus dados continuam guardados — tente novamente."); return; }
     if (!res.ok) { setError(res.error); return; }
     setReport(res.report);
-    setCmp(res.report.prev ? "prev" : "month");
     clearDraft();
   }
 
@@ -450,97 +395,27 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
   );
 
   // ----- resumo -----
-  const base: Metrics | null = report ? (cmp === "prev" ? report.prev?.metrics ?? null : report.month?.metrics ?? null) : null;
-  const head = report ? headline(report.current, base) : null;
-  const headVal = useCountUp(Math.abs(head?.pct ?? 0), !!head && !saving);
   const summaryView = (
-    <div className="mx-auto max-w-3xl space-y-4 p-4 sm:p-6" style={{ animation: `jg-in-right .45s ${EASE} both` }}>
+    <div>
       {saving && (
-        <div className="grid place-items-center gap-3 py-20 text-center">
+        <div className="grid place-items-center gap-3 py-24 text-center">
           <div className="h-12 w-12 animate-spin rounded-full border-2 border-gold/25 border-t-gold-light" />
           <div className="font-display text-lg font-bold text-white">Gerando o relatório…</div>
-          <div className="text-xs text-neutral-400">Comparando com o treino anterior e com o mês</div>
+          <div className="text-xs text-neutral-400">Comparando com o treino anterior</div>
         </div>
       )}
       {!saving && error && (
-        <div className="space-y-4 rounded-2xl border border-rose-500/40 bg-rose-500/10 p-5 text-center">
-          <div className="text-sm text-rose-200">{error}</div>
-          <div className="flex flex-wrap justify-center gap-2">
-            {plan && <button type="button" className="btn-gold btn-sm" onClick={() => void finish(plan, entries)}>Tentar novamente</button>}
-            <button type="button" className="btn-outline btn-sm" onClick={() => { setStage("run"); goto(Math.max(0, total - 1), "log"); }}>Voltar ao registro</button>
+        <div className="mx-auto max-w-3xl p-4 sm:p-6">
+          <div className="space-y-4 rounded-2xl border border-rose-500/40 bg-rose-500/10 p-5 text-center">
+            <div className="text-sm text-rose-200">{error}</div>
+            <div className="flex flex-wrap justify-center gap-2">
+              {plan && <button type="button" className="btn-gold btn-sm" onClick={() => void finish(plan, entries)}>Tentar novamente</button>}
+              <button type="button" className="btn-outline btn-sm" onClick={() => { setStage("run"); goto(Math.max(0, total - 1), "log"); }}>Voltar ao registro</button>
+            </div>
           </div>
         </div>
       )}
-      {!saving && !error && report && (
-        <>
-          <div className="relative overflow-hidden rounded-3xl border border-gold/40 p-6 text-center" style={{ background: "radial-gradient(80% 90% at 50% 0%, rgba(214,168,79,.25), transparent 70%), #0c0b09" }}>
-            <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-gold-soft text-black shadow-[0_0_40px_rgba(214,168,79,.55)]" style={{ animation: "jg-pop .7s cubic-bezier(.34,1.56,.64,1) both" }}><Trophy size={26} /></div>
-            <div className="mt-3 text-xs font-semibold uppercase tracking-[.2em] text-gold-soft">Treino concluído!</div>
-            <h2 className="mt-1 font-display text-2xl font-bold text-white sm:text-3xl">Excelente trabalho, {report.studentFirstName}!</h2>
-            <div className="mt-0.5 text-xs text-neutral-400">{report.planName} · {report.current.exercises} exercícios{report.current.duration ? ` · ${report.current.duration} min` : ""}</div>
-            <div className="mt-5">
-              {head ? (
-                <>
-                  <div className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Seu progresso hoje · {head.label}</div>
-                  <div className={`font-display text-5xl font-bold ${head.pct >= 0 ? "gold-gradient" : "text-rose-400"}`}>{head.pct >= 0 ? "+" : "−"}{headVal.toLocaleString("pt-BR", { maximumFractionDigits: 1, minimumFractionDigits: 1 })}%</div>
-                  <div className="text-xs text-neutral-400">{cmp === "prev" ? "em relação ao treino anterior" : "em relação à média do mês"}</div>
-                </>
-              ) : <div className="text-sm text-neutral-300">Primeiro registro desta ficha — nos próximos treinos a evolução aparece aqui.</div>}
-            </div>
-          </div>
-
-          {(report.prev || report.month) && (
-            <div className="inline-flex w-full rounded-full border border-gold/30 bg-black/50 p-1 sm:w-auto">
-              <button type="button" disabled={!report.prev} onClick={() => setCmp("prev")} className={`flex-1 rounded-full px-4 py-2 text-xs font-bold transition disabled:opacity-40 sm:flex-none ${cmp === "prev" ? "bg-gold-soft text-black" : "text-neutral-300"}`}>Vs. treino anterior{report.prev ? ` (${fmtShort(report.prev.date)})` : ""}</button>
-              <button type="button" disabled={!report.month} onClick={() => setCmp("month")} className={`flex-1 rounded-full px-4 py-2 text-xs font-bold transition disabled:opacity-40 sm:flex-none ${cmp === "month" ? "bg-gold-soft text-black" : "text-neutral-300"}`}>Vs. média do mês{report.month ? ` (${report.month.sessions})` : ""}</button>
-            </div>
-          )}
-
-          <div>
-            <h3 className="mb-2 font-display text-lg font-bold text-white">Principais evoluções</h3>
-            <div className="space-y-2">
-              <DeltaRow label="Carga média" cur={report.current.loadAvg} base={base?.loadAvg ?? null} unit="kg" />
-              <DeltaRow label="Volume total" cur={report.current.volume} base={base?.volume ?? null} unit="kg" digits={0} />
-              <DeltaRow label="Repetições" cur={report.current.reps} base={base?.reps ?? null} unit="reps" digits={0} />
-              <DeltaRow label="HTZ médio (eletroestimulação)" cur={report.current.hrAvg} base={base?.hrAvg ?? null} unit="Hz" digits={0} good={false} showPct={false} />
-              <DeltaRow label="Esforço médio" cur={report.current.rpeAvg} base={base?.rpeAvg ?? null} unit="/10" good={false} showPct={false} />
-              <DeltaRow label="Duração" cur={report.current.duration} base={base?.duration ?? null} unit="min" digits={0} good={false} showPct={false} />
-            </div>
-            {!base && <p className="mt-2 text-xs text-neutral-500">Sem treino anterior desta ficha para comparar ainda.</p>}
-          </div>
-
-          {report.trend.length > 1 && (
-            <div className="rounded-2xl border border-white/10 bg-white/[.025] p-4">
-              <div className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Carga média · últimos treinos da ficha</div>
-              <Sparkline points={report.trend} />
-            </div>
-          )}
-
-          <button type="button" onClick={() => setShowFull(v => !v)} className="btn-outline w-full">{showFull ? "Ocultar relatório completo" : "Ver relatório completo"}</button>
-          {showFull && (
-            <div className="space-y-2.5" style={{ animation: `jg-in-right .35s ${EASE} both` }}>
-              {report.exercises.map((l, i) => (
-                <div key={i} className="rounded-2xl border border-white/10 bg-white/[.03] p-3.5">
-                  <div className="font-display text-base font-bold text-white">{l.name}</div>
-                  {l.planned && (
-                    <div className="mt-1.5 rounded-xl bg-black/40 px-3 py-2 text-[11px] text-neutral-400">
-                      <span className="font-semibold text-gold-soft">Previsto:</span> {[l.planned.sets != null ? `${l.planned.sets} séries` : null, l.planned.reps, l.planned.load, l.planned.hz ? `HTZ ${l.planned.hz}` : null, l.planned.rest ? `${l.planned.rest}s descanso` : null].filter(Boolean).join(" · ") || "—"}
-                    </div>
-                  )}
-                  <div className="mt-1.5 text-[11px] font-semibold text-gold-soft">Realizado</div>
-                  <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-neutral-300 sm:grid-cols-4">
-                    <div>Séries: <b className="text-white">{l.sets ?? "—"}</b></div>
-                    <div>Carga: <b className="text-white">{kg(l.loadKg)}</b>{l.prevLoadKg != null && <span className="text-neutral-500"> (antes {kg(l.prevLoadKg)})</span>}</div>
-                    <div>{l.isTime ? "Tempo" : "Reps"}: <b className="text-white">{l.reps ?? "—"}{l.isTime && l.reps != null ? "s" : ""}</b>{l.prevReps != null && <span className="text-neutral-500"> (antes {l.prevReps})</span>}</div>
-                    <div>HTZ: <b className="text-white">{l.hr ?? "—"}</b></div>
-                  </div>
-                  {l.notes && <div className="mt-1.5 text-xs italic text-neutral-400">“{l.notes}”</div>}
-                </div>
-              ))}
-            </div>
-          )}
-        </>
-      )}
+      {!saving && !error && report && <WorkoutReportView report={report} plan={plan} onHome={finalize} />}
     </div>
   );
 
@@ -555,10 +430,6 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
       {step === "show"
         ? <button type="button" className="btn-gold px-6" onClick={slideNext}>{lastEx ? "Ir para o registro" : "Próximo"} <ArrowRight size={16} /></button>
         : <button type="button" className="btn-gold px-6" onClick={() => void finish(plan, entries)}>Gerar relatório <Check size={16} /></button>}
-    </div>
-  ) : stage === "summary" && !saving && report ? (
-    <div className="border-t border-gold/15 bg-black/60 px-3 py-3 backdrop-blur sm:px-6" style={{ paddingBottom: "max(.75rem, env(safe-area-inset-bottom))" }}>
-      <button type="button" className="btn-gold w-full" onClick={finalize}><Check size={16} /> Finalizar</button>
     </div>
   ) : null;
 

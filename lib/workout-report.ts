@@ -21,25 +21,25 @@ export type HistSession = {
 };
 
 export type Metrics = {
-  loadAvg: number | null; volume: number | null; reps: number | null;
+  loadAvg: number | null; volume: number | null; reps: number | null; sets: number | null;
   hrAvg: number | null; rpeAvg: number | null; duration: number | null; exercises: number;
 };
 export type MetricKey = Exclude<keyof Metrics, "exercises">;
 
 export type ExerciseLine = {
-  name: string; loadKg: number | null; sets: number | null; reps: number | null; isTime: boolean;
+  exerciseId: string; name: string; loadKg: number | null; sets: number | null; reps: number | null; isTime: boolean;
   hr: number | null; speed: string | null; rpe: number | null; notes: string | null;
   prevLoadKg: number | null; prevReps: number | null; prevSets: number | null; prevDate: string | null;
   planned: Planned | null;
 };
 
 export type Report = {
-  sessionId: string; planName: string; date: string; studentFirstName: string;
+  sessionId: string; planName: string; date: string; studentFirstName: string; studentName: string; plannedCount: number;
   current: Metrics;
   prev: { date: string; metrics: Metrics } | null;
   month: { sessions: number; metrics: Metrics } | null;
   exercises: ExerciseLine[];
-  trend: { date: string; loadAvg: number }[];
+  trend: { date: string; volume: number }[];
 };
 
 const num = (v: unknown): number | null => {
@@ -77,14 +77,15 @@ export function itemReps(i: HistItem): number | null {
 /** Junta os itens de uma sessão nas métricas que aparecem no relatório. */
 export function aggregate(items: HistItem[], durationMinutes: number | null): Metrics {
   const loads = items.map(itemLoad).filter((x): x is number => x !== null && x > 0);
-  let volume = 0, reps = 0, hasVol = false, hasReps = false;
+  let volume = 0, reps = 0, sets = 0, hasVol = false, hasReps = false, hasSets = false;
   for (const i of items) {
+    const ss = num(i.sets_done); if (ss !== null && ss > 0) { sets += ss; hasSets = true; }
     if (i.is_time) continue;
     const s = num(i.sets_done), r = num(i.reps_done);
     if (s && r) { reps += s * r; hasReps = true; const l = num(i.load_kg); if (l && l > 0) { volume += s * r * l; hasVol = true; } }
   }
   return {
-    loadAvg: round(mean(loads)), volume: hasVol ? Math.round(volume) : null, reps: hasReps ? reps : null,
+    loadAvg: round(mean(loads)), volume: hasVol ? Math.round(volume) : null, reps: hasReps ? reps : null, sets: hasSets ? sets : null,
     hrAvg: round(mean(items.map(i => num(i.hr_bpm))), 0), rpeAvg: round(mean(items.map(i => num(i.rpe)))),
     duration: durationMinutes, exercises: items.length
   };
@@ -95,6 +96,7 @@ export function averageMetrics(list: Metrics[]): Metrics {
   return {
     loadAvg: round(pick("loadAvg")), volume: (() => { const v = pick("volume"); return v === null ? null : Math.round(v); })(),
     reps: (() => { const v = pick("reps"); return v === null ? null : Math.round(v); })(),
+    sets: (() => { const v = pick("sets"); return v === null ? null : Math.round(v); })(),
     hrAvg: round(pick("hrAvg"), 0), rpeAvg: round(pick("rpeAvg")), duration: round(pick("duration"), 0),
     exercises: Math.round(mean(list.map(m => m.exercises)) ?? 0)
   };
@@ -110,7 +112,7 @@ export function delta(cur: number | null, base: number | null): Delta | null {
 /** Monta o relatório. `history` = sessões anteriores do aluno (sem a atual), da mais recente para a mais antiga. */
 export function buildReport(args: {
   sessionId: string; planId: string; planName: string; nowISO: string; studentFirstName: string;
-  durationMinutes: number | null; items: SaveItem[]; history: HistSession[];
+  durationMinutes: number | null; items: SaveItem[]; history: HistSession[]; studentName?: string; plannedCount?: number;
 }): Report {
   const { history, planId } = args;
   const asHist = (i: SaveItem): HistItem => ({
@@ -136,18 +138,18 @@ export function buildReport(args: {
       if (it) { found = { it, date: s.completed_at }; break; }
     }
     return {
-      name: i.name, loadKg: i.loadKg, sets: i.sets, reps: i.reps, isTime: i.isTime, hr: i.hr, speed: i.speed, rpe: i.rpe, notes: i.notes,
+      exerciseId: i.exerciseId, name: i.name, loadKg: i.loadKg, sets: i.sets, reps: i.reps, isTime: i.isTime, hr: i.hr, speed: i.speed, rpe: i.rpe, notes: i.notes,
       prevLoadKg: found ? itemLoad(found.it) : null, prevReps: found ? itemReps(found.it) : null,
       prevSets: found ? num(found.it.sets_done) : null, prevDate: found ? found.date : null,
       planned: i.planned ?? null
     };
   });
 
-  const trendSessions = [...samePlan.slice(0, 7)].reverse().map(s => ({ date: s.completed_at, loadAvg: sessMetrics(s).loadAvg }));
-  const trend = [...trendSessions, { date: args.nowISO, loadAvg: current.loadAvg }]
-    .filter((t): t is { date: string; loadAvg: number } => t.loadAvg !== null);
+  const trendSessions = [...samePlan.slice(0, 7)].reverse().map(s => ({ date: s.completed_at, volume: sessMetrics(s).volume }));
+  const trend = [...trendSessions, { date: args.nowISO, volume: current.volume }]
+    .filter((t): t is { date: string; volume: number } => t.volume !== null);
 
-  return { sessionId: args.sessionId, planName: args.planName, date: args.nowISO, studentFirstName: args.studentFirstName, current, prev, month, exercises, trend };
+  return { sessionId: args.sessionId, planName: args.planName, date: args.nowISO, studentFirstName: args.studentFirstName, studentName: args.studentName ?? args.studentFirstName, plannedCount: args.plannedCount ?? args.items.length, current, prev, month, exercises, trend };
 }
 
 /** Resultado em destaque: prioriza volume total; sem ele, usa a carga média. */

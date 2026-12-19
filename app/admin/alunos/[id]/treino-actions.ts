@@ -100,7 +100,8 @@ export async function saveTrainerWorkout(studentId: string, input: SaveInput): P
 
     const report = buildReport({
       sessionId, planId: input.planId, planName: (plan as { name: string }).name, nowISO: now.toISOString(),
-      studentFirstName: firstName((student as { full_name: string }).full_name), durationMinutes: duration, items, history
+      studentFirstName: firstName((student as { full_name: string }).full_name), studentName: (student as { full_name: string }).full_name,
+      plannedCount: (planItems || []).length, durationMinutes: duration, items, history
     });
     revalidatePath(`/admin/alunos/${studentId}`);
     revalidatePath("/admin");
