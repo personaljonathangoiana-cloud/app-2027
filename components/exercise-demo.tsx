@@ -123,13 +123,13 @@ export default function ExerciseDemo({ primary, secondary, stabilizer, isTime, v
 
   if (!hasVideo) return bodyPanel;
   return (
-    <div className="grid gap-3 md:grid-cols-2">
+    <div className="grid gap-3">
       {bodyPanel}
       <div className="relative overflow-hidden rounded-3xl border border-gold/20 bg-black">
         <div className="absolute inset-x-0 top-0 z-10 flex items-center p-3">
           <span className="rounded-full border border-gold/30 bg-black/60 px-3 py-1 text-[11px] font-semibold text-gold-soft backdrop-blur">Vídeo do exercício</span>
         </div>
-        <div className="relative h-[330px] w-full sm:h-[440px]">
+        <div className="relative h-[260px] w-full sm:h-[300px]">
           <div className="absolute inset-0 grid place-items-center p-3 pt-14">
             {videoUrl ? (
               <video src={videoUrl} controls playsInline loop muted preload="metadata" className="h-full w-full rounded-2xl bg-black object-contain" />
