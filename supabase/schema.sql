@@ -465,3 +465,29 @@ alter table public.students add column if not exists classes_adjust integer not 
 alter table public.students add column if not exists instagram text;
 alter table public.students add column if not exists height_m numeric(3,2);
 alter table public.students add column if not exists weight_kg numeric(5,1);
+
+-- DRE: despesas, custos fixos recorrentes, pró-labore e meta de resultado
+create table if not exists public.expenses (
+  id uuid primary key default gen_random_uuid(),
+  admin_id uuid not null references auth.users(id) on delete cascade,
+  description text not null, amount numeric(12,2) not null check (amount >= 0),
+  spent_on date not null default current_date, category text not null default 'Outros',
+  is_investment boolean not null default false, notes text, created_at timestamptz not null default now()
+);
+create index if not exists expenses_admin_idx on public.expenses(admin_id, spent_on);
+create table if not exists public.fixed_costs (
+  id uuid primary key default gen_random_uuid(),
+  admin_id uuid not null references auth.users(id) on delete cascade,
+  description text not null, amount numeric(12,2) not null check (amount >= 0),
+  due_day int not null default 5 check (due_day between 1 and 31), category text not null default 'Outros',
+  start_month date not null, end_month date, created_at timestamptz not null default now()
+);
+create index if not exists fixed_costs_admin_idx on public.fixed_costs(admin_id, start_month);
+alter table public.expenses enable row level security;
+alter table public.fixed_costs enable row level security;
+drop policy if exists "admin manages own expenses" on public.expenses;
+create policy "admin manages own expenses" on public.expenses for all using (admin_id = auth.uid()) with check (admin_id = auth.uid());
+drop policy if exists "admin manages own fixed costs" on public.fixed_costs;
+create policy "admin manages own fixed costs" on public.fixed_costs for all using (admin_id = auth.uid()) with check (admin_id = auth.uid());
+alter table public.trainer_settings add column if not exists prolabore numeric(12,2) not null default 0;
+alter table public.trainer_settings add column if not exists result_goal numeric(12,2) not null default 0;

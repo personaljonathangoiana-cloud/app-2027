@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   LayoutDashboard, Users, Dumbbell, CalendarDays, Wallet, ClipboardList, MessageSquare,
-  ChartNoAxesCombined, BellRing, Settings, UserRound, Zap, Menu, X
+  ChartNoAxesCombined, BellRing, Landmark, Settings, UserRound, Zap, Menu, X
 } from "lucide-react";
 import { BrandBlock } from "@/components/brand";
 
@@ -17,6 +17,7 @@ const LINKS = [
   { label: "Avaliações", href: "/admin/avaliacoes", Icon: ClipboardList },
   { label: "Comunicação", href: "/admin/comunicacao", Icon: MessageSquare },
   { label: "Pop-ups", href: "/admin/notificacoes", Icon: BellRing },
+  { label: "DRE", href: "/admin/dre", Icon: Landmark },
   { label: "Relatórios", href: "/admin/relatorios", Icon: ChartNoAxesCombined },
   { label: "Configurações", href: "/admin/configuracoes", Icon: Settings }
 ];
