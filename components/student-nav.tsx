@@ -1,20 +1,21 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Dumbbell, TrendingUp, MessageCircle } from "lucide-react";
+import { Home, Dumbbell, TrendingUp, CalendarDays, User } from "lucide-react";
 
 const ITEMS = [
   { href: "/aluno/inicio", label: "Início", Icon: Home },
   { href: "/aluno/treinos", label: "Treinos", Icon: Dumbbell },
+  { href: "/aluno/agenda", label: "Agenda", Icon: CalendarDays },
   { href: "/aluno/evolucao", label: "Evolução", Icon: TrendingUp },
-  { href: "/aluno/mensagens", label: "Mensagens", Icon: MessageCircle }
+  { href: "/aluno/perfil", label: "Perfil", Icon: User }
 ];
 
-export default function StudentNav({ unread }: { unread: number }) {
+export default function StudentNav() {
   const path = usePathname();
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-gold/20 bg-black/90 backdrop-blur-lg" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
-      <div className="mx-auto grid max-w-lg grid-cols-4">
+      <div className="mx-auto grid max-w-lg grid-cols-5">
         {ITEMS.map(({ href, label, Icon }) => {
           const active = path === href || path.startsWith(href + "/");
           return (
@@ -22,7 +23,6 @@ export default function StudentNav({ unread }: { unread: number }) {
               {active && <span className="absolute top-0 h-0.5 w-10 rounded-full gold-gradient" />}
               <Icon size={22} strokeWidth={active ? 2.2 : 1.7} />
               {label}
-              {href === "/aluno/mensagens" && unread > 0 && <span className="absolute right-[calc(50%-20px)] top-1.5 h-2.5 w-2.5 rounded-full bg-red-500" />}
             </Link>
           );
         })}

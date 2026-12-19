@@ -1,86 +1,121 @@
 import Link from "next/link";
-import { CalendarDays, Flame, Megaphone, Trophy, MapPin } from "lucide-react";
+import { CalendarDays, ChevronRight, Crown, Dumbbell, Megaphone, MessageCircle, TrendingUp, Zap } from "lucide-react";
 import { requireStudent } from "@/lib/student-session";
 import { getTrainerForStudent } from "@/lib/student-data";
-import { getStudentPlans } from "@/lib/student-queries";
+import { getClassBalance } from "@/lib/class-balance";
 import { createServiceClient } from "@/lib/supabase/admin";
-import StudentPlanList from "@/components/student-plan-list";
 import InstallPrompt from "@/components/install-prompt";
-import { addDaysISO, firstName, fmtDate, fmtTime, monthISO, spDateOf, spMidnight, spParts, todayISO } from "@/lib/format";
+import { firstName, fmtDate, fmtTime, spDateOf, spParts, todayISO } from "@/lib/format";
 import { rows, type Announcement, type Appointment } from "@/lib/types";
 
 export const metadata = { title: "Início" };
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const TILES = [
+  { href: "/aluno/treinos", label: "Treinos", Icon: Dumbbell },
+  { href: "/aluno/agenda", label: "Agenda", Icon: CalendarDays },
+  { href: "/aluno/evolucao", label: "Evolução", Icon: TrendingUp },
+  { href: "/aluno/mensagens", label: "Mensagens", Icon: MessageCircle }
+];
 
 export default async function StudentHome() {
   const ctx = await requireStudent();
   const db = createServiceClient();
   const trainer = await getTrainerForStudent(ctx.adminId);
-  const [{ plans, lastDone }, apptRes, annRes, sessRes] = await Promise.all([
-    getStudentPlans(ctx.student.id),
-    db.from("appointments").select("id, starts_at, category, location, status").eq("student_id", ctx.student.id).eq("status", "confirmed").gte("starts_at", new Date().toISOString()).order("starts_at").limit(2),
+  const [balance, apptRes, annRes, msgRes] = await Promise.all([
+    getClassBalance(db as never, ctx.student.id).catch(() => null),
+    db.from("appointments").select("id, starts_at, category, location, status").eq("student_id", ctx.student.id).eq("status", "confirmed").gte("starts_at", new Date().toISOString()).order("starts_at").limit(1),
     db.from("announcements").select("id, title, body, created_at, student_id").eq("admin_id", ctx.adminId).or(`student_id.is.null,student_id.eq.${ctx.student.id}`).order("created_at", { ascending: false }).limit(3),
-    db.from("workout_sessions").select("completed_at").eq("student_id", ctx.student.id).gte("completed_at", spMidnight(addDaysISO(todayISO(), -60)))
+    db.from("messages").select("id", { count: "exact", head: true }).eq("student_id", ctx.student.id).eq("sender", "trainer").is("read_at", null)
   ]);
-  const appts = rows<Appointment>(apptRes.data);
+  const next = rows<Appointment>(apptRes.data)[0] || null;
   const anns = rows<Announcement>(annRes.data);
-  const days = new Set(rows<{ completed_at: string }>(sessRes.data).map(s => spDateOf(s.completed_at)));
-  const monthCount = rows<{ completed_at: string }>(sessRes.data).filter(s => spDateOf(s.completed_at) >= monthISO(0)).length;
-  // sequência de semanas seguidas com pelo menos um treino
-  let streak = 0;
-  for (let w = 0; w < 8; w++) {
-    const end = addDaysISO(todayISO(), -7 * w), start = addDaysISO(end, -6);
-    if ([...days].some(d => d >= start && d <= end)) streak++; else break;
-  }
+  const unreadMsgs = msgRes.count || 0;
   const { hour } = spParts();
   const greet = hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
 
+  const has = !!balance?.hasPackages;
+  const total = balance?.credits || 0;
+  const used = balance?.used || 0;
+  const left = Math.max(0, total - used);
+  const pct = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
+  const two = (n: number) => String(n).padStart(2, "0");
+  const nextWhen = next ? (spDateOf(next.starts_at) === todayISO() ? "Hoje" : cap(fmtDate(next.starts_at, { weekday: "long" }))) : null;
+
   return (
-    <div className="space-y-6 animate-in">
-      <section>
-        <p className="text-sm text-neutral-400">{greet},</p>
-        <h1 className="font-display text-3xl font-bold">{firstName(ctx.student.full_name)}! 👊</h1>
-        <p className="mt-1 text-sm text-gold-soft">{trainer.motto}</p>
+    <div className="-mt-5 animate-in">
+      {/* topo com foto */}
+      <section data-hero className="relative -mx-4 overflow-hidden px-4 pb-8 pt-28">
+        {trainer.hero_image_url
+          // eslint-disable-next-line @next/next/no-img-element
+          ? <img src={trainer.hero_image_url} alt="" className="absolute inset-0 h-full w-full object-cover object-right" />
+          : <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_80%_30%,rgba(214,168,79,.22),transparent_60%)]" />}
+        <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/55 to-black/20" />
+        <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#070707] to-transparent" />
+        <div className="relative">
+          <h1 className="font-display text-[34px] font-bold leading-[1.1]">{greet},<br />{firstName(ctx.student.full_name)}!</h1>
+          <p className="mt-4 text-[17px] font-medium text-gold-soft">Mais saúde. Mais performance.</p>
+          <span className="mt-5 block h-1 w-14 rounded-full gold-gradient" />
+        </div>
       </section>
 
-      <InstallPrompt />
-
-      <section className="grid grid-cols-2 gap-3">
-        <div className="card p-4"><Flame className="mb-2 text-gold" size={22} /><p className="font-display text-2xl font-bold">{monthCount}</p><p className="text-xs text-neutral-400">treinos este mês</p></div>
-        <div className="card p-4"><Trophy className="mb-2 text-gold" size={22} /><p className="font-display text-2xl font-bold">{streak} {streak === 1 ? "semana" : "semanas"}</p><p className="text-xs text-neutral-400">seguidas treinando</p></div>
-      </section>
-
-      {appts.length > 0 && (
-        <section className="card card-glow p-4">
-          <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-gold-soft"><CalendarDays size={14} /> Próxima aula</p>
-          {appts.map(a => (
-            <div key={a.id} className="flex items-center justify-between py-1">
-              <div><p className="font-semibold capitalize">{spDateOf(a.starts_at) === todayISO() ? "Hoje" : fmtDate(a.starts_at, { weekday: "long", day: "2-digit", month: "2-digit" })} às {fmtTime(a.starts_at)}</p>
-                <p className="text-xs text-neutral-400">{a.category || "Personal"}{a.location ? <> · <MapPin size={10} className="inline" /> {a.location}</> : null}</p></div>
-            </div>
+      <div className="space-y-4">
+        <section className="grid grid-cols-4 gap-2.5">
+          {TILES.map(({ href, label, Icon }) => (
+            <Link key={href} href={href} className="relative flex flex-col items-center gap-2.5 rounded-2xl border border-gold/20 bg-gradient-to-b from-white/[.05] to-white/[.01] px-1 py-4 text-center transition active:scale-95">
+              <Icon size={30} className="text-gold" strokeWidth={1.6} />
+              <span className="text-[12.5px] font-medium text-neutral-100">{label}</span>
+              {href === "/aluno/mensagens" && unreadMsgs > 0 && <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-red-500" />}
+            </Link>
           ))}
         </section>
-      )}
 
-      <section>
-        <div className="mb-3 flex items-center justify-between"><h2 className="font-display text-lg font-bold">Meus treinos</h2></div>
-        <StudentPlanList plans={plans} lastDone={lastDone} />
-      </section>
+        <Link href="/aluno/agenda" className="block rounded-2xl border border-gold/35 bg-gradient-to-br from-[#1a150b] to-[#0c0c0c] p-4 shadow-[0_0_30px_rgba(214,168,79,.08)]">
+          <div className="flex items-center justify-between">
+            <p className="flex items-center gap-2 text-[15px] font-semibold"><Crown size={20} className="text-gold" /> Meu plano de aulas</p>
+            {has && <span className={`rounded-full px-3 py-1 text-xs font-semibold ${left > 0 ? "bg-emerald-600 text-white" : "bg-amber-500/20 text-amber-300"}`}>{left > 0 ? "✓ Ativo" : "Encerrado"}</span>}
+          </div>
+          {has ? (
+            <div className="mt-3 flex items-center gap-4">
+              <div className="min-w-0 flex-1">
+                <p className="flex items-baseline gap-2"><span className="font-display text-5xl font-bold leading-none">{two(used)}</span><span className="text-lg text-neutral-300">/ {total} aulas</span></p>
+                <p className="mt-1 text-base text-neutral-200">{left} {left === 1 ? "disponível" : "disponíveis"}</p>
+                <div className="mt-3 h-3 overflow-hidden rounded-full bg-neutral-800"><div className="h-full rounded-full gold-gradient" style={{ width: `${pct}%` }} /></div>
+              </div>
+              <div className="grid h-16 w-16 shrink-0 place-items-center rounded-full border-2 border-gold/60 bg-black/40 text-gold"><CalendarDays size={30} strokeWidth={1.6} /></div>
+            </div>
+          ) : (
+            <p className="mt-3 text-sm text-neutral-400">Seu personal ainda não lançou um pacote de aulas. Assim que ele lançar, o saldo aparece aqui.</p>
+          )}
+        </Link>
 
-      {anns.length > 0 && (
-        <section>
-          <h2 className="mb-3 font-display text-lg font-bold">Avisos</h2>
-          <ul className="space-y-3">
-            {anns.map(a => (
-              <li key={a.id} className="card p-4">
-                <p className="flex items-center gap-2 font-semibold"><Megaphone size={15} className="text-gold" /> {a.title}</p>
-                <p className="mt-1.5 whitespace-pre-line text-sm text-neutral-300">{a.body}</p>
-                <p className="mt-2 text-[11px] text-neutral-500">{fmtDate(a.created_at)}</p>
-              </li>
-            ))}
-          </ul>
-          <Link href="/aluno/mensagens" className="mt-3 block text-center text-sm text-gold-soft">Falar com {firstName(trainer.display_name)}</Link>
-        </section>
-      )}
+        <Link href="/aluno/agenda" className="flex items-center gap-4 rounded-2xl border border-gold/20 bg-gradient-to-b from-white/[.04] to-white/[.01] p-4">
+          <Zap size={34} className="shrink-0 text-gold" strokeWidth={1.5} />
+          <div className="min-w-0 flex-1">
+            <p className="text-[15px] font-semibold">Próximo treino</p>
+            <p className="text-lg text-neutral-100">{next ? `${nextWhen} • ${fmtTime(next.starts_at)}` : "Nenhuma aula agendada"}</p>
+            {next?.location && <p className="text-xs text-neutral-400">{next.location}</p>}
+          </div>
+          <ChevronRight size={22} className="text-gold" />
+        </Link>
+
+        <InstallPrompt />
+
+        {anns.length > 0 && (
+          <section>
+            <h2 className="mb-3 font-display text-lg font-bold">Avisos</h2>
+            <ul className="space-y-3">
+              {anns.map(a => (
+                <li key={a.id} className="card p-4">
+                  <p className="flex items-center gap-2 font-semibold"><Megaphone size={15} className="text-gold" /> {a.title}</p>
+                  <p className="mt-1.5 whitespace-pre-line text-sm text-neutral-300">{a.body}</p>
+                  <p className="mt-2 text-[11px] text-neutral-500">{fmtDate(a.created_at)}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
     </div>
   );
 }

@@ -1,0 +1,43 @@
+import { CalendarDays, MapPin } from "lucide-react";
+import { requireStudent } from "@/lib/student-session";
+import { createServiceClient } from "@/lib/supabase/admin";
+import { fmtDate, fmtTime, spDateOf, todayISO } from "@/lib/format";
+import { rows, type Appointment } from "@/lib/types";
+
+export const metadata = { title: "Agenda" };
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+export default async function StudentAgenda() {
+  const ctx = await requireStudent();
+  const { data } = await createServiceClient().from("appointments").select("id, starts_at, category, location, status, notes")
+    .eq("student_id", ctx.student.id).in("status", ["confirmed", "completed"]).order("starts_at", { ascending: false }).limit(80);
+  const all = rows<Appointment>(data);
+  const now = Date.now();
+  const upcoming = all.filter(a => a.status === "confirmed" && new Date(a.starts_at).getTime() >= now).reverse();
+  const past = all.filter(a => !(a.status === "confirmed" && new Date(a.starts_at).getTime() >= now)).slice(0, 15);
+  const when = (a: Appointment) => (spDateOf(a.starts_at) === todayISO() ? "Hoje" : cap(fmtDate(a.starts_at, { weekday: "long", day: "2-digit", month: "2-digit" })));
+  const Item = ({ a, dim = false }: { a: Appointment; dim?: boolean }) => (
+    <li className={`card flex items-center gap-4 p-4 ${dim ? "opacity-70" : ""}`}>
+      <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-gold/30 text-gold"><CalendarDays size={22} /></div>
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold">{when(a)} • {fmtTime(a.starts_at)}</p>
+        <p className="text-xs text-neutral-400">{a.category || "Personal"}{a.location ? <> · <MapPin size={10} className="inline" /> {a.location}</> : null}</p>
+      </div>
+    </li>
+  );
+  return (
+    <div className="space-y-6 animate-in">
+      <h1 className="font-display text-2xl font-bold">Minha agenda</h1>
+      <section>
+        <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-gold-soft">Próximas aulas</h2>
+        {upcoming.length === 0 ? <div className="card p-5 text-center text-sm text-neutral-400">Nenhuma aula agendada. Fale com seu personal para marcar.</div> : <ul className="space-y-3">{upcoming.map(a => <Item key={a.id} a={a} />)}</ul>}
+      </section>
+      {past.length > 0 && (
+        <section>
+          <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-neutral-400">Aulas anteriores</h2>
+          <ul className="space-y-3">{past.map(a => <Item key={a.id} a={a} dim />)}</ul>
+        </section>
+      )}
+    </div>
+  );
+}
