@@ -1,17 +1,26 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 /** Pacote do app iShape na Play Store (troque aqui se o app do tablet tiver outro nome técnico). */
 const ISHAPE_PACKAGE = "com.imotiongroup.iShapeV25";
-const PLAY_URL = `https://play.google.com/store/apps/details?id=${ISHAPE_PACKAGE}`;
 
-/** Botão flutuante: abre o app iShape instalado no tablet Android (se não estiver instalado, abre a Play Store). */
+/** Botão flutuante: abre o app iShape instalado no tablet Android (se não estiver instalado, volta ao painel com um aviso). */
 export default function IshapeFab() {
   const [msg, setMsg] = useState("");
+  useEffect(() => {
+    try {
+      const u = new URL(window.location.href);
+      if (u.searchParams.get("ishape") === "nao-encontrado") {
+        setMsg("Não encontrei o iShape neste aparelho (o nome técnico do app pode ser outro). Me envie o nome do pacote para eu ajustar.");
+        u.searchParams.delete("ishape"); window.history.replaceState(null, "", u.pathname + (u.search || "") + u.hash);
+        window.setTimeout(() => setMsg(""), 9000);
+      }
+    } catch { /* ok */ }
+  }, []);
   function open() {
     const ua = navigator.userAgent || "";
     if (/Android/i.test(ua)) {
-      window.location.href = `intent://#Intent;package=${ISHAPE_PACKAGE};S.browser_fallback_url=${encodeURIComponent(PLAY_URL)};end`;
+      window.location.href = `intent://#Intent;package=${ISHAPE_PACKAGE};S.browser_fallback_url=${encodeURIComponent(`${window.location.origin}/admin?ishape=nao-encontrado`)};end`;
       return;
     }
     setMsg("Este atalho abre o iShape no tablet Android.");
