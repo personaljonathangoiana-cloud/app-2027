@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
-import { pushToStudents } from "@/lib/push";
+import { notifyStudents } from "@/lib/notify";
 import { flash, intOrNull, isUuid, list, s, sOrNull } from "@/lib/forms";
 import { MUSCLE_IDS } from "@/lib/muscles";
 import { FOCUS_OPTIONS } from "@/lib/format";
@@ -193,7 +193,7 @@ export async function movePlanItem(planId: string, itemId: string, direction: "u
 
 /** Avisa o aluno que a ficha está pronta. Só acontece quando o personal clica em "Publicar ficha". */
 export async function publishPlan(planId: string) {
-  const { supabase } = await requireAdmin();
+  const { supabase, user } = await requireAdmin();
   if (!isUuid(planId)) flash("/admin/treinos", "Ficha inválida.", "erro");
   const { data: plan } = await supabase.from("workout_plans").select("id, name, student_id").eq("id", planId).maybeSingle();
   const p = plan as { id: string; name: string; student_id: string } | null;
@@ -201,7 +201,7 @@ export async function publishPlan(planId: string) {
   const { count } = await supabase.from("workout_plan_items").select("id", { count: "exact", head: true }).eq("plan_id", planId);
   if (!count) flash(`/admin/treinos/fichas/${planId}`, "Adicione ao menos um exercício antes de publicar.", "erro");
   await supabase.from("workout_plans").update({ published_at: new Date().toISOString() }).eq("id", planId);
-  await pushToStudents([p!.student_id], { title: "Nova ficha de treino", body: `${p!.name} já está disponível no seu app.`, url: "/aluno/treinos", tag: `ficha-${planId}` });
+  await notifyStudents(user.id, [p!.student_id], { title: "💪 Nova ficha de treino", body: `${p!.name} já está disponível no seu app.`, kind: "aviso", url: "/aluno/treinos", ref: `ficha-${planId}` });
   revalidatePath(`/admin/treinos/fichas/${planId}`);
   flash(`/admin/treinos/fichas/${planId}`, "Ficha publicada e aluno avisado.");
 }

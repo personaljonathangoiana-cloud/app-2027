@@ -74,3 +74,13 @@ export async function cancelMyAppointment(id: string) {
   revalidatePath("/aluno/agenda"); revalidatePath("/aluno/inicio"); revalidatePath("/admin/agenda"); revalidatePath("/admin");
   flash("/aluno/agenda", "Aula desmarcada. Seu personal foi avisado.");
 }
+
+/** Marca avisos como vistos (usado ao fechar o pop-up). */
+export async function markNotificationsSeen(ids: string[]) {
+  const ctx = await requireStudent();
+  const clean = (Array.isArray(ids) ? ids : []).filter(i => typeof i === "string" && /^[0-9a-f-]{36}$/i.test(i)).slice(0, 20);
+  if (!clean.length) return;
+  await createServiceClient().from("student_notifications").update({ seen_at: new Date().toISOString() })
+    .eq("student_id", ctx.student.id).in("id", clean).is("seen_at", null);
+  revalidatePath("/aluno", "layout");
+}
