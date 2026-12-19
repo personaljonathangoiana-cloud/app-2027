@@ -15,9 +15,12 @@ export default function StudentCodeForm() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   async function submit(e: React.FormEvent) {
-    e.preventDefault(); setLoading(true); setError("");
+    e.preventDefault(); setError("");
+    const typed = code.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (typed.length < 4) { setError("Digite os 4 caracteres que seu personal enviou (depois do JG-)."); return; }
+    setLoading(true);
     try {
-      const r = await fetch("/api/student/access", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: `JG-${code}` }), credentials: "same-origin" });
+      const r = await fetch("/api/student/access", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: `JG-${typed}` }), credentials: "same-origin" });
       const data = await r.json().catch(() => ({}));
       if (!r.ok) { setError(data.error || "Código inválido."); setLoading(false); return; }
       window.location.href = "/aluno/inicio";
@@ -35,7 +38,7 @@ export default function StudentCodeForm() {
           className="input !py-4 !pl-[5.2rem] text-left font-mono text-xl tracking-[.35em]" />
       </div>
       {error && <p className="text-sm text-red-400">{error}</p>}
-      <button disabled={loading || code.length < 4} className="btn-gold w-full !py-3.5 text-base">
+      <button disabled={loading} className="btn-gold w-full !py-3.5 text-base">
         {loading ? <><Loader2 size={18} className="animate-spin" /> Validando...</> : "Acessar meus treinos"}
       </button>
     </form>
