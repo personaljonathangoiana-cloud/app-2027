@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { timingSafeEqual } from "crypto";
 import { createServiceClient } from "@/lib/supabase/admin";
-import { pushToStudents } from "@/lib/push";
+import { getAutoSettings, notifyStudents } from "@/lib/notify";
+import { addDaysISO, spParts, todayISO } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -14,31 +15,66 @@ function authorized(request: Request) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-/** Chamado a cada 5 minutos pelo agendador do banco: avisa o aluno 1 hora antes da aula (uma única vez por aula). */
+type Appt = { id: string; admin_id: string; student_id: string; starts_at: string; created_at: string | null; location: string | null };
+const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
+const brDay = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "2-digit" });
+
+/** Chamado a cada 5 minutos pelo agendador do banco: lembretes de aula (12 h e 1 h antes) e avisos de vencimento. */
 export async function GET(request: Request) {
   if (!authorized(request)) return NextResponse.json({ ok: false }, { status: 401 });
   const db = createServiceClient();
   const now = new Date();
-  const limit = new Date(now.getTime() + 60 * 60_000);
-  const { data } = await db.from("appointments").select("id, admin_id, student_id, starts_at, created_at, location")
-    .eq("status", "confirmed").is("reminder_sent_at", null).gt("starts_at", now.toISOString()).lte("starts_at", limit.toISOString()).limit(200);
-  const list = (data || []) as { id: string; admin_id: string; student_id: string; starts_at: string; created_at: string | null; location: string | null }[];
-  if (!list.length) return NextResponse.json({ ok: true, sent: 0 });
-
-  const adminIds = [...new Set(list.map(a => a.admin_id))];
-  const { data: sets } = await db.from("trainer_settings").select("admin_id, notify_class_reminder").in("admin_id", adminIds);
-  const enabled = new Map(((sets || []) as { admin_id: string; notify_class_reminder: boolean }[]).map(s => [s.admin_id, s.notify_class_reminder]));
-
+  const cache = new Map<string, Awaited<ReturnType<typeof getAutoSettings>>>();
+  const cfgOf = async (adminId: string) => { if (!cache.has(adminId)) cache.set(adminId, await getAutoSettings(adminId)); return cache.get(adminId)!; };
   let sent = 0;
-  for (const a of list) {
-    const startMs = new Date(a.starts_at).getTime();
-    const createdMs = a.created_at ? new Date(a.created_at).getTime() : 0;
-    const justBooked = createdMs > startMs - 60 * 60_000; // agendada de última hora: o aluno já foi avisado agora
-    if (enabled.get(a.admin_id) !== false && !justBooked) {
-      const hhmm = new Date(a.starts_at).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
-      sent += await pushToStudents([a.student_id], { title: "Lembrete de aula", body: `Sua aula começa às ${hhmm}${a.location ? ` · ${a.location}` : ""}.`, url: "/aluno/inicio", tag: `aula-${a.id}` });
+
+  // 1) lembrete 1 hora antes (uma única vez por aula)
+  {
+    const limit = new Date(now.getTime() + 60 * 60_000);
+    const { data } = await db.from("appointments").select("id, admin_id, student_id, starts_at, created_at, location")
+      .eq("status", "confirmed").is("reminder_sent_at", null).gt("starts_at", now.toISOString()).lte("starts_at", limit.toISOString()).limit(200);
+    for (const a of (data || []) as Appt[]) {
+      const startMs = new Date(a.starts_at).getTime();
+      const createdMs = a.created_at ? new Date(a.created_at).getTime() : 0;
+      const justBooked = createdMs > startMs - 60 * 60_000; // agendada de última hora: o aluno já foi avisado agora
+      if ((await cfgOf(a.admin_id)).remind1 && !justBooked)
+        sent += await notifyStudents(a.admin_id, [a.student_id], { title: "⏰ Lembrete de aula", body: `Sua aula começa às ${hhmm(a.starts_at)}${a.location ? ` · ${a.location}` : ""}.`, kind: "lembrete", url: "/aluno/inicio", ref: `r1-${a.id}-${a.starts_at}` });
+      await db.from("appointments").update({ reminder_sent_at: now.toISOString() }).eq("id", a.id);
     }
-    await db.from("appointments").update({ reminder_sent_at: now.toISOString() }).eq("id", a.id);
+  }
+
+  // 2) lembrete 12 horas antes (só aulas marcadas com mais de 12 h de antecedência)
+  {
+    const from = new Date(now.getTime() + 60 * 60_000), to = new Date(now.getTime() + 12 * 60 * 60_000);
+    const { data } = await db.from("appointments").select("id, admin_id, student_id, starts_at, created_at, location")
+      .eq("status", "confirmed").is("reminder12_sent_at", null).gt("starts_at", from.toISOString()).lte("starts_at", to.toISOString()).limit(200);
+    for (const a of (data || []) as Appt[]) {
+      const startMs = new Date(a.starts_at).getTime();
+      const createdMs = a.created_at ? new Date(a.created_at).getTime() : 0;
+      if ((await cfgOf(a.admin_id)).remind12 && createdMs <= startMs - 12 * 60 * 60_000)
+        sent += await notifyStudents(a.admin_id, [a.student_id], { title: "📅 Aula em breve", body: `Você tem aula ${brDay(a.starts_at)} às ${hhmm(a.starts_at)}${a.location ? ` · ${a.location}` : ""}.`, kind: "lembrete", url: "/aluno/inicio", ref: `r12-${a.id}-${a.starts_at}` });
+      await db.from("appointments").update({ reminder12_sent_at: now.toISOString() }).eq("id", a.id);
+    }
+  }
+
+  // 3) vencimentos: 3 dias antes, no dia e em atraso (uma vez cada, entre 8h e 20h)
+  const hour = spParts(now).hour;
+  if (hour >= 8 && hour < 20) {
+    const today = todayISO(), in3 = addDaysISO(today, 3), floor = addDaysISO(today, -60);
+    const { data } = await db.from("payments").select("id, admin_id, student_id, due_at, amount, overdue_notified_at")
+      .in("status", ["pending", "overdue"]).gte("due_at", floor).lte("due_at", in3).limit(500);
+    for (const p of (data || []) as { id: string; admin_id: string; student_id: string; due_at: string; overdue_notified_at: string | null }[]) {
+      if (!(await cfgOf(p.admin_id)).due) continue;
+      const [, m, d] = p.due_at.split("-");
+      if (p.due_at === in3)
+        sent += await notifyStudents(p.admin_id, [p.student_id], { title: "📌 Sua mensalidade vence em 3 dias", body: `Vencimento em ${d}/${m}. Qualquer dúvida, fale com seu personal.`, kind: "vencimento", url: "/aluno/inicio", ref: `due3-${p.id}` });
+      else if (p.due_at === today)
+        sent += await notifyStudents(p.admin_id, [p.student_id], { title: "📌 Sua mensalidade vence hoje", body: "Fique atento ao pagamento para manter suas aulas em dia.", kind: "vencimento", url: "/aluno/inicio", ref: `due0-${p.id}` });
+      else if (p.due_at < today && !p.overdue_notified_at) {
+        sent += await notifyStudents(p.admin_id, [p.student_id], { title: "⚠️ Pagamento pendente", body: `Há uma mensalidade com vencimento em ${d}/${m} sem pagamento registrado. Fale com seu personal.`, kind: "vencimento", url: "/aluno/inicio", ref: `late-${p.id}` });
+        await db.from("payments").update({ overdue_notified_at: now.toISOString() }).eq("id", p.id);
+      }
+    }
   }
   return NextResponse.json({ ok: true, sent });
 }

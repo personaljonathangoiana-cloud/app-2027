@@ -1,9 +1,9 @@
 "use server";
+import { getAutoSettings, notifyStudents } from "@/lib/notify";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { isUuid } from "@/lib/forms";
 import { firstName, spMidnight, todayISO } from "@/lib/format";
-import { pushToStudents } from "@/lib/push";
 import { getClassBalance } from "@/lib/class-balance";
 import { buildReport, type HistSession, type Planned, type Report, type SaveItem } from "@/lib/workout-report";
 
@@ -128,6 +128,8 @@ export async function checkInStudent(studentId: string, isTrial = false): Promis
     if (ex) return { ok: true, id: ex.id, at: ex.checked_in_at, already: true };
     const { data: created, error } = await supabase.from("student_checkins").insert({ student_id: studentId, admin_id: user.id, is_trial: !!isTrial }).select("id, checked_in_at").single();
     if (error || !created) return { ok: false, error: "Não foi possível registrar o check-in agora. Tente novamente." };
+    if ((await getAutoSettings(user.id)).checkin)
+      await notifyStudents(user.id, [studentId], { title: "✅ Check-in confirmado!", body: isTrial ? "Sua aula experimental foi registrada. Bom treino!" : "Sua aula de hoje foi registrada. Bom treino!", kind: "checkin", url: "/aluno/inicio" });
     if (!isTrial) await feeNotices(supabase, user.id, studentId);
     revalidatePath(`/admin/alunos/${studentId}`);
     const c = created as { id: string; checked_in_at: string };
@@ -148,17 +150,17 @@ async function feeNotices(supabase: Db, adminId: string, studentId: string) {
     // 1) pacote de aulas: aviso na última aula do pacote (saldo = aulas pagas − check-ins)
     const bal = await getClassBalance(supabase, studentId);
     if (bal.hasPackages && cfg.fee && bal.used === bal.credits)
-      await pushToStudents([studentId], { title: "Lembrete de renovação", body: "Esta foi a última aula do seu pacote. Fale com seu personal para renovar.", url: "/aluno/inicio", tag: "mensalidade" });
+      await notifyStudents(adminId, [studentId], { title: "Lembrete de renovação", body: "Esta foi a última aula do seu pacote. Fale com seu personal para renovar.", kind: "vencimento", url: "/aluno/inicio" });
 
     // 2) atraso: uma única vez — primeira aula além do pacote sem novo pagamento, ou aula após vencimento em aberto
     if (cfg.overdue && bal.hasPackages && bal.used === bal.credits + 1)
-      await pushToStudents([studentId], { title: "Pacote encerrado", body: "Seu pacote de aulas terminou e não há novo pagamento registrado. Fale com seu personal.", url: "/aluno/inicio", tag: "atraso" });
+      await notifyStudents(adminId, [studentId], { title: "Pacote encerrado", body: "Seu pacote de aulas terminou e não há novo pagamento registrado. Fale com seu personal.", kind: "vencimento", url: "/aluno/inicio" });
     else if (cfg.overdue) {
       const { data: late } = await supabase.from("payments").select("id, due_at").eq("student_id", studentId).in("status", ["pending", "overdue"]).is("overdue_notified_at", null).lt("due_at", todayISO()).order("due_at", { ascending: false });
       const list = (late || []) as { id: string; due_at: string }[];
       if (list.length) {
         const [y, m, d] = list[0].due_at.split("-");
-        await pushToStudents([studentId], { title: "Mensalidade em aberto", body: `Há uma mensalidade com vencimento em ${d}/${m} sem pagamento registrado. Fale com seu personal.`, url: "/aluno/inicio", tag: "atraso" });
+        await notifyStudents(adminId, [studentId], { title: "Mensalidade em aberto", body: `Há uma mensalidade com vencimento em ${d}/${m} sem pagamento registrado. Fale com seu personal.`, kind: "vencimento", url: "/aluno/inicio" });
         await supabase.from("payments").update({ overdue_notified_at: new Date().toISOString() }).in("id", list.map(p => p.id));
         void y;
       }

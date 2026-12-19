@@ -441,3 +441,23 @@ alter table public.trainer_settings add column if not exists notify_overdue bool
 -- Pacotes de aulas e aulas experimentais
 alter table public.payments add column if not exists classes int check (classes is null or classes between 0 and 200);
 alter table public.student_checkins add column if not exists is_trial boolean not null default false;
+
+-- Pop-ups (tela de notificações do aluno + automáticos)
+create table if not exists public.student_notifications (
+  id uuid primary key default gen_random_uuid(),
+  admin_id uuid not null references auth.users(id) on delete cascade,
+  student_id uuid not null references public.students(id) on delete cascade,
+  title text not null, body text not null, kind text not null default 'manual',
+  url text not null default '/aluno/notificacoes', ref text, seen_at timestamptz, created_at timestamptz not null default now()
+);
+create index if not exists student_notifications_student_idx on public.student_notifications(student_id, created_at desc);
+create index if not exists student_notifications_admin_idx on public.student_notifications(admin_id, created_at desc);
+create unique index if not exists student_notifications_ref_uidx on public.student_notifications(student_id, ref) where ref is not null;
+alter table public.student_notifications enable row level security;
+drop policy if exists "admin reads own notifications" on public.student_notifications;
+create policy "admin reads own notifications" on public.student_notifications for select using (admin_id = auth.uid());
+alter table public.trainer_settings add column if not exists auto_checkin boolean not null default true;
+alter table public.trainer_settings add column if not exists auto_payments boolean not null default true;
+alter table public.trainer_settings add column if not exists auto_due boolean not null default true;
+alter table public.trainer_settings add column if not exists auto_remind_12h boolean not null default true;
+alter table public.appointments add column if not exists reminder12_sent_at timestamptz;

@@ -2,7 +2,8 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { flash, isDate, isUuid, nOrNull, s, sOrNull } from "@/lib/forms";
-import { PAYMENT_METHODS, pad, TZ_OFFSET } from "@/lib/format";
+import { getAutoSettings, notifyStudents } from "@/lib/notify";
+import { money, PAYMENT_METHODS, pad, TZ_OFFSET } from "@/lib/format";
 
 const done = (back: string, msg: string) => { revalidatePath("/admin/financeiro"); revalidatePath("/admin"); flash(back, msg); };
 
@@ -48,16 +49,23 @@ export async function createPayment(fd: FormData) {
     payment_method: paidNow && PAYMENT_METHODS.includes(method) ? method : null
   });
   if (error) flash(back, "Erro: " + error.message, "erro");
+  if ((await getAutoSettings(user.id)).payments)
+    await notifyStudents(user.id, [studentId], paidNow
+      ? { title: "🧾 Pagamento confirmado", body: `Recebemos seu pagamento de ${money(amount)}. Obrigado!`, kind: "pagamento", url: "/aluno/inicio" }
+      : { title: "🧾 Nova cobrança", body: `Foi lançada uma cobrança de ${money(amount)} com vencimento em ${due.split("-").reverse().slice(0, 2).join("/")}.`, kind: "pagamento", url: "/aluno/inicio" });
   done(back, paidNow ? "Pagamento registrado." : "Cobrança lançada.");
 }
 
 export async function markPaid(id: string, back: string, fd: FormData) {
-  const { supabase } = await requireAdmin();
+  const { supabase, user } = await requireAdmin();
   if (!isUuid(id)) return;
   const method = s(fd, "payment_method");
   const date = s(fd, "paid_on");
   const paidAt = isDate(date) ? new Date(`${date}T12:00:00${TZ_OFFSET}`).toISOString() : new Date().toISOString();
   await supabase.from("payments").update({ status: "paid", paid_at: paidAt, payment_method: PAYMENT_METHODS.includes(method) ? method : null }).eq("id", id);
+  const { data: pay } = await supabase.from("payments").select("student_id, amount").eq("id", id).maybeSingle();
+  if (pay && (await getAutoSettings(user.id)).payments)
+    await notifyStudents(user.id, [(pay as { student_id: string }).student_id], { title: "🧾 Pagamento confirmado", body: `Recebemos seu pagamento de ${money(Number((pay as { amount: number }).amount))}. Obrigado!`, kind: "pagamento", url: "/aluno/inicio", ref: `paid-${id}` });
   done(back, "Pagamento recebido! ✅");
 }
 
