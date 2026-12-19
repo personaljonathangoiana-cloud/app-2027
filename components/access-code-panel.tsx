@@ -11,6 +11,7 @@ export default function AccessCodePanel({ action, studentName, phone, hint, hasC
 }) {
   const [state, formAction, pending] = useActionState(action, {});
   const [origin, setOrigin] = useState("");
+  const [sure, setSure] = useState(false);
   useEffect(() => setOrigin(window.location.origin), []);
   const first = studentName.split(" ")[0];
   const msg = state.code ? `Olá, ${first}! 💪 Seu acesso ao app de treinos está liberado.\n\n🔑 Código: ${state.code}\n📲 Acesse: ${origin}/aluno\n\nDica: depois de entrar, adicione o app à tela inicial do celular.` : "";
@@ -35,12 +36,27 @@ export default function AccessCodePanel({ action, studentName, phone, hint, hasC
         </div>
       )}
       {state.error && <p className="text-sm text-red-400">{state.error}</p>}
-      <form action={formAction}>
-        <button disabled={pending} className={hasCode || state.code ? "btn-outline w-full" : "btn-gold w-full"}
-          onClick={e => { if ((hasCode || state.code) && !confirm("Gerar um novo código? O código atual deixará de funcionar.")) e.preventDefault(); }}>
-          <RefreshCw size={15} className={pending ? "animate-spin" : ""} /> {hasCode || state.code ? "Gerar novo código" : "Gerar código de acesso"}
+      {(hasCode || state.code) && sure && !pending ? (
+        <div className="rounded-xl border border-amber-500/40 bg-amber-500/5 p-3 text-center">
+          <p className="mb-2 text-xs text-amber-200">O código atual deixará de funcionar. Gerar um novo?</p>
+          <div className="flex gap-2">
+            <button type="button" className="btn-ghost btn-sm flex-1" onClick={() => setSure(false)}>Cancelar</button>
+            <form action={formAction} className="flex-1" onSubmit={() => setSure(false)}>
+              <button className="btn-gold btn-sm w-full">Sim, gerar novo</button>
+            </form>
+          </div>
+        </div>
+      ) : (hasCode || state.code) ? (
+        <button type="button" disabled={pending} className="btn-outline w-full" onClick={() => setSure(true)}>
+          <RefreshCw size={15} className={pending ? "animate-spin" : ""} /> Gerar novo código
         </button>
-      </form>
+      ) : (
+        <form action={formAction}>
+          <button disabled={pending} className="btn-gold w-full">
+            <RefreshCw size={15} className={pending ? "animate-spin" : ""} /> Gerar código de acesso
+          </button>
+        </form>
+      )}
     </div>
   );
 }
