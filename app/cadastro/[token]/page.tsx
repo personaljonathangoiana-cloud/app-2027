@@ -6,6 +6,7 @@ import { createServiceClient } from "@/lib/supabase/admin";
 import { clientIpHash, isRateLimited, recordAttempt } from "@/lib/student-session";
 import { hashInviteToken, isPlausibleInviteToken } from "@/lib/quick-signup";
 import { formatBrPhone } from "@/lib/quick-signup-shared";
+import InstagramField from "@/components/instagram-field";
 import { completeSignup } from "./actions";
 
 export const metadata = { title: "Cadastro do aluno" };
@@ -60,6 +61,7 @@ export default async function SignupPage({ params, searchParams }: { params: Pro
         <Field label="Nome completo *"><input name="full_name" required minLength={2} maxLength={120} autoComplete="name" className="input" placeholder="Ex.: Ana Silva" /></Field>
         <Field label="WhatsApp *"><input name="phone" type="tel" required defaultValue={formatBrPhone(invite.phone)} autoComplete="tel" className="input" placeholder="(11) 99999-9999" /></Field>
         <Field label="E-mail"><input name="email" type="email" maxLength={120} autoComplete="email" className="input" placeholder="voce@email.com" /></Field>
+        <Field label="Instagram"><InstagramField /></Field>
         <Field label="Objetivos"><textarea name="goals" maxLength={2000} className="input" placeholder="Hipertrofia, emagrecimento, condicionamento..." /></Field>
         <Field label="Restrições / lesões / cuidados"><textarea name="restrictions" maxLength={2000} className="input" placeholder="Ex.: dor no joelho direito" /></Field>
         <p className="text-xs text-neutral-500">Ao enviar, você autoriza o uso dessas informações apenas para o seu acompanhamento de treinos.</p>

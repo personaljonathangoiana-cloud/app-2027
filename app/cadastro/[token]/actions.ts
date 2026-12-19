@@ -5,6 +5,7 @@ import { createServiceClient } from "@/lib/supabase/admin";
 import { clientIpHash, createStudentSession, isRateLimited, recordAttempt } from "@/lib/student-session";
 import { hashInviteToken, isPlausibleInviteToken } from "@/lib/quick-signup";
 import { formatBrPhone, normalizeBrPhone } from "@/lib/quick-signup-shared";
+import { cleanInstagram, isValidInstagram } from "@/lib/instagram";
 import { s, sOrNull } from "@/lib/forms";
 
 /** Conclui o cadastro feito pelo próprio aluno: cria o aluno, abre a sessão e leva para o app. */
@@ -41,6 +42,7 @@ export async function completeSignup(token: string, fd: FormData) {
     full_name: fullName,
     phone: formatBrPhone(phone),
     email,
+    instagram: (() => { const u = cleanInstagram(s(fd, "instagram", 60)); return u && isValidInstagram(u) ? u : null; })(),
     goals: sOrNull(fd, "goals", 2000),
     restrictions: sOrNull(fd, "restrictions", 2000),
     start_date: new Date().toISOString().slice(0, 10),

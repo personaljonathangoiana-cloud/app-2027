@@ -5,7 +5,7 @@ import { createQuickInvite } from "@/app/admin/cadastro-rapido-actions";
 import { DEFAULT_QUICK_MESSAGE, maskBrPhone } from "@/lib/quick-signup-shared";
 
 /** Cartão "Cadastro rápido de aluno" do dashboard + janela para enviar o link de cadastro pelo WhatsApp. */
-export default function QuickSignup({ personalName, savedMessage }: { personalName: string; savedMessage: string | null }) {
+export default function QuickSignup({ personalName, savedMessage, compact = false }: { personalName: string; savedMessage: string | null; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const [phone, setPhone] = useState("");
   const [message, setMessage] = useState(savedMessage || DEFAULT_QUICK_MESSAGE);
@@ -39,6 +39,9 @@ export default function QuickSignup({ personalName, savedMessage }: { personalNa
 
   return (
     <>
+      {compact ? (
+        <button type="button" onClick={() => setOpen(true)} className="btn-outline"><Zap size={17} /> Cadastro rápido</button>
+      ) : (
       <section className="card flex flex-wrap items-center justify-between gap-4 p-5">
         <div className="min-w-0">
           <h3 className="text-[17px] font-semibold text-white">Cadastro rápido de aluno</h3>
@@ -46,6 +49,7 @@ export default function QuickSignup({ personalName, savedMessage }: { personalNa
         </div>
         <button type="button" onClick={() => setOpen(true)} className="btn-gold !px-5 !py-3"><Zap size={18} /> Cadastro rápido</button>
       </section>
+      )}
 
       {open && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Cadastro rápido"

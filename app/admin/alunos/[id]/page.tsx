@@ -65,6 +65,7 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
             <div className="min-w-[200px] flex-1 space-y-1">
               <div className="flex items-center gap-2"><StatusBadge status={st.status} /><span className="text-xs text-neutral-500">aluno desde {fmtDate(st.start_date)}</span></div>
               <p className="text-sm text-neutral-300">{[st.phone, st.email].filter(Boolean).join(" · ") || "Sem contato cadastrado"}</p>
+              {(st as { instagram?: string | null }).instagram && <a href={`https://instagram.com/${(st as { instagram?: string | null }).instagram}`} target="_blank" rel="noreferrer" className="text-sm text-gold-light hover:underline">@{(st as { instagram?: string | null }).instagram}</a>}
               {st.birth_date && <p className="text-xs text-neutral-500">Nascimento: {fmtDate(st.birth_date)}</p>}
             </div>
             <div className="text-right"><p className="text-xs text-neutral-500">Mensalidade</p><p className="font-display text-2xl font-bold">{money(st.monthly_fee, true)}</p>{st.due_day && <p className="text-xs text-neutral-500">vence dia {st.due_day}</p>}</div>

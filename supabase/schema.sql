@@ -462,3 +462,4 @@ alter table public.trainer_settings add column if not exists auto_due boolean no
 alter table public.trainer_settings add column if not exists auto_remind_12h boolean not null default true;
 alter table public.appointments add column if not exists reminder12_sent_at timestamptz;
 alter table public.students add column if not exists classes_adjust integer not null default 0 check (classes_adjust >= 0);
+alter table public.students add column if not exists instagram text;

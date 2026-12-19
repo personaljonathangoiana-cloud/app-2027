@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Plus, Search, Users, KeyRound } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
+import QuickSignup from "@/components/quick-signup";
 import { Avatar, EmptyState, PageHeader, StatusBadge } from "@/components/ui";
 import { fmtDate, money } from "@/lib/format";
 import { rows, type Student } from "@/lib/types";
@@ -9,7 +10,9 @@ export const metadata = { title: "Alunos" };
 
 export default async function StudentsPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string }> }) {
   const { q = "", status = "active" } = await searchParams;
-  const { supabase } = await requireAdmin();
+  const { supabase, user } = await requireAdmin();
+  const { data: cfg } = await supabase.from("trainer_settings").select("display_name, quick_signup_message").eq("admin_id", user.id).maybeSingle();
+  const settings = (cfg || {}) as { display_name?: string; quick_signup_message?: string | null };
   let query = supabase.from("students").select("*").order("full_name");
   if (status === "active" || status === "inactive") query = query.eq("status", status);
   if (q.trim()) query = query.ilike("full_name", `%${q.trim().replace(/[%_,()]/g, "")}%`);
@@ -26,7 +29,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   const filters = [{ k: "active", l: "Ativos" }, { k: "inactive", l: "Inativos" }, { k: "all", l: "Todos" }];
   return (
     <div className="animate-in">
-      <PageHeader title="Alunos" subtitle="Cadastre, acompanhe e libere o acesso ao app." actions={<Link href="/admin/alunos/novo" className="btn-gold"><Plus size={17} /> Novo aluno</Link>} />
+      <PageHeader title="Alunos" subtitle="Cadastre, acompanhe e libere o acesso ao app." actions={<><QuickSignup compact personalName={settings.display_name || "Jonathan"} savedMessage={settings.quick_signup_message ?? null} /><Link href="/admin/alunos/novo" className="btn-gold"><Plus size={17} /> Novo aluno</Link></>} />
       <div className="card mb-4 flex flex-wrap items-center gap-3 p-3">
         <form className="relative min-w-[220px] flex-1">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
