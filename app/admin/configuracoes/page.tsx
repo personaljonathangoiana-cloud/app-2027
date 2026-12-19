@@ -1,10 +1,13 @@
 import { headers } from "next/headers";
-import { Bell, KeyRound, Palette, Smartphone, UserRound } from "lucide-react";
+import { Bell, History, KeyRound, Palette, Smartphone, UserRound } from "lucide-react";
 import { requireAdmin, getSettings } from "@/lib/auth";
 import { PageHeader } from "@/components/ui";
 import { SubmitButton } from "@/components/confirm-button";
 import CopyButton from "@/components/copy-button";
 import HeroUpload from "@/components/hero-upload";
+import SavepointActionsRow from "@/components/savepoint-actions-row";
+import { createServiceClient } from "@/lib/supabase/admin";
+import { createSavepoint, deleteSavepoint, restoreSavepoint } from "./savepoint-actions";
 import { changePassword, saveNotifySettings, saveSettings } from "./actions";
 
 export const metadata = { title: "Configurações" };
@@ -15,6 +18,8 @@ export default async function SettingsPage() {
   const h = await headers();
   const host = h.get("x-forwarded-host") || h.get("host") || "";
   const proto = h.get("x-forwarded-proto") || "https";
+  const { data: sps } = await createServiceClient().from("savepoints").select("id, name, auto, counts, created_at").eq("admin_id", user.id).order("created_at", { ascending: false }).limit(20);
+  const savepoints = (sps || []) as { id: string; name: string; auto: boolean; counts: Record<string, number>; created_at: string }[];
   const studentLink = `${proto}://${host}/aluno`;
   return (
     <div className="mx-auto max-w-4xl animate-in">
@@ -35,6 +40,25 @@ export default async function SettingsPage() {
         </div>
       </form>
 
+      <div id="savepoints" className="card mt-5 space-y-3 p-5 sm:p-6">
+        <h3 className="card-title"><History size={18} className="text-gold" /> Save points (ponto de restauração)</h3>
+        <p className="text-xs text-neutral-400">Guarda uma cópia de todos os dados do app: alunos, pagamentos, treinos, agenda, mensagens, avisos, financeiro (DRE) e configurações. Se algo der errado, restaure e o app volta a esse momento. Fotos e vídeos enviados não são alterados.</p>
+        <form action={createSavepoint} className="flex flex-col gap-2 sm:flex-row">
+          <input name="name" maxLength={100} placeholder="Nome (opcional), ex.: Antes de mudar pacotes" className="input flex-1" />
+          <SubmitButton>Criar save point agora</SubmitButton>
+        </form>
+        {savepoints.length === 0 ? <p className="py-3 text-center text-sm text-neutral-500">Nenhum save point ainda.</p> : (
+          <ul className="divide-y divide-neutral-800">
+            {savepoints.map(sp => (
+              <li key={sp.id} className="py-3 text-sm">
+                <p className="font-medium">{sp.name}{sp.auto && <span className="ml-2 rounded-full border border-neutral-700 px-2 py-0.5 text-[10px] text-neutral-400">automático</span>}</p>
+                <p className="text-xs text-neutral-500">{new Date(sp.created_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })} · {sp.counts?.students ?? 0} alunos · {sp.counts?.payments ?? 0} pagamentos · {sp.counts?.workout_plans ?? 0} fichas · {sp.counts?.appointments ?? 0} aulas na agenda</p>
+                <SavepointActionsRow name={sp.name} restore={restoreSavepoint.bind(null, sp.id)} remove={deleteSavepoint.bind(null, sp.id)} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
       <div className="card mt-5 space-y-3 p-5 sm:p-6">
         <h3 className="card-title"><Smartphone size={18} className="text-gold" /> Link do app para os alunos</h3>
         <p className="text-sm text-neutral-400">Envie este link junto com o código de cada aluno. No celular, eles podem instalar o app na tela inicial.</p>
