@@ -6,7 +6,6 @@ import { createServiceClient } from "@/lib/supabase/admin";
 import { clientIpHash, isRateLimited, recordAttempt } from "@/lib/student-session";
 import { hashInviteToken, isPlausibleInviteToken } from "@/lib/quick-signup";
 import { formatBrPhone } from "@/lib/quick-signup-shared";
-import InstallGuide from "@/components/install-guide";
 import InstagramField from "@/components/instagram-field";
 import { completeSignup } from "./actions";
 
@@ -55,7 +54,6 @@ export default async function SignupPage({ params, searchParams }: { params: Pro
       <BrandBlock name={brand?.brand_name || PUBLIC_BRAND.name} subtitle={brand?.brand_subtitle || PUBLIC_BRAND.subtitle} />
       <h1 className="mt-7 text-center font-display text-2xl font-bold">Seu cadastro</h1>
       <p className="mb-5 mt-2 text-center text-sm text-neutral-400">Preencha seus dados para acessar o app de treinos. Leva menos de 1 minuto.</p>
-      <div className="mb-5"><InstallGuide compact /></div>
       {erro && <p className="mb-4 rounded-xl border border-red-500/40 bg-red-950/60 p-3 text-sm text-red-100" role="alert">{erro}</p>}
       <form action={completeSignup.bind(null, token)} className="space-y-4">
         <Field label="Nome completo *"><input name="full_name" required minLength={2} maxLength={120} autoComplete="name" className="input" placeholder="Seu nome e sobrenome" /></Field>

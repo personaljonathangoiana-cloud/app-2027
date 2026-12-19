@@ -1,8 +1,9 @@
 "use server";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { createServiceClient } from "@/lib/supabase/admin";
-import { clientIpHash, createStudentSession, isRateLimited, recordAttempt } from "@/lib/student-session";
+import { CODE_VALID_DAYS, clientIpHash, codeHint, createStudentSession, generateAccessCode, hashAccessCode, isRateLimited, recordAttempt } from "@/lib/student-session";
 import { hashInviteToken, isPlausibleInviteToken } from "@/lib/quick-signup";
 import { formatBrPhone, normalizeBrPhone } from "@/lib/quick-signup-shared";
 import { cleanInstagram, isValidInstagram } from "@/lib/instagram";
@@ -68,7 +69,19 @@ export async function completeSignup(token: string, fd: FormData) {
   await db.from("student_invites").update({ student_id: student.id }).eq("id", invite.id);
   await recordAttempt(ipHash, true);
   await createStudentSession(student.id, invite.admin_id);
+  // gera o código de acesso (para o aluno entrar no app instalado, principalmente no iPhone)
+  for (let i = 0; i < 12; i++) {
+    const code = generateAccessCode();
+    const { error: ce } = await db.from("student_access_codes").insert({
+      student_id: student.id, admin_id: invite.admin_id, code_hash: hashAccessCode(code), code_hint: codeHint(code), active: true,
+      expires_at: new Date(Date.now() + CODE_VALID_DAYS * 86_400_000).toISOString()
+    });
+    if (!ce) {
+      (await cookies()).set("jg_welcome", code, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 900 });
+      break;
+    }
+  }
   revalidatePath("/admin/alunos");
   revalidatePath("/admin");
-  redirect("/aluno/inicio");
+  redirect("/aluno/bem-vindo");
 }
