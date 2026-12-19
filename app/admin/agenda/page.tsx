@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Plus, Check, X, Trash2, MapPin, CalendarDays } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Check, X, Trash2, MapPin, CalendarDays, Clock } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { Avatar, PageHeader, StatusBadge } from "@/components/ui";
 import { ConfirmButton, SubmitButton } from "@/components/confirm-button";
-import { createAppointment, deleteAppointment, setAppointmentStatus } from "./actions";
+import { createAppointment, deleteAppointment, rescheduleAppointment, setAppointmentStatus } from "./actions";
 import { addDaysISO, CLASS_CATEGORIES, fmtTime, spDateOf, spMidnight, todayISO, isoToLocalInput } from "@/lib/format";
 import { rows, type Appointment } from "@/lib/types";
 
@@ -74,6 +74,17 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
                         <div className="flex gap-1">
                           {a.status === "confirmed" && <form action={setAppointmentStatus.bind(null, a.id, "completed", back)}><button title="Concluir" className="btn-ghost !p-1.5"><Check size={13} /></button></form>}
                           {a.status === "confirmed" && <form action={setAppointmentStatus.bind(null, a.id, "cancelled", back)}><ConfirmButton className="btn-ghost !p-1.5" message="Cancelar esta aula?"><X size={13} /></ConfirmButton></form>}
+                          {a.status === "confirmed" && (
+                            <details className="relative">
+                              <summary title="Alterar horário" className="btn-ghost !p-1.5 cursor-pointer list-none"><Clock size={13} /></summary>
+                              <form action={rescheduleAppointment.bind(null, a.id, back)} className="absolute right-0 z-20 mt-1 w-56 space-y-2 rounded-xl border border-gold/30 bg-neutral-950 p-3 shadow-xl">
+                                <label className="block text-[11px] text-neutral-400">Novo horário
+                                  <input type="datetime-local" name="starts_at" required defaultValue={isoToLocalInput(a.starts_at)} className="input mt-1" />
+                                </label>
+                                <SubmitButton className="btn-gold btn-sm w-full justify-center" pendingText="Salvando...">Alterar e avisar</SubmitButton>
+                              </form>
+                            </details>
+                          )}
                           {a.status !== "confirmed" && <form action={setAppointmentStatus.bind(null, a.id, "confirmed", back)}><button title="Reabrir" className="btn-ghost !px-2 !py-1 text-[10px]">Reabrir</button></form>}
                           <form action={deleteAppointment.bind(null, a.id, back)}><ConfirmButton className="btn-ghost !p-1.5 hover:!text-red-300" message="Excluir este agendamento?"><Trash2 size={13} /></ConfirmButton></form>
                         </div>

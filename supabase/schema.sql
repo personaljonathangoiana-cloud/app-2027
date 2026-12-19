@@ -427,3 +427,13 @@ create index if not exists push_subscriptions_student_idx on public.push_subscri
 alter table public.push_subscriptions enable row level security;
 drop policy if exists "admin reads push subscriptions" on public.push_subscriptions;
 create policy "admin reads push subscriptions" on public.push_subscriptions for select using (public.owns_student(student_id));
+
+-- Notificações v2
+alter table public.appointments add column if not exists reminder_sent_at timestamptz;
+alter table public.workout_plans add column if not exists published_at timestamptz;
+alter table public.payments add column if not exists overdue_notified_at timestamptz;
+alter table public.trainer_settings add column if not exists notify_class_reminder boolean not null default true;
+alter table public.trainer_settings add column if not exists notify_fee boolean not null default true;
+alter table public.trainer_settings add column if not exists fee_reminder_class int not null default 10 check (fee_reminder_class between 1 and 60);
+alter table public.trainer_settings add column if not exists notify_overdue boolean not null default true;
+-- O lembrete de aula roda via pg_cron + pg_net chamando /api/cron/lembretes a cada 5 minutos (configurado no projeto Supabase).

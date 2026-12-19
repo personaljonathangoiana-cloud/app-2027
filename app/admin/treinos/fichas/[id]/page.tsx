@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowDown, ArrowUp, Plus, Video, Copy, Trash2, Eye } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, Video, Copy, Trash2, Eye, Send } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { PageHeader } from "@/components/ui";
 import PlanFields from "@/components/plan-fields";
 import MuscleMap from "@/components/muscle-map";
 import ExercisePicker from "@/components/exercise-picker";
 import { ConfirmButton, SubmitButton } from "@/components/confirm-button";
-import { addPlanItem, deletePlan, duplicatePlan, movePlanItem, removePlanItem, updatePlan, updatePlanItem } from "../../actions";
+import { addPlanItem, deletePlan, duplicatePlan, movePlanItem, publishPlan, removePlanItem, updatePlan, updatePlanItem } from "../../actions";
 import { isUuid } from "@/lib/forms";
 import { muscleLabel } from "@/lib/muscles";
 import { row, rows, type Exercise, type PlanItem, type WorkoutPlan } from "@/lib/types";
@@ -38,7 +38,17 @@ export default async function PlanEditor({ params }: { params: Promise<{ id: str
   return (
     <div className="animate-in">
       <PageHeader title={plan.name} subtitle={`Ficha de ${plan.students?.full_name || "aluno"}`} back={`/admin/alunos/${plan.student_id}`}
-        actions={<Link href={`/admin/alunos/${plan.student_id}`} className="btn-ghost"><Eye size={16} /> Ver aluno</Link>} />
+        actions={<>
+          <Link href={`/admin/alunos/${plan.student_id}`} className="btn-ghost"><Eye size={16} /> Ver aluno</Link>
+          <form action={publishPlan.bind(null, plan.id)}>
+            <ConfirmButton className="btn-gold" message={`Avisar ${plan.students?.full_name?.split(" ")[0] || "o aluno"} que a ficha está pronta?`}>
+              <Send size={16} /> {plan.published_at ? "Publicar novamente" : "Publicar ficha"}
+            </ConfirmButton>
+          </form>
+        </>} />
+      {plan.published_at && (
+        <p className="-mt-2 mb-3 text-xs text-neutral-500">Publicada em {new Date(plan.published_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}</p>
+      )}
 
       <div className="grid gap-5 xl:grid-cols-[1fr_380px]">
         <div className="space-y-3">

@@ -1,11 +1,11 @@
 import { headers } from "next/headers";
-import { KeyRound, Palette, Smartphone, UserRound } from "lucide-react";
+import { Bell, KeyRound, Palette, Smartphone, UserRound } from "lucide-react";
 import { requireAdmin, getSettings } from "@/lib/auth";
 import { PageHeader } from "@/components/ui";
 import { SubmitButton } from "@/components/confirm-button";
 import CopyButton from "@/components/copy-button";
 import HeroUpload from "@/components/hero-upload";
-import { changePassword, saveSettings } from "./actions";
+import { changePassword, saveNotifySettings, saveSettings } from "./actions";
 
 export const metadata = { title: "Configurações" };
 
@@ -51,6 +51,15 @@ export default async function SettingsPage() {
           <p className="font-medium">{user.email}</p>
           <p className="pt-2 text-xs text-neutral-500">Último login: {user.last_sign_in_at ? new Date(user.last_sign_in_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "—"}</p>
         </div>
+        <form action={saveNotifySettings} className="card space-y-3 p-5 sm:p-6 md:col-span-2">
+          <h3 className="card-title"><Bell size={18} className="text-gold" /> Notificações do aluno</h3>
+          <p className="text-xs text-neutral-500">Aula agendada, aula cancelada ou alterada, mensagens, avisos e “Publicar ficha” são sempre enviados. Abaixo, o que você pode ligar ou desligar.</p>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="notify_class_reminder" defaultChecked={(st as { notify_class_reminder?: boolean }).notify_class_reminder ?? true} /> Lembrete de aula 1 hora antes</label>
+          <label className="flex flex-wrap items-center gap-2 text-sm"><input type="checkbox" name="notify_fee" defaultChecked={(st as { notify_fee?: boolean }).notify_fee ?? true} /> Lembrete de mensalidade no check-in da aula nº
+            <input name="fee_reminder_class" type="number" min={1} max={60} defaultValue={(st as { fee_reminder_class?: number }).fee_reminder_class ?? 10} className="input !w-20" /></label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="notify_overdue" defaultChecked={(st as { notify_overdue?: boolean }).notify_overdue ?? true} /> Aviso único de atraso (na primeira aula após o vencimento sem pagamento)</label>
+          <SubmitButton>Salvar notificações</SubmitButton>
+        </form>
         <form action={changePassword} className="card space-y-3 p-5 sm:p-6">
           <h3 className="card-title"><KeyRound size={18} className="text-gold" /> Alterar senha</h3>
           <input name="password" type="password" required minLength={10} autoComplete="new-password" className="input" placeholder="Nova senha (mín. 10 caracteres)" />
