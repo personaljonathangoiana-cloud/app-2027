@@ -10,6 +10,8 @@ import { isUuid } from "@/lib/forms";
 import StartWorkout from "@/components/start-workout";
 import { buildStartPlans, getTodayCheckin } from "@/lib/start-workout-data";
 import { setClassAdjust } from "./treino-actions";
+import { createPayment } from "@/app/admin/financeiro/actions";
+import { PAYMENT_METHODS } from "@/lib/format";
 import { getClassBalance } from "@/lib/class-balance";
 import { fmtDate, focusLabel, money, waLink, todayISO } from "@/lib/format";
 import { row, rows, type Assessment, type Payment, type Student, type WorkoutPlan, type WorkoutSession, type Appointment } from "@/lib/types";
@@ -118,6 +120,26 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
                 <h3 className="card-title"><Wallet size={19} className="text-gold" /> Pagamentos</h3>
                 <Link href={`/admin/financeiro?aluno=${id}`} className="text-xs text-gold-soft">Ver financeiro</Link>
               </div>
+              <details className="mb-3 rounded-xl border border-gold/30 bg-gold/[.04] open:bg-black/30">
+                <summary className="btn-gold btn-sm w-full cursor-pointer list-none justify-center">+ Novo pacote de aulas</summary>
+                <form action={createPayment} className="grid gap-3 p-3 sm:grid-cols-2">
+                  <input type="hidden" name="student_id" value={id} />
+                  <input type="hidden" name="back" value={`/admin/alunos/${id}`} />
+                  <label className="block"><span className="label">Quantidade de aulas *</span>
+                    <input name="classes" type="number" min={1} max={200} required list="pacotes" placeholder="10" className="input" />
+                    <datalist id="pacotes"><option value="10" /><option value="5" /><option value="4" /></datalist></label>
+                  <label className="block"><span className="label">Valor do pacote (R$) *</span>
+                    <input name="amount" type="number" step="0.01" min={0} required placeholder="200" className="input" /></label>
+                  <label className="block"><span className="label">Data do pagamento *</span>
+                    <input name="due_at" type="date" required defaultValue={today} className="input" /></label>
+                  <label className="block"><span className="label">Forma de pagamento</span>
+                    <select name="payment_method" className="input" defaultValue="Pix">{PAYMENT_METHODS.map(m => <option key={m}>{m}</option>)}</select></label>
+                  <label className="block sm:col-span-2"><span className="label">Observação</span>
+                    <input name="notes" maxLength={300} defaultValue="Pacote de aulas" className="input" /></label>
+                  <label className="flex items-center gap-2 text-xs text-neutral-300 sm:col-span-2"><input type="checkbox" name="paid_now" defaultChecked /> Já recebi o pagamento (as aulas entram no saldo na hora)</label>
+                  <button className="btn-gold sm:col-span-2">Lançar pacote</button>
+                </form>
+              </details>
               {balance?.hasPackages && (
                 <p className={`mb-2 rounded-xl border px-3 py-2 text-xs ${balance.remaining > 0 ? "border-gold/30 text-gold-light" : "border-amber-500/40 text-amber-300"}`}>
                   Saldo de aulas: <b>{balance.remaining}</b> {balance.remaining === 1 ? "restante" : "restantes"} ({balance.credits} pagas · {balance.used} feitas{balance.late > 0 ? `, ${balance.late} descontada${balance.late > 1 ? "s" : ""} sem desmarcar` : ""})
@@ -136,7 +158,7 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
                     const late = p.status === "pending" && !!p.due_at && p.due_at < today;
                     return (
                       <li key={p.id} className="flex items-center justify-between py-2.5">
-                        <div><p className="font-medium">{money(p.amount, true)}</p><p className="text-xs text-neutral-500">vence {fmtDate(p.due_at)}</p></div>
+                        <div><p className="font-medium">{money(p.amount, true)}</p><p className="text-xs text-neutral-500">{p.classes ? `${p.classes} aulas · ` : ""}{fmtDate(p.due_at)}</p></div>
                         <StatusBadge status={late ? "overdue" : p.status} />
                       </li>
                     );
