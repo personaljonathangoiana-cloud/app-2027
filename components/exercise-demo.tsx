@@ -42,7 +42,6 @@ export default function ExerciseDemo({ primary, secondary, stabilizer, isTime, v
   const frontN = count("f"), backN = count("b");
   const [side, setSide] = useState<Side>(backN > frontN ? "b" : "f");
   const [zoom, setZoom] = useState(false);
-  const [tab, setTab] = useState<"body" | "video">("body");
 
   const key = `${gender}${side}` as ViewKey;
   const paths = BODY_PATHS[key];
@@ -65,14 +64,12 @@ export default function ExerciseDemo({ primary, secondary, stabilizer, isTime, v
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, primary, secondary, stabilizer]);
 
-  return (
+  const bodyPanel = (
     <div className="relative overflow-hidden rounded-3xl border border-gold/20"
       style={{ background: "radial-gradient(70% 55% at 50% 36%, rgba(214,168,79,.18), transparent 72%), linear-gradient(180deg,#141210 0%,#0a0a0a 100%)" }}>
       <div className="absolute inset-x-0 top-0 z-10 flex flex-wrap items-center justify-between gap-2 p-3">
-        {hasVideo ? (
-          <Seg value={tab} onChange={setTab} label="Tipo de demonstração" items={[{ key: "body", label: "Boneco 2D" }, { key: "video", label: "Vídeo" }]} />
-        ) : <span className="rounded-full border border-gold/30 bg-black/60 px-3 py-1 text-[11px] font-semibold text-gold-soft backdrop-blur">Demonstração</span>}
-        {tab === "body" && (
+        <span className="rounded-full border border-gold/30 bg-black/60 px-3 py-1 text-[11px] font-semibold text-gold-soft backdrop-blur">Músculos</span>
+        {(
           <div className="flex flex-wrap items-center gap-2">
             <Seg value={gender} onChange={chooseGender} label="Modelo do corpo" items={[{ key: "m", label: "Masc." }, { key: "f", label: "Fem." }]} />
             <Seg value={side} onChange={setSide} label="Lado do corpo" items={[{ key: "f", label: "Frente", dot: frontN > 0 }, { key: "b", label: "Costas", dot: backN > 0 }]} />
@@ -81,7 +78,7 @@ export default function ExerciseDemo({ primary, secondary, stabilizer, isTime, v
       </div>
 
       <div className="relative h-[330px] w-full sm:h-[440px]">
-        {tab === "body" ? (
+        {(
           <>
             <svg viewBox={`0 0 ${BODY_W} ${BODY_H}`} preserveAspectRatio="xMidYMax meet" className="absolute inset-0 h-full w-full pt-12" role="img" aria-label="Boneco 2D com os músculos trabalhados">
               <defs>{Object.entries(paths).map(([id, d]) => <clipPath key={id} id={`${uid}-${id}`}><path d={d} /></clipPath>)}</defs>
@@ -119,17 +116,30 @@ export default function ExerciseDemo({ primary, secondary, stabilizer, isTime, v
                 )}
             </div>
           </>
-        ) : (
+        )}
+      </div>
+    </div>
+  );
+
+  if (!hasVideo) return bodyPanel;
+  return (
+    <div className="grid gap-3 md:grid-cols-2">
+      {bodyPanel}
+      <div className="relative overflow-hidden rounded-3xl border border-gold/20 bg-black">
+        <div className="absolute inset-x-0 top-0 z-10 flex items-center p-3">
+          <span className="rounded-full border border-gold/30 bg-black/60 px-3 py-1 text-[11px] font-semibold text-gold-soft backdrop-blur">Vídeo do exercício</span>
+        </div>
+        <div className="relative h-[330px] w-full sm:h-[440px]">
           <div className="absolute inset-0 grid place-items-center p-3 pt-14">
             {videoUrl ? (
-              <video src={videoUrl} controls playsInline loop preload="metadata" className="h-full w-full rounded-2xl bg-black object-contain" />
+              <video src={videoUrl} controls playsInline loop muted preload="metadata" className="h-full w-full rounded-2xl bg-black object-contain" />
             ) : embed ? (
               <iframe src={embed} title="Vídeo do exercício" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowFullScreen className="h-full w-full rounded-2xl border-0 bg-black" />
             ) : externalUrl ? (
               <a href={externalUrl} target="_blank" rel="noreferrer" className="btn-gold"><Video size={16} /> Abrir vídeo do exercício</a>
             ) : null}
           </div>
-        )}
+        </div>
       </div>
     </div>
   );
