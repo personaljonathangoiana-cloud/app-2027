@@ -7,11 +7,11 @@ function format(v: string) {
   let raw = v.toUpperCase().replace(/[^A-Z0-9]/g, "");
   if (raw.startsWith("JG")) raw = raw.slice(2);
   raw = raw.slice(0, 8);
-  return raw.length === 0 ? "" : `JG-${raw.slice(0, 4)}${raw.length > 4 ? "-" + raw.slice(4) : ""}`;
+  return `JG-${raw.slice(0, 4)}${raw.length > 4 ? "-" + raw.slice(4) : ""}`; // "JG-" fica sempre preenchido
 }
 
 export default function StudentCodeForm() {
-  const [code, setCode] = useState("");
+  const [code, setCode] = useState("JG-");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   async function submit(e: React.FormEvent) {
@@ -30,7 +30,7 @@ export default function StudentCodeForm() {
       <div className="relative">
         <KeyRound size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gold" />
         <input aria-label="Código de acesso" required autoComplete="one-time-code" autoCapitalize="characters" spellCheck={false} inputMode="text"
-          value={code} onChange={e => setCode(format(e.target.value))} placeholder="JG-XXXX-XXXX"
+          value={code} onChange={e => setCode(format(e.target.value))} placeholder="JG-XXXX-XXXX" enterKeyHint="go"
           className="input !py-4 !pl-11 text-center font-mono text-lg tracking-[.2em]" />
       </div>
       {error && <p className="text-sm text-red-400">{error}</p>}
