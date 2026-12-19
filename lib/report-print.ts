@@ -35,6 +35,8 @@ export function downloadReportPdf(r: Report): boolean {
       <div class="col ok"><b>Realizado (Hoje)</b>${doneLines(l).map(x => `<div>${esc(x)}</div>`).join("") || "<div>—</div>"}</div>
       ${l.notes ? `<div class="obs">Obs.: ${esc(l.notes)}</div>` : ""}</div>`).join("");
   const comp = r.prev ? `<div class="cmp"><div>Volume total ${dv(c.volume, r.prev.metrics.volume, "", true) || "—"}</div><div>Séries ${dv(c.sets, r.prev.metrics.sets, "", false) || "—"}</div><div>Repetições ${dv(c.reps, r.prev.metrics.reps, "", false) || "—"}</div></div>` : "";
+  const mm = r.month?.metrics ?? null;
+  const compMonth = mm ? `<div class="sub" style="margin-top:8px">Comparado à média do mês (${r.month!.sessions} ${r.month!.sessions === 1 ? "treino" : "treinos"})</div><div class="cmp"><div>Volume total ${dv(c.volume, mm.volume, "", true) || "—"}</div><div>Séries ${dv(c.sets, mm.sets, "", false) || "—"}</div><div>Repetições ${dv(c.reps, mm.reps, "", false) || "—"}</div></div>` : "";
   const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Relatório de treino - ${esc(r.studentName)} - ${esc(reportDate(r.date))}</title>
 <style>
 @page{size:A4;margin:10mm}*{box-sizing:border-box}html,body{background:#070707;color:#f2ece0;margin:0;font-family:Inter,Segoe UI,Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -52,7 +54,7 @@ h2{color:#D6A84F;font-size:15px;margin:14px 0 6px}
 <div class="id"><b>${esc(r.studentName)}</b>${esc(r.planName)}<br>${esc(reportDate(r.date))} às ${esc(reportTime(r.date))}</div></div>
 <div class="stats"><div>Duração total<b>${c.duration != null ? c.duration + " min" : "—"}</b></div><div>Exercícios realizados<b>${c.exercises} de ${r.plannedCount}</b></div><div>Total de séries<b>${n(c.sets, 0)}</b></div><div>Total de repetições<b>${n(c.reps, 0)}</b></div><div>Volume total<b>${c.volume != null ? n(c.volume, 0) + " kg" : "—"}</b></div></div>
 <h2>Detalhamento dos Exercícios (${r.exercises.length})</h2>${rows}
-<h2>Seu Progresso</h2><div class="prog">${esc(prevTxt)}${comp}</div>
+<h2>Seu Progresso</h2><div class="prog">${esc(prevTxt)}${comp}${compMonth}</div>
 <div class="foot">Gerado em ${esc(reportDate(new Date().toISOString()))} · JG PERFORMANCE</div></div></body></html>`;
 
   const w = window.open("", "_blank");

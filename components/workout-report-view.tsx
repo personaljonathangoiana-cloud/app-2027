@@ -104,10 +104,12 @@ function Row({ l, plan }: { l: ExerciseLine; plan: SheetPlan | null }) {
 export default function WorkoutReportView({ report, plan, onHome }: { report: Report; plan: SheetPlan | null; onHome: () => void }) {
   const [listOpen, setListOpen] = useState(true);
   const [pdfErr, setPdfErr] = useState(false);
+  const [cmp, setCmp] = useState<"prev" | "month">(report.prev ? "prev" : "month");
   const c = report.current, pv = report.prev?.metrics ?? null;
-  const volD = pv ? delta(c.volume, pv.volume) : null;
+  const base = cmp === "prev" ? pv : report.month?.metrics ?? null;
+  const volD = pv ? delta(c.volume, pv.volume) : report.month ? delta(c.volume, report.month.metrics.volume) : null;
   const good = !!volD && volD.abs > 0;
-  const cheer = !pv ? { t: "Treino concluído!", s: "Primeiro registro desta ficha" } : good ? { t: "Excelente desempenho!", s: "Continue evoluindo!" } : { t: "Treino registrado!", s: "Constância é o que gera resultado" };
+  const cheer = !pv && !report.month ? { t: "Treino concluído!", s: "Primeiro registro desta ficha" } : good ? { t: "Excelente desempenho!", s: "Continue evoluindo!" } : { t: "Treino registrado!", s: "Constância é o que gera resultado" };
 
   return (
     <div className="mx-auto max-w-4xl space-y-4 p-4 sm:p-6" style={{ animation: "jg-in-right .45s cubic-bezier(.22,1,.36,1) both" }}>
@@ -161,14 +163,24 @@ export default function WorkoutReportView({ report, plan, onHome }: { report: Re
             {report.trend.length >= 2 ? <VolumeChart points={report.trend} /> : <p className="text-xs leading-relaxed text-neutral-500">O gráfico aparece a partir do segundo treino desta ficha com carga registrada.</p>}
           </div>
           <div className="md:border-l md:border-gold/25 md:pl-5">
-            <div className="mb-3 text-sm text-neutral-300">{report.prev ? `Comparativo com o último treino (${shortDate(report.prev.date)})` : "Comparativo com o último treino"}</div>
-            {pv && (c.volume != null || c.sets != null || c.reps != null) && (pv.volume != null || pv.sets != null || pv.reps != null) ? (
-              <div className="flex flex-wrap justify-around gap-3">
-                <Delta label="Volume Total" cur={c.volume} base={pv.volume} pct />
-                <Delta label="Séries" cur={c.sets} base={pv.sets} pct={false} />
-                <Delta label="Repetições" cur={c.reps} base={pv.reps} pct={false} />
+            {report.prev && report.month ? (
+              <div className="mb-3 inline-flex rounded-full border border-gold/30 bg-black/50 p-0.5 text-[11px] font-semibold">
+                <button type="button" aria-pressed={cmp === "prev"} onClick={() => setCmp("prev")} className={`rounded-full px-3 py-1.5 transition ${cmp === "prev" ? "bg-gold-soft text-black" : "text-neutral-300"}`}>Último treino</button>
+                <button type="button" aria-pressed={cmp === "month"} onClick={() => setCmp("month")} className={`rounded-full px-3 py-1.5 transition ${cmp === "month" ? "bg-gold-soft text-black" : "text-neutral-300"}`}>Média do mês</button>
               </div>
-            ) : <p className="text-xs leading-relaxed text-neutral-500">{pv ? "O treino anterior não tem dados suficientes para comparar." : "Ainda não há treino anterior desta ficha para comparar."}</p>}
+            ) : null}
+            <div className="mb-3 text-sm text-neutral-300">
+              {cmp === "prev"
+                ? (report.prev ? `Comparativo com o último treino (${shortDate(report.prev.date)})` : "Comparativo com o último treino")
+                : (report.month ? `Comparativo com a média do mês (${report.month.sessions} ${report.month.sessions === 1 ? "treino" : "treinos"})` : "Comparativo com a média do mês")}
+            </div>
+            {base && (c.volume != null || c.sets != null || c.reps != null) && (base.volume != null || base.sets != null || base.reps != null) ? (
+              <div className="flex flex-wrap justify-around gap-3">
+                <Delta label="Volume Total" cur={c.volume} base={base.volume} pct />
+                <Delta label="Séries" cur={c.sets} base={base.sets} pct={false} />
+                <Delta label="Repetições" cur={c.reps} base={base.reps} pct={false} />
+              </div>
+            ) : <p className="text-xs leading-relaxed text-neutral-500">{base ? "O período de comparação não tem dados suficientes." : cmp === "prev" ? "Ainda não há treino anterior desta ficha para comparar." : "Ainda não há treinos desta ficha no último mês para calcular a média."}</p>}
           </div>
           <div className="grid place-items-center rounded-2xl border border-gold/30 bg-gradient-to-b from-gold/10 to-transparent p-4 text-center">
             <Trophy size={32} className="text-gold-light" />
