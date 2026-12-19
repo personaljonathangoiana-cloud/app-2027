@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { requireStudent } from "@/lib/student-session";
 import { flash, intOrNull, isUuid, s } from "@/lib/forms";
+import { CANCEL_LIMIT_HOURS } from "@/lib/class-balance";
 
 type ItemIn = { exercise_id: string; completed: boolean; actual_load?: string; actual_reps?: string };
 
@@ -52,4 +53,24 @@ export async function sendStudentMessage(fd: FormData) {
   if ((count || 0) >= 30) flash("/aluno/mensagens", "Muitas mensagens em pouco tempo. Aguarde um pouco.", "erro");
   await db.from("messages").insert({ admin_id: ctx.adminId, student_id: ctx.student.id, sender: "student", body });
   revalidatePath("/aluno/mensagens");
+}
+
+
+/** O aluno desmarca a própria aula, até 4 horas antes do horário. Depois disso a aula é descontada do pacote. */
+export async function cancelMyAppointment(id: string) {
+  const ctx = await requireStudent();
+  if (!isUuid(id)) flash("/aluno/agenda", "Aula inválida.", "erro");
+  const db = createServiceClient();
+  const { data } = await db.from("appointments").select("id, starts_at, status, notes").eq("id", id).eq("student_id", ctx.student.id).maybeSingle();
+  const a = data as { id: string; starts_at: string; status: string; notes: string | null } | null;
+  if (!a || a.status !== "confirmed") flash("/aluno/agenda", "Aula não encontrada.", "erro");
+  const msLeft = new Date(a!.starts_at).getTime() - Date.now();
+  if (msLeft < CANCEL_LIMIT_HOURS * 3_600_000)
+    flash("/aluno/agenda", `O prazo para desmarcar (${CANCEL_LIMIT_HOURS} horas antes) já passou. Esta aula será descontada do pacote.`, "erro");
+  const when = new Date(a!.starts_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const stamp = new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  await db.from("appointments").update({ status: "cancelled", notes: [a!.notes, `Desmarcada pelo aluno em ${stamp}`].filter(Boolean).join(" · ") }).eq("id", id);
+  await db.from("messages").insert({ admin_id: ctx.adminId, student_id: ctx.student.id, sender: "student", body: `Desmarquei minha aula de ${when}.` });
+  revalidatePath("/aluno/agenda"); revalidatePath("/aluno/inicio"); revalidatePath("/admin/agenda"); revalidatePath("/admin");
+  flash("/aluno/agenda", "Aula desmarcada. Seu personal foi avisado.");
 }

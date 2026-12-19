@@ -120,7 +120,7 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
               </div>
               {balance?.hasPackages && (
                 <p className={`mb-2 rounded-xl border px-3 py-2 text-xs ${balance.remaining > 0 ? "border-gold/30 text-gold-light" : "border-amber-500/40 text-amber-300"}`}>
-                  Saldo de aulas: <b>{balance.remaining}</b> {balance.remaining === 1 ? "restante" : "restantes"} ({balance.credits} pagas · {balance.used} feitas)
+                  Saldo de aulas: <b>{balance.remaining}</b> {balance.remaining === 1 ? "restante" : "restantes"} ({balance.credits} pagas · {balance.used} feitas{balance.late > 0 ? `, ${balance.late} descontada${balance.late > 1 ? "s" : ""} sem desmarcar` : ""})
                 </p>
               )}
               {balance?.hasPackages && (
