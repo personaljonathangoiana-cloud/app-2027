@@ -17,6 +17,8 @@ export default function PushGate() {
   const { ios, standalone, ready } = usePlatform();
   const [state, setState] = useState<State>("checking");
   const [busy, setBusy] = useState(false);
+  const [skipped, setSkipped] = useState(false);
+  useEffect(() => { try { const v = Number(localStorage.getItem("jg-push-skip") || 0); if (v && Date.now() - v < 3 * 86_400_000) setSkipped(true); } catch { /* ignore */ } }, []);
 
   const subscribe = useCallback(async (): Promise<boolean> => {
     try {
@@ -49,13 +51,26 @@ export default function PushGate() {
     } finally { setBusy(false); }
   };
 
-  if (state === "ok" || state === "checking") return null;
+  const skip = () => { try { localStorage.setItem("jg-push-skip", String(Date.now())); } catch { /* ignore */ } setSkipped(true); };
+
+  if (state === "ok" || state === "checking" || state === "error") return null;
+  if (skipped) return null;
+  if (state === "denied") {
+    // bloqueado no aparelho: não trava o aluno; só um aviso discreto
+    return (
+      <div className="fixed inset-x-0 top-0 z-[100] flex items-center gap-3 border-b border-gold/30 bg-black/95 px-4 py-2 text-xs text-neutral-200" style={{ paddingTop: "calc(env(safe-area-inset-top) + 8px)" }}>
+        <BellOff size={16} className="shrink-0 text-gold" />
+        <span className="flex-1">Notificações desativadas: você pode perder avisos de aulas. Ative nas configurações do aparelho quando puder.</span>
+        <button type="button" onClick={skip} className="shrink-0 rounded-lg border border-neutral-700 px-2.5 py-1 font-semibold">OK</button>
+      </div>
+    );
+  }
 
   return (
     <div className="fixed inset-0 z-[100] overflow-y-auto bg-[#070707]" role="dialog" aria-modal="true" aria-label="Ativar notificações" style={{ paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}>
       <div className="gold-streaks" />
       <div className="relative mx-auto flex min-h-full max-w-md flex-col justify-center gap-5 p-6 text-center">
-        <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-gradient-to-b from-gold-light to-gold text-black shadow-[0_0_40px_rgba(214,168,79,.4)]">{state === "denied" ? <BellOff size={30} /> : <Bell size={30} />}</div>
+        <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-gradient-to-b from-gold-light to-gold text-black shadow-[0_0_40px_rgba(214,168,79,.4)]"><Bell size={30} /></div>
 
         {state === "install" && (
           <>
@@ -67,20 +82,8 @@ export default function PushGate() {
         {state === "ask" && (
           <>
             <h1 className="font-display text-2xl font-bold text-white">Ative as notificações</h1>
-            <p className="text-sm text-neutral-300">É por elas que você recebe avisos de aulas, mensagens e treinos do seu personal. É necessário ativar para usar o app.</p>
+            <p className="text-sm text-neutral-300">É por elas que você recebe avisos de aulas, mensagens e treinos do seu personal. </p>
             <button type="button" className="btn-gold w-full justify-center py-4 text-base" disabled={busy} onClick={() => void ask()}>{busy ? "Aguarde…" : "Ativar notificações"}</button>
-          </>
-        )}
-        {state === "denied" && (
-          <>
-            <h1 className="font-display text-2xl font-bold text-white">Notificações bloqueadas</h1>
-            <p className="text-sm text-neutral-300">Para usar o app, libere as notificações nas configurações do aparelho e volte aqui.</p>
-            <div className="rounded-2xl border border-gold/30 bg-white/[.03] p-4 text-left text-sm text-neutral-200">
-              {ios
-                ? <><b className="text-gold-light">iPhone:</b> Ajustes → Notificações → <b>JG PERFORMANCE</b> → ative <b>Permitir Notificações</b>.</>
-                : <><b className="text-gold-light">Android:</b> toque e segure o ícone do app → <b>Informações do app</b> → <b>Notificações</b> → ative. No Chrome: cadeado ao lado do endereço → <b>Permissões</b> → Notificações → Permitir.</>}
-            </div>
-            <button type="button" className="btn-gold w-full justify-center" onClick={() => void evaluate()}>Já liberei, verificar</button>
           </>
         )}
         {state === "error" && (
@@ -90,6 +93,7 @@ export default function PushGate() {
             <button type="button" className="btn-gold w-full justify-center" onClick={() => void evaluate()}>Tentar novamente</button>
           </>
         )}
+        <button type="button" onClick={skip} className="mx-auto text-sm text-neutral-400 underline">Agora não</button>
         <form action="/api/student/logout" method="post"><button className="btn-ghost mx-auto text-xs"><LogOut size={14} /> Sair</button></form>
       </div>
     </div>
