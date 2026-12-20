@@ -116,7 +116,7 @@ export async function saveTrainerWorkout(studentId: string, input: SaveInput): P
 export type CheckinResult = { ok: true; id: string; at: string; already: boolean } | { ok: false; error: string };
 
 /** Check-in do aluno ao começar o treino. Se já houve check-in hoje, devolve o mesmo (não duplica). */
-export async function checkInStudent(studentId: string, isTrial = false): Promise<CheckinResult> {
+export async function checkInStudent(studentId: string, isTrial = false, extra = false): Promise<CheckinResult> {
   try {
     if (!isUuid(studentId)) return { ok: false, error: "Aluno inválido." };
     const { supabase, user } = await requireAdmin();
@@ -125,11 +125,11 @@ export async function checkInStudent(studentId: string, isTrial = false): Promis
     const { data: existing } = await supabase.from("student_checkins").select("id, checked_in_at").eq("student_id", studentId)
       .gte("checked_in_at", spMidnight(todayISO())).order("checked_in_at", { ascending: false }).limit(1);
     const ex = (existing || [])[0] as { id: string; checked_in_at: string } | undefined;
-    if (ex) return { ok: true, id: ex.id, at: ex.checked_in_at, already: true };
+    if (ex && !extra) return { ok: true, id: ex.id, at: ex.checked_in_at, already: true };
     const { data: created, error } = await supabase.from("student_checkins").insert({ student_id: studentId, admin_id: user.id, is_trial: !!isTrial }).select("id, checked_in_at").single();
     if (error || !created) return { ok: false, error: "Não foi possível registrar o check-in agora. Tente novamente." };
     if ((await getAutoSettings(user.id)).checkin)
-      await notifyStudents(user.id, [studentId], { title: "✅ Check-in confirmado!", body: isTrial ? "Sua aula experimental foi registrada. Bom treino!" : "Sua aula de hoje foi registrada. Bom treino!", kind: "checkin", url: "/aluno/inicio" });
+      await notifyStudents(user.id, [studentId], { title: "✅ Check-in confirmado!", body: isTrial ? "Sua aula experimental foi registrada. Bom treino!" : extra ? "Sua segunda aula de hoje foi registrada. Bom treino!" : "Sua aula de hoje foi registrada. Bom treino!", kind: "checkin", url: "/aluno/inicio" });
     if (!isTrial) await feeNotices(supabase, user.id, studentId);
     revalidatePath(`/admin/alunos/${studentId}`);
     const c = created as { id: string; checked_in_at: string };

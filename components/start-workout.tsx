@@ -101,6 +101,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
   const [ckBusy, setCkBusy] = useState(false);
   const [ckError, setCkError] = useState<string | null>(null);
   const [trial, setTrial] = useState(false);
+  const [extraMode, setExtraMode] = useState(false);
   const touch = useRef<{ x: number; y: number } | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const draftKey = `jg-trainer-draft-${studentId}`;
@@ -143,12 +144,16 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
   // clicar em COMEÇAR TREINO: se ainda não houve check-in hoje, pergunta antes
   const startFlow = () => {
     setCkError(null);
-    if (checkinId || stage === "run" || stage === "summary") openSheet();
-    else setConfirmOpen(true);
+    if (stage === "run") { openSheet(); return; }              // treino em andamento: só retoma
+    if (stage === "summary") { setReport(null); setStage("pick"); } // treino anterior já concluído: começa outro
+    if (checkinId) {
+      if (stage !== "summary" && loadDraft()) { openSheet(); return; } // rascunho de hoje: retoma
+      setExtraMode(true); setTrial(false); setConfirmOpen(true);       // já houve check-in hoje: pergunta se é outra aula
+    } else { setExtraMode(false); setConfirmOpen(true); }
   };
   const confirmCheckin = async () => {
     setCkBusy(true); setCkError(null);
-    const res = await checkInStudent(studentId, trial).catch(() => null);
+    const res = await checkInStudent(studentId, trial, extraMode).catch(() => null);
     setCkBusy(false);
     if (!res) { setCkError("Não foi possível registrar o check-in agora. Tente novamente."); return; }
     if (!res.ok) { setCkError(res.error); return; }
@@ -470,12 +475,15 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
           <style>{`@keyframes jg-fade{from{opacity:0}to{opacity:1}}@keyframes jg-pop-in{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}`}</style>
           <div className="relative w-full max-w-sm rounded-3xl border border-gold/40 bg-[#0a0908] p-6 text-center shadow-[0_0_60px_rgba(214,168,79,.2)]" style={{ animation: "jg-pop-in .35s cubic-bezier(.22,1,.36,1) both" }}>
             <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-gold-soft text-black"><Check size={22} /></div>
-            <h3 className="mt-3 font-display text-xl font-bold text-white">Fazer check-in?</h3>
-            <p className="mt-1 text-sm text-neutral-300">Registrar a presença de <b className="text-white">{studentName.split(" ")[0]}</b> agora e começar o treino.</p>
+            <h3 className="mt-3 font-display text-xl font-bold text-white">{extraMode ? "Contar outra aula hoje?" : "Fazer check-in?"}</h3>
+            <p className="mt-1 text-sm text-neutral-300">{extraMode
+              ? <>Já existe um check-in de <b className="text-white">{studentName.split(" ")[0]}</b> hoje{todayCheckin ? ` às ${new Date(todayCheckin.at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" })}` : ""}. Este treino é uma segunda aula? Contar mais um check-in desconta mais 1 aula do pacote.</>
+              : <>Registrar a presença de <b className="text-white">{studentName.split(" ")[0]}</b> agora e começar o treino.</>}</p>
             <label className="mt-4 flex items-center justify-center gap-2 text-xs text-neutral-300"><input type="checkbox" checked={trial} onChange={e => setTrial(e.target.checked)} className="h-4 w-4 accent-[#D6A84F]" /> Aula experimental (não desconta do pacote)</label>
             {ckError && <p className="mt-3 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">{ckError}</p>}
             <div className="mt-5 flex flex-col gap-2">
-              <button type="button" className="btn-gold justify-center" disabled={ckBusy} onClick={() => void confirmCheckin()}>{ckBusy ? "Registrando…" : "Sim, fazer check-in e continuar"}</button>
+              <button type="button" className="btn-gold justify-center" disabled={ckBusy} onClick={() => void confirmCheckin()}>{ckBusy ? "Registrando…" : extraMode ? "Sim, contar mais um check-in" : "Sim, fazer check-in e continuar"}</button>
+              {extraMode && <button type="button" className="btn-outline justify-center" disabled={ckBusy} onClick={() => { setConfirmOpen(false); openSheet(); }}>Não, continuar sem contar</button>}
               <button type="button" className="btn-ghost justify-center" disabled={ckBusy} onClick={() => setConfirmOpen(false)}>Cancelar</button>
             </div>
           </div>
