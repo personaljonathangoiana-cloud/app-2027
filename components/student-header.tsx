@@ -9,7 +9,7 @@ export default function StudentHeader({ brand, subtitle, unseen }: { brand: stri
   const path = usePathname();
   const home = path === "/aluno/inicio";
   return (
-    <header className={home ? "absolute inset-x-0 top-0 z-30" : "sticky top-0 z-30 border-b border-gold/10 bg-black/80 backdrop-blur-lg"} style={{ paddingTop: "env(safe-area-inset-top)" }}>
+    <header className={home ? "absolute inset-x-0 top-0 z-30" : "sticky top-0 z-30 border-b border-gold/10 bg-black/90"} style={{ paddingTop: "env(safe-area-inset-top)" }}>
       <div className="mx-auto flex max-w-lg items-center gap-3 px-4 py-3">
         <Monogram size={46} />
         <span className="h-9 w-px shrink-0 bg-white/20" aria-hidden="true" />
