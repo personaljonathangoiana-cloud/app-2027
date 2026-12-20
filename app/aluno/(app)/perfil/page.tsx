@@ -3,6 +3,7 @@ import { requireStudent } from "@/lib/student-session";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { getTrainerForStudent } from "@/lib/student-data";
 import InstallGuide from "@/components/install-guide";
+import PushSettings from "@/components/push-settings";
 import { firstName, fmtDate, waLink } from "@/lib/format";
 
 export const metadata = { title: "Perfil" };
@@ -35,6 +36,8 @@ export default async function StudentProfile() {
       {trainer.whatsapp && (
         <a href={waLink(trainer.whatsapp, `Olá, ${firstName(trainer.display_name)}! `)} target="_blank" rel="noreferrer" className="btn-outline w-full justify-center"><MessageCircle size={17} /> Falar com {firstName(trainer.display_name)} no WhatsApp</a>
       )}
+
+      <PushSettings />
 
       <InstallGuide />
 

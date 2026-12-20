@@ -4,6 +4,7 @@ import { createServiceClient } from "@/lib/supabase/admin";
 import { requireStudent } from "@/lib/student-session";
 import { flash, intOrNull, isUuid, s } from "@/lib/forms";
 import { CANCEL_LIMIT_HOURS } from "@/lib/class-balance";
+import { pushToStudents } from "@/lib/push";
 
 type ItemIn = { exercise_id: string; completed: boolean; actual_load?: string; actual_reps?: string };
 
@@ -83,4 +84,14 @@ export async function markNotificationsSeen(ids: string[]) {
   await createServiceClient().from("student_notifications").update({ seen_at: new Date().toISOString() })
     .eq("student_id", ctx.student.id).in("id", clean).is("seen_at", null);
   revalidatePath("/aluno", "layout");
+}
+
+/** Envia uma notificação de teste para os aparelhos do próprio aluno. */
+export async function sendTestPush(): Promise<{ ok: boolean; devices: number; sent: number }> {
+  const ctx = await requireStudent();
+  const { count } = await createServiceClient().from("push_subscriptions").select("id", { count: "exact", head: true }).eq("student_id", ctx.student.id);
+  const devices = count || 0;
+  if (!devices) return { ok: false, devices: 0, sent: 0 };
+  const sent = await pushToStudents([ctx.student.id], { title: "🔔 Teste de notificação", body: "Se você está lendo isto, as notificações do app estão funcionando.", url: "/aluno/perfil", tag: `teste-${Date.now()}` });
+  return { ok: sent > 0, devices, sent };
 }
