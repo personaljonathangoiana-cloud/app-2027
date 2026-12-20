@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 
 /** Pacote do app iShape na Play Store (troque aqui se o app do tablet tiver outro nome técnico). */
-const ISHAPE_PACKAGE = "com.imotiongroup.iShapeV25";
+const ISHAPE_PACKAGE = "com.imotiongroup.iShapeSport26";
 
 /** Botão flutuante: abre o app iShape instalado no tablet Android (se não estiver instalado, volta ao painel com um aviso). */
 export default function IshapeFab() {
