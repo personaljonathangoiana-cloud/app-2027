@@ -2,7 +2,7 @@
    - arquivos estáticos (/_next/static, ícones): cache-first
    - páginas: sempre da rede; sem internet, mostra /offline
    - nunca guarda respostas de API, dados de alunos ou vídeos */
-const VERSION = "jg-v4";
+const VERSION = "jg-v5";
 const STATIC = `${VERSION}-static`;
 const PRECACHE = ["/offline", "/icons/icon-192.png", "/icons/icon-512.png", "/manifest.webmanifest"];
 
