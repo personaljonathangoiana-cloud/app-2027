@@ -3,7 +3,7 @@ import { createServiceClient } from "@/lib/supabase/admin";
 import { pushToStudents } from "@/lib/push";
 
 export type NotifyKind = "manual" | "checkin" | "pagamento" | "vencimento" | "lembrete" | "aviso";
-export type NotifyInput = { title: string; body: string; kind: NotifyKind; url?: string; ref?: string };
+export type NotifyInput = { title: string; body: string; kind: NotifyKind; url?: string; ref?: string; push?: boolean; popup?: boolean };
 
 export type AutoSettings = { checkin: boolean; payments: boolean; due: boolean; remind12: boolean; remind1: boolean };
 
@@ -24,10 +24,11 @@ export async function notifyStudents(adminId: string, studentIds: string[], n: N
     const url = n.url || "/aluno/notificacoes";
     const targets: string[] = [];
     for (const sid of studentIds) {
-      const { error } = await db.from("student_notifications").insert({ admin_id: adminId, student_id: sid, title: n.title, body: n.body, kind: n.kind, url, ref: n.ref ?? null });
+      const { error } = await db.from("student_notifications").insert({ admin_id: adminId, student_id: sid, title: n.title, body: n.body, kind: n.kind, url, ref: n.ref ?? null, popup: n.popup !== false });
       if (!error) targets.push(sid); // 23505 = já enviado antes
     }
     if (!targets.length) return 0;
+    if (n.push === false) return targets.length;
     return await pushToStudents(targets, { title: n.title, body: n.body, url, tag: n.ref || n.kind });
   } catch { return 0; }
 }

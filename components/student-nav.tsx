@@ -1,13 +1,14 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Dumbbell, TrendingUp, CalendarDays, User } from "lucide-react";
+import { Home, Dumbbell, TrendingUp, CalendarDays, User, FlaskConical } from "lucide-react";
 
 const ITEMS = [
   { href: "/aluno/inicio", label: "Início", Icon: Home },
   { href: "/aluno/treinos", label: "Treinos", Icon: Dumbbell },
   { href: "/aluno/agenda", label: "Agenda", Icon: CalendarDays },
   { href: "/aluno/evolucao", label: "Evolução", Icon: TrendingUp },
+  { href: "/aluno/ciencia", label: "Ciência", Icon: FlaskConical },
   { href: "/aluno/perfil", label: "Perfil", Icon: User }
 ];
 
@@ -15,7 +16,7 @@ export default function StudentNav() {
   const path = usePathname();
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-gold/20 bg-black/95" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
-      <div className="mx-auto grid max-w-lg grid-cols-5">
+      <div className="mx-auto grid max-w-lg grid-cols-6">
         {ITEMS.map(({ href, label, Icon }) => {
           const active = path === href || path.startsWith(href + "/");
           return (

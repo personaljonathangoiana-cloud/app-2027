@@ -15,7 +15,7 @@ export default async function StudentAppLayout({ children }: { children: React.R
   const trainer = await getTrainerForStudent(ctx.adminId);
   const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
   const { data: fresh, count: unseen } = await createServiceClient().from("student_notifications").select("id, title, body, url", { count: "exact" })
-    .eq("student_id", ctx.student.id).is("seen_at", null).gte("created_at", since).order("created_at", { ascending: true }).limit(5);
+    .eq("student_id", ctx.student.id).is("seen_at", null).eq("popup", true).gte("created_at", since).order("created_at", { ascending: true }).limit(5);
   return (
     <div className="min-h-screen pb-24">
       <StudentHeader brand={trainer.brand_name} subtitle={trainer.brand_subtitle} unseen={unseen || 0} />
