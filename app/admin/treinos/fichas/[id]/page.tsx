@@ -9,9 +9,9 @@ import ItemMuscles from "@/components/item-muscles";
 import ExercisePicker from "@/components/exercise-picker";
 import { ItemVideoToggle } from "@/components/exercise-video-view";
 import { ConfirmButton, SubmitButton } from "@/components/confirm-button";
-import { addPlanItem, deletePlan, duplicatePlan, movePlanItem, publishPlan, removePlanItem, updateExerciseMuscles, updatePlan, updatePlanItem } from "../../actions";
+import { addPlanItem, deletePlan, duplicatePlan, movePlanItem, publishPlan, removePlanItem, resetItemMuscles, updateItemMuscles, updatePlan, updatePlanItem } from "../../actions";
 import { isUuid } from "@/lib/forms";
-import { muscleLabel } from "@/lib/muscles";
+import { effectiveMuscles, muscleLabel } from "@/lib/muscles";
 import { row, rows, type Exercise, type PlanItem, type WorkoutPlan } from "@/lib/types";
 
 export const metadata = { title: "Editar ficha" };
@@ -32,10 +32,11 @@ export default async function PlanEditor({ params }: { params: Promise<{ id: str
   const exercises = rows<Pick<Exercise, "id" | "name" | "category" | "primary_muscles" | "secondary_muscles" | "stabilizer_muscles" | "video_path" | "video_url">>(exRes.data);
   const students = rows<{ id: string; full_name: string }>(stRes.data).filter(s => s.id !== plan.student_id);
 
-  const union = (k: "primary_muscles" | "secondary_muscles" | "stabilizer_muscles") => [...new Set(items.flatMap(i => i.exercises?.[k] || []))];
-  const primary = union("primary_muscles");
-  const secondary = union("secondary_muscles").filter(m => !primary.includes(m));
-  const stabilizer = union("stabilizer_muscles").filter(m => !primary.includes(m) && !secondary.includes(m));
+  const eff = items.map(i => effectiveMuscles(i, i.exercises));
+  const union = (k: "primary" | "secondary" | "stabilizer") => [...new Set(eff.flatMap(e => e[k]))];
+  const primary = union("primary");
+  const secondary = union("secondary").filter(m => !primary.includes(m));
+  const stabilizer = union("stabilizer").filter(m => !primary.includes(m) && !secondary.includes(m));
 
   return (
     <div className="animate-in">
@@ -61,7 +62,7 @@ export default async function PlanEditor({ params }: { params: Promise<{ id: str
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg gold-gradient font-display font-bold text-black">{idx + 1}</span>
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold">{it.exercises?.name || "Exercício removido"} {(it.exercises?.video_path || it.exercises?.video_url) && <Video size={14} className="ml-1 inline text-gold" />}</p>
-                  <p className="text-xs text-neutral-500">{(it.exercises?.primary_muscles || []).map(muscleLabel).join(", ") || it.exercises?.category || ""}</p>
+                  <p className="text-xs text-neutral-500">{eff[idx].primary.map(muscleLabel).join(", ") || it.exercises?.category || ""}</p>
                 </div>
                 <div className="flex gap-1">
                   <form action={movePlanItem.bind(null, id, it.id, "up")}><button disabled={idx === 0} className="btn-ghost !p-2 disabled:opacity-30" aria-label="Subir"><ArrowUp size={14} /></button></form>
@@ -70,7 +71,7 @@ export default async function PlanEditor({ params }: { params: Promise<{ id: str
                 </div>
               </div>
               {(it.exercises?.video_path || it.exercises?.video_url) && <ItemVideoToggle path={it.exercises?.video_path || null} url={it.exercises?.video_url || null} title={it.exercises?.name || "Exercício"} />}
-              {it.exercises && <ItemMuscles key={it.exercise_id + (it.exercises.primary_muscles || []).join() + (it.exercises.secondary_muscles || []).join() + (it.exercises.stabilizer_muscles || []).join()} action={updateExerciseMuscles.bind(null, id, it.exercise_id)} primary={it.exercises.primary_muscles || []} secondary={it.exercises.secondary_muscles || []} stabilizer={it.exercises.stabilizer_muscles || []} />}
+              {it.exercises && <ItemMuscles key={it.id + eff[idx].overridden + eff[idx].primary.join() + eff[idx].secondary.join() + eff[idx].stabilizer.join()} action={updateItemMuscles.bind(null, id, it.id)} resetAction={resetItemMuscles.bind(null, id, it.id)} overridden={eff[idx].overridden} primary={eff[idx].primary} secondary={eff[idx].secondary} stabilizer={eff[idx].stabilizer} />}
               <form action={updatePlanItem.bind(null, id, it.id)} className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <ItemFields item={it} />
                 <div className="col-span-2 flex justify-end sm:col-span-4"><SubmitButton className="btn-ghost btn-sm" pendingText="Salvando...">Salvar</SubmitButton></div>

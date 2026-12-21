@@ -165,19 +165,32 @@ export async function addPlanItem(planId: string, fd: FormData) {
   flash(`/admin/treinos/fichas/${planId}#adicionar`, ids.length > 1 ? `${ids.length} exercícios adicionados. Preencha séries e repetições de cada um.` : "Exercício adicionado.");
 }
 
-/** Atualiza a musculatura do exercício na biblioteca (a ficha sempre lê de lá). */
-export async function updateExerciseMuscles(planId: string, exerciseId: string, fd: FormData) {
+/** Ajusta a musculatura só deste exercício nesta ficha (a biblioteca não muda). Igual à biblioteca = volta ao padrão. */
+export async function updateItemMuscles(planId: string, itemId: string, fd: FormData) {
   const { supabase } = await requireAdmin();
-  if (!isUuid(planId) || !isUuid(exerciseId)) flash("/admin/treinos", "Exercício inválido.", "erro");
+  if (!isUuid(planId) || !isUuid(itemId)) flash("/admin/treinos", "Exercício inválido.", "erro");
   const muscles = (k: string) => list(fd, k).filter(m => MUSCLE_IDS.includes(m));
   const primary = muscles("primary");
   const secondary = muscles("secondary").filter(m => !primary.includes(m));
   const stabilizer = muscles("stabilizer").filter(m => !primary.includes(m) && !secondary.includes(m));
-  const { error } = await supabase.from("exercises").update({ primary_muscles: primary, secondary_muscles: secondary, stabilizer_muscles: stabilizer }).eq("id", exerciseId);
+  const { data: item } = await supabase.from("workout_plan_items").select("exercise_id").eq("id", itemId).eq("plan_id", planId).maybeSingle();
+  const { data: lib } = item ? await supabase.from("exercises").select("primary_muscles, secondary_muscles, stabilizer_muscles").eq("id", item.exercise_id).maybeSingle() : { data: null };
+  const same = (a: string[] | null | undefined, b: string[]) => [...(a || [])].sort().join() === [...b].sort().join();
+  const isDefault = !!lib && same(lib.primary_muscles, primary) && same(lib.secondary_muscles, secondary) && same(lib.stabilizer_muscles, stabilizer);
+  const patch = isDefault ? { primary_muscles: null, secondary_muscles: null, stabilizer_muscles: null } : { primary_muscles: primary, secondary_muscles: secondary, stabilizer_muscles: stabilizer };
+  const { error } = await supabase.from("workout_plan_items").update(patch).eq("id", itemId).eq("plan_id", planId);
   if (error) flash(`/admin/treinos/fichas/${planId}`, "Erro: " + error.message, "erro");
   revalidatePath(`/admin/treinos/fichas/${planId}`);
-  revalidatePath("/admin/treinos/exercicios");
-  flash(`/admin/treinos/fichas/${planId}`, "Musculatura salva na biblioteca.");
+  flash(`/admin/treinos/fichas/${planId}`, isDefault ? "Musculatura igual à da biblioteca (padrão)." : "Musculatura ajustada só nesta ficha.");
+}
+
+/** Volta a musculatura deste exercício na ficha para a da biblioteca. */
+export async function resetItemMuscles(planId: string, itemId: string) {
+  const { supabase } = await requireAdmin();
+  if (!isUuid(planId) || !isUuid(itemId)) flash("/admin/treinos", "Exercício inválido.", "erro");
+  await supabase.from("workout_plan_items").update({ primary_muscles: null, secondary_muscles: null, stabilizer_muscles: null }).eq("id", itemId).eq("plan_id", planId);
+  revalidatePath(`/admin/treinos/fichas/${planId}`);
+  flash(`/admin/treinos/fichas/${planId}`, "Musculatura voltou ao padrão da biblioteca.");
 }
 
 export async function updatePlanItem(planId: string, itemId: string, fd: FormData) {

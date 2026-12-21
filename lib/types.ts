@@ -15,6 +15,7 @@ export type WorkoutPlan = {
 export type PlanItem = {
   id: string; plan_id: string; exercise_id: string; sort_order: number | null; sets: number | null; reps: string | null;
   suggested_load: string | null; hz?: string | null; rest_seconds: number | null; instructions: string | null; exercises: Exercise | null;
+  primary_muscles?: string[] | null; secondary_muscles?: string[] | null; stabilizer_muscles?: string[] | null; // ajuste só desta ficha (null = biblioteca)
 };
 export type Payment = {
   classes?: number | null;

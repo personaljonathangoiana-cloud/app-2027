@@ -1,4 +1,5 @@
 import "server-only";
+import { effectiveMuscles } from "@/lib/muscles";
 import type { ServerSupabase } from "@/lib/auth";
 import { addDaysISO, spMidnight, todayISO, WEEKDAYS } from "@/lib/format";
 import { isTimeReps, itemLoad, itemReps, type HistItem } from "@/lib/workout-report";
@@ -61,7 +62,7 @@ export async function buildStartPlans(supabase: ServerSupabase, studentId: strin
         itemId: i.id, exerciseId: ex.id, name: ex.name, description: ex.description, equipment: ex.equipment, category: ex.category,
         sets: i.sets && i.sets > 0 ? i.sets : 3, reps: i.reps, isTime: isTimeReps(i.reps), load: i.suggested_load, rest: i.rest_seconds, hz: i.hz ?? null,
         instructions: i.instructions, videoUrl: ex.video_path ? signedMap.get(ex.video_path) || null : null, externalUrl: ex.video_url,
-        primary: ex.primary_muscles || [], secondary: ex.secondary_muscles || [], stabilizer: ex.stabilizer_muscles || [],
+        ...(({ primary, secondary, stabilizer }) => ({ primary, secondary, stabilizer }))(effectiveMuscles(i, ex)),
         last: lastByExercise.get(ex.id) || null
       };
     });

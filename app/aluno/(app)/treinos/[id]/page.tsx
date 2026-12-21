@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { effectiveMuscles } from "@/lib/muscles";
 import { requireStudent } from "@/lib/student-session";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { isUuid } from "@/lib/forms";
@@ -49,9 +50,7 @@ export default async function StudentWorkout({ params }: { params: Promise<{ id:
     instructions: i.instructions,
     videoUrl: i.exercises!.video_path ? signed.get(i.exercises!.video_path) || null : null,
     externalUrl: i.exercises!.video_url,
-    primary: i.exercises!.primary_muscles || [],
-    secondary: i.exercises!.secondary_muscles || [],
-    stabilizer: i.exercises!.stabilizer_muscles || [],
+    ...(({ primary, secondary, stabilizer }) => ({ primary, secondary, stabilizer }))(effectiveMuscles(i, i.exercises)),
     lastLoad: lastLoad.get(i.exercise_id) || null
   }));
 
