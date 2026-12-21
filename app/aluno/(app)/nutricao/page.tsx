@@ -1,6 +1,10 @@
 import { requireStudent } from "@/lib/student-session";
 import { createServiceClient } from "@/lib/supabase/admin";
 import PartnerCard, { type PartnerData } from "@/components/partner-card";
+import MarmitasStore, { type StoreOrder, type StorePack } from "@/components/marmitas-store";
+import { pixPayload } from "@/lib/pix";
+import { money } from "@/lib/format";
+import type { Order, Pack } from "@/lib/marmitas";
 import ScienceList, { type ScienceCard } from "@/components/science-list";
 import { NUTRITION_CATEGORIES } from "@/lib/nutrition";
 
@@ -19,6 +23,23 @@ export default async function StudentNutrition() {
   const pr = pd as { enabled: boolean; status: string; title: string; subtitle: string | null; description: string | null; partner_name: string | null; cta_label: string | null; cta_url: string | null } | null;
   const partner: PartnerData | null = pr ? (pr.enabled ? { title: pr.title, subtitle: pr.subtitle, description: pr.description, partnerName: pr.partner_name, status: pr.status === "aberto" ? "aberto" : "em_breve", ctaLabel: pr.cta_label, ctaUrl: pr.cta_url, interested: !!myInt } : null)
     : { title: "Marmitas Fitness JG", subtitle: "Packs de marmitas saudáveis, prontas para a sua semana", description: "Em breve, uma parceria com uma equipe de nutrição para você receber packs de marmitas fitness. Toque em “Tenho interesse” para ser avisado primeiro.", partnerName: null, status: "em_breve", ctaLabel: null, ctaUrl: null, interested: !!myInt };
+  const open = !!pr && pr.enabled && pr.status === "aberto";
+  const [{ data: packData }, { data: orderData }, { data: stg }] = await Promise.all([
+    open ? db.from("nutrition_packs").select("*").eq("admin_id", ctx.adminId).eq("active", true).order("sort_order").order("quantity") : Promise.resolve({ data: [] }),
+    db.from("nutrition_orders").select("*").eq("student_id", ctx.student.id).neq("status", "cancelado").order("created_at", { ascending: false }).limit(20),
+    db.from("trainer_settings").select("pix_key, pix_name, pix_city, display_name").eq("admin_id", ctx.adminId).maybeSingle()
+  ]);
+  const cfg = stg as { pix_key: string | null; pix_name: string | null; pix_city: string | null; display_name: string | null } | null;
+  const packRows = (packData || []) as Pack[];
+  const orderRows = (orderData || []) as Order[];
+  const packUrl = new Map(packRows.map(p => [p.id, p.pay_url]));
+  const trainerName = cfg?.display_name || "Personal";
+  const storePacks: StorePack[] = packRows.map(p => ({ id: p.id, name: p.name, quantity: p.quantity, priceLabel: money(p.price, true), unitLabel: money(Number(p.price) / p.quantity, true), description: p.description }));
+  const storeOrders: StoreOrder[] = orderRows.map(o => ({
+    id: o.id, packName: o.pack_name, quantity: o.quantity, priceLabel: money(o.price, true), status: o.status, paid: !!o.student_paid_at,
+    pix: cfg?.pix_key && Number(o.price) > 0 ? pixPayload({ key: cfg.pix_key, name: cfg.pix_name || trainerName, city: cfg.pix_city || "Sao Paulo", amount: Number(o.price) }) : null,
+    payUrl: (o.pack_id && packUrl.get(o.pack_id)) || null
+  }));
   const { data } = await db.from("nutrition_items").select("id, category, title, summary, body, video_path, video_url, source_url")
     .eq("admin_id", ctx.adminId).eq("published", true).order("sort_order").order("created_at");
   const list = (data || []) as Row[];
@@ -35,7 +56,8 @@ export default async function StudentNutrition() {
         <h1 className="font-display text-2xl font-bold">Nutrição</h1>
         <p className="text-sm text-neutral-400">Dicas de alimentação, hidratação e suplementação para potencializar seus resultados.</p>
       </div>
-      {partner && <PartnerCard d={partner} />}
+      {partner && <PartnerCard d={{ ...partner, store: storePacks.length > 0 }} />}
+      {storePacks.length > 0 || storeOrders.length > 0 ? <MarmitasStore packs={storePacks} orders={storeOrders} /> : null}
       {groups.length === 0 ? <div className="card p-6 text-center text-sm text-neutral-400">Em breve, conteúdos de nutrição do seu personal.</div> : <ScienceList groups={groups} />}
     </div>
   );

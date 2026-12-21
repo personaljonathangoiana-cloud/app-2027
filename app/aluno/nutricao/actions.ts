@@ -2,6 +2,8 @@
 import { revalidatePath } from "next/cache";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { requireStudent } from "@/lib/student-session";
+import { isUuid } from "@/lib/forms";
+import { money } from "@/lib/format";
 
 /** O aluno registra interesse nas marmitas fitness: o personal vê a lista e recebe uma mensagem. */
 export async function showInterest(): Promise<{ ok: boolean }> {
@@ -11,4 +13,33 @@ export async function showInterest(): Promise<{ ok: boolean }> {
   if (!error) await db.from("messages").insert({ admin_id: ctx.adminId, student_id: ctx.student.id, sender: "student", body: "Tenho interesse nas marmitas fitness (pack)." });
   revalidatePath("/aluno/nutricao"); revalidatePath("/admin/nutricao");
   return { ok: !error || error.code === "23505" };
+}
+
+/** O aluno pede um pack. O preço vem sempre do banco, nunca do navegador. */
+export async function orderPack(packId: string): Promise<{ ok: boolean }> {
+  const ctx = await requireStudent();
+  if (!isUuid(packId)) return { ok: false };
+  const db = createServiceClient();
+  const { data } = await db.from("nutrition_packs").select("id, name, quantity, price, active").eq("id", packId).eq("admin_id", ctx.adminId).maybeSingle();
+  const p = data as { id: string; name: string; quantity: number; price: number | string; active: boolean } | null;
+  if (!p || !p.active) return { ok: false };
+  const { count } = await db.from("nutrition_orders").select("id", { count: "exact", head: true }).eq("student_id", ctx.student.id).eq("pack_id", p.id).eq("status", "aguardando");
+  if (count) return { ok: true };
+  const { error } = await db.from("nutrition_orders").insert({ admin_id: ctx.adminId, student_id: ctx.student.id, pack_id: p.id, pack_name: p.name, quantity: p.quantity, price: p.price });
+  if (error) return { ok: false };
+  await db.from("messages").insert({ admin_id: ctx.adminId, student_id: ctx.student.id, sender: "student", body: `Fiz um pedido de marmitas: ${p.name} (${p.quantity} marmitas, ${money(p.price, true)}).` });
+  revalidatePath("/aluno/nutricao"); revalidatePath("/admin/nutricao"); revalidatePath("/admin");
+  return { ok: true };
+}
+
+/** O aluno avisa que pagou; a confirmação do pagamento continua sendo do personal. */
+export async function orderPaid(orderId: string): Promise<{ ok: boolean }> {
+  const ctx = await requireStudent();
+  if (!isUuid(orderId)) return { ok: false };
+  const db = createServiceClient();
+  const { data } = await db.from("nutrition_orders").update({ student_paid_at: new Date().toISOString() }).eq("id", orderId).eq("student_id", ctx.student.id).eq("status", "aguardando").is("student_paid_at", null).select("pack_name, price").maybeSingle();
+  const o = data as { pack_name: string; price: number | string } | null;
+  if (o) await db.from("messages").insert({ admin_id: ctx.adminId, student_id: ctx.student.id, sender: "student", body: `Paguei o pedido de marmitas (${o.pack_name}, ${money(o.price, true)}). Pode conferir?` });
+  revalidatePath("/aluno/nutricao"); revalidatePath("/admin/nutricao"); revalidatePath("/admin");
+  return { ok: !!o };
 }

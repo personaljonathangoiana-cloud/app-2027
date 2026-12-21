@@ -79,7 +79,10 @@ export async function savePartner(fd: FormData) {
     cta_url: /^https:\/\//i.test(url) ? url : null,
     updated_at: new Date().toISOString()
   };
-  if (row.status === "aberto" && !row.cta_url) flash(PBACK, "Para abrir as vendas, informe o link de pedido (começando com https://).", "erro");
+  if (row.status === "aberto" && !row.cta_url) {
+    const { count } = await supabase.from("nutrition_packs").select("id", { count: "exact", head: true }).eq("active", true);
+    if (!count) flash(PBACK, "Para abrir as vendas, cadastre ao menos um pack ativo ou informe um link de pedido (https://).", "erro");
+  }
   const { error } = await supabase.from("nutrition_partner").upsert(row, { onConflict: "admin_id" });
   if (error) flash(PBACK, "Não foi possível salvar: " + error.message, "erro");
   let extra = "";

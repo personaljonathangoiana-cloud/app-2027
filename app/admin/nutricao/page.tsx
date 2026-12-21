@@ -6,6 +6,9 @@ import ScienceForm, { type ScienceRow } from "@/components/science-form";
 import { NUTRITION_CATEGORIES } from "@/lib/nutrition";
 import { rows } from "@/lib/types";
 import { deleteNutrition, saveNutrition, savePartner, togglePublished } from "./actions";
+import { ORDER_BADGE, ORDER_LABEL, ORDER_STATUS, type Order, type OrderStatus, type Pack } from "@/lib/marmitas";
+import { money } from "@/lib/format";
+import { deletePack, savePack, setOrderStatus } from "./pack-actions";
 import { SubmitButton } from "@/components/confirm-button";
 
 export const metadata = { title: "Nutrição" };
@@ -18,6 +21,13 @@ export default async function NutricaoPage() {
     supabase.from("nutrition_partner").select("*").maybeSingle(),
     supabase.from("nutrition_interest").select("student_id, created_at, students(full_name)").order("created_at")
   ]);
+  const [{ data: pk }, { data: od }] = await Promise.all([
+    supabase.from("nutrition_packs").select("*").order("sort_order").order("quantity"),
+    supabase.from("nutrition_orders").select("*, students(full_name)").order("created_at", { ascending: false }).limit(60)
+  ]);
+  const packs = rows<Pack>(pk);
+  const orders = ((od || []) as unknown as (Order & { students: { full_name: string } | { full_name: string }[] | null })[]).map(o => ({ ...o, who: (Array.isArray(o.students) ? o.students[0] : o.students)?.full_name || "Aluno" }));
+  const openOrders = orders.filter(o => o.status === "aguardando" || o.status === "pago" || o.status === "preparo").length;
   const P = (pd || {}) as { enabled?: boolean; status?: string; title?: string; subtitle?: string | null; description?: string | null; partner_name?: string | null; cta_label?: string | null; cta_url?: string | null };
   const interested = ((intr || []) as unknown as { student_id: string; students: { full_name: string } | { full_name: string }[] | null }[]).map(r => (Array.isArray(r.students) ? r.students[0] : r.students)?.full_name || "Aluno");
   return (
@@ -53,6 +63,57 @@ export default async function NutricaoPage() {
           </div>
         </form>
       </details>
+      <div className="mb-5 grid gap-5 xl:grid-cols-2">
+        <div className="card p-5">
+          <h3 className="card-title"><UtensilsCrossed size={18} className="text-gold" /> Packs de marmitas ({packs.length})</h3>
+          <form action={savePack} className="mt-3 grid gap-3 sm:grid-cols-2">
+            <label className="block sm:col-span-2"><span className="label">Nome do pack</span><input name="name" required maxLength={80} className="input" placeholder="Ex.: Pack 7 marmitas" /></label>
+            <label className="block"><span className="label">Quantidade de marmitas</span><input name="quantity" required inputMode="numeric" className="input" placeholder="7" /></label>
+            <label className="block"><span className="label">Preço do pack (R$)</span><input name="price" required inputMode="decimal" className="input" placeholder="140,00" /></label>
+            <label className="block sm:col-span-2"><span className="label">Descrição (opcional)</span><input name="description" maxLength={400} className="input" placeholder="Ex.: frango, carne e peixe, com legumes" /></label>
+            <label className="block sm:col-span-2"><span className="label">Link de pagamento (opcional, https://)</span><input name="pay_url" type="url" className="input" placeholder="Link da equipe parceira" /></label>
+            <label className="block"><span className="label">Ordem</span><input name="sort_order" type="number" defaultValue={0} className="input" /></label>
+            <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="active" defaultChecked className="h-4 w-4 accent-[#D6A84F]" /> Ativo (visível quando as vendas abrirem)</label>
+            <div className="sm:col-span-2"><SubmitButton className="btn-gold w-full">Salvar pack</SubmitButton></div>
+          </form>
+          {packs.length > 0 && <ul className="mt-4 divide-y divide-neutral-900">{packs.map(p => (
+            <li key={p.id} className="py-3">
+              <div className="flex items-start gap-3">
+                <div className="min-w-0 flex-1"><p className="font-medium">{p.name} <span className={p.active ? "badge-green" : "badge-gray"}>{p.active ? "Ativo" : "Inativo"}</span></p><p className="text-xs text-neutral-500">{p.quantity} marmitas · {money(p.price, true)}</p></div>
+                <details className="inline-block align-top"><summary className="btn-ghost btn-sm cursor-pointer list-none">Excluir</summary><form action={deletePack.bind(null, p.id)} className="mt-1"><button className="btn-danger btn-sm">Confirmar exclusão</button></form></details>
+              </div>
+              <details className="mt-2 rounded-xl border border-neutral-800"><summary className="cursor-pointer list-none px-3 py-2 text-xs text-gold-light"><Pencil size={13} className="mr-1 inline" /> Editar</summary>
+                <form action={savePack} className="grid gap-3 p-3 sm:grid-cols-2">
+                  <input type="hidden" name="id" value={p.id} />
+                  <label className="block sm:col-span-2"><span className="label">Nome</span><input name="name" required maxLength={80} defaultValue={p.name} className="input" /></label>
+                  <label className="block"><span className="label">Quantidade</span><input name="quantity" required inputMode="numeric" defaultValue={p.quantity} className="input" /></label>
+                  <label className="block"><span className="label">Preço (R$)</span><input name="price" required inputMode="decimal" defaultValue={String(p.price).replace(".", ",")} className="input" /></label>
+                  <label className="block sm:col-span-2"><span className="label">Descrição</span><input name="description" maxLength={400} defaultValue={p.description || ""} className="input" /></label>
+                  <label className="block sm:col-span-2"><span className="label">Link de pagamento</span><input name="pay_url" type="url" defaultValue={p.pay_url || ""} className="input" /></label>
+                  <label className="block"><span className="label">Ordem</span><input name="sort_order" type="number" defaultValue={p.sort_order} className="input" /></label>
+                  <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="active" defaultChecked={p.active} className="h-4 w-4 accent-[#D6A84F]" /> Ativo</label>
+                  <div className="sm:col-span-2"><SubmitButton className="btn-gold w-full">Salvar alterações</SubmitButton></div>
+                </form></details>
+            </li>))}</ul>}
+          <p className="mt-3 text-xs text-neutral-500">Os packs aparecem para o aluno quando a parceria estiver em “Vendas abertas”. O Pix usa a chave de Configurações; a entrega é combinada com o aluno.</p>
+        </div>
+        <div className="card overflow-hidden">
+          <p className="border-b border-neutral-800 px-5 py-4 font-semibold">Pedidos de marmitas ({orders.length}) · {openOrders} em andamento</p>
+          {orders.length === 0 ? <p className="p-5 text-sm text-neutral-500">Nenhum pedido ainda.</p> : (
+            <ul className="divide-y divide-neutral-900">{orders.map(o => (
+              <li key={o.id} className="px-5 py-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0"><p className="font-medium">{o.who}</p><p className="text-xs text-neutral-500">{o.pack_name} · {o.quantity} marmitas · {money(o.price, true)}{o.student_paid_at && o.status === "aguardando" ? " · aluno avisou que pagou" : ""}</p></div>
+                  <span className={ORDER_BADGE[o.status as OrderStatus]}>{ORDER_LABEL[o.status as OrderStatus]}</span>
+                </div>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {ORDER_STATUS.filter(st => st !== o.status).map(st => (
+                    <form key={st} action={setOrderStatus.bind(null, o.id, st)}><button className={st === "cancelado" ? "btn-ghost btn-sm" : "btn-outline btn-sm"}>{st === "aguardando" ? "Voltar p/ aguardando" : ORDER_LABEL[st]}</button></form>
+                  ))}
+                </div>
+              </li>))}</ul>)}
+        </div>
+      </div>
       <div className="grid gap-5 xl:grid-cols-[480px_1fr]">
         <div className="card h-fit space-y-3 p-5 sm:p-6">
           <h3 className="card-title"><Apple size={18} className="text-gold" /> Novo conteúdo</h3>
