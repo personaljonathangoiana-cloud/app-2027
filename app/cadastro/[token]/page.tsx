@@ -6,6 +6,7 @@ import { createServiceClient } from "@/lib/supabase/admin";
 import { clientIpHash, isRateLimited, recordAttempt } from "@/lib/student-session";
 import { hashInviteToken, isPlausibleInviteToken } from "@/lib/quick-signup";
 import { formatBrPhone } from "@/lib/quick-signup-shared";
+import BirthInput from "@/components/birth-input";
 import InstagramField from "@/components/instagram-field";
 import { completeSignup } from "./actions";
 
@@ -58,7 +59,7 @@ export default async function SignupPage({ params, searchParams }: { params: Pro
       <form action={completeSignup.bind(null, token)} className="space-y-4">
         <Field label="Nome completo *"><input name="full_name" required minLength={2} maxLength={120} autoComplete="name" className="input" placeholder="Seu nome e sobrenome" /></Field>
         <Field label="WhatsApp *"><input name="phone" type="tel" required defaultValue={formatBrPhone(invite.phone)} autoComplete="tel" className="input" placeholder="(11) 99999-9999" /></Field>
-        <Field label="Data de nascimento *"><input name="birth_date" type="date" required className="input" max={new Date().toISOString().slice(0, 10)} /></Field>
+        <Field label="Data de nascimento *"><BirthInput /></Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Altura *"><div className="relative"><input name="height" required inputMode="decimal" className="input !pr-9" placeholder="1,70" /><span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-neutral-400">m</span></div></Field>
           <Field label="Peso *"><div className="relative"><input name="weight" required inputMode="decimal" className="input !pr-9" placeholder="68,5" /><span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-neutral-400">kg</span></div></Field>
