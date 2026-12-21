@@ -3,10 +3,10 @@ import { useState } from "react";
 import { Upload, X, Loader2 } from "lucide-react";
 import { SubmitButton } from "@/components/confirm-button";
 import { createClient } from "@/lib/supabase/client";
+import { SCIENCE_CATEGORIES } from "@/lib/science";
 
 const MAX_VIDEO_MB = 50;
 const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"];
-export const SCIENCE_CATEGORIES = ["Como funciona", "Benefícios", "Contraindicações", "Estudos científicos"];
 
 export type ScienceRow = { id: string; category: string; title: string; summary: string | null; body: string | null; video_path: string | null; video_url: string | null; source_url: string | null; sort_order: number; published: boolean };
 

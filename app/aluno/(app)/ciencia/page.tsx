@@ -1,7 +1,7 @@
 import { requireStudent } from "@/lib/student-session";
 import { createServiceClient } from "@/lib/supabase/admin";
 import ScienceList, { type ScienceCard } from "@/components/science-list";
-import { SCIENCE_CATEGORIES } from "@/components/science-form";
+import { SCIENCE_CATEGORIES } from "@/lib/science";
 
 export const metadata = { title: "Ciência" };
 export const dynamic = "force-dynamic";
