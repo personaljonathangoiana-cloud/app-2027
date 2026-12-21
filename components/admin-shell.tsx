@@ -12,6 +12,8 @@ export default async function AdminShell({ children }: { children: React.ReactNo
   const settings = await getSettings();
   const { count: unread } = await supabase.from("messages").select("id", { count: "exact", head: true })
     .eq("admin_id", user.id).eq("sender", "student").is("read_at", null);
+  const { count: alerts } = await supabase.from("admin_alerts").select("id", { count: "exact", head: true }).eq("admin_id", user.id).is("read_at", null);
+  const bell = (unread || 0) + (alerts || 0);
   const today = new Date().toLocaleDateString("pt-BR", { weekday: "short", day: "numeric", month: "long", year: "numeric", timeZone: TZ })
     .replace(/^\w/, c => c.toUpperCase()).replace(".", "").replace(/ de (\w)/, (_m, c: string) => ` de ${c.toUpperCase()}`);
   const nav = { brand: settings.brand_name, subtitle: settings.brand_subtitle, unread: unread || 0 };
@@ -34,9 +36,9 @@ export default async function AdminShell({ children }: { children: React.ReactNo
               <CalendarDays size={20} className="text-gold-soft" /> {today}
             </div>
             <div className="hidden h-9 w-px bg-gold/25 md:block" />
-            <Link href="/admin/comunicacao" aria-label="Mensagens" className="relative p-1.5">
+            <Link href="/admin/comunicacao" aria-label="Mensagens e alertas" className="relative p-1.5">
               <Bell size={24} className="fill-gold/90 text-gold" />
-              {!!unread && <span className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">{unread}</span>}
+              {!!bell && <span className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">{bell}</span>}
             </Link>
             <Link href="/admin/configuracoes" title={user.email || ""} className="grid h-11 w-11 place-items-center rounded-full border-2 border-gold/70 bg-gradient-to-br from-[#2a2112] to-black font-display text-sm font-bold text-gold-light">
               {initials(settings.display_name)}

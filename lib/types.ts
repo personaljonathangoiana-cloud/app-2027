@@ -10,7 +10,7 @@ export type Exercise = {
 };
 export type WorkoutPlan = {
   id: string; admin_id?: string; student_id: string; name: string; weekday: string | null; notes: string | null;
-  active: boolean | null; focus: string | null; sort_order: number | null; created_at?: string; published_at?: string | null;
+  active: boolean | null; focus: string | null; sort_order: number | null; total_sessions?: number | null; created_at?: string; published_at?: string | null;
 };
 export type PlanItem = {
   id: string; plan_id: string; exercise_id: string; sort_order: number | null; sets: number | null; reps: string | null;

@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/ui";
 import PlanFields from "@/components/plan-fields";
 import MuscleMap from "@/components/muscle-map";
 import ExercisePicker from "@/components/exercise-picker";
+import { ItemVideoToggle } from "@/components/exercise-video-view";
 import { ConfirmButton, SubmitButton } from "@/components/confirm-button";
 import { addPlanItem, deletePlan, duplicatePlan, movePlanItem, publishPlan, removePlanItem, updatePlan, updatePlanItem } from "../../actions";
 import { isUuid } from "@/lib/forms";
@@ -17,17 +18,17 @@ export const metadata = { title: "Editar ficha" };
 export default async function PlanEditor({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!isUuid(id)) notFound();
-  const { supabase } = await requireAdmin();
+  const { supabase, user } = await requireAdmin();
   const { data } = await supabase.from("workout_plans").select("*, students(full_name)").eq("id", id).maybeSingle();
   const plan = row<WorkoutPlan & { students: { full_name: string } | null }>(data);
   if (!plan) notFound();
   const [itemsRes, exRes, stRes] = await Promise.all([
     supabase.from("workout_plan_items").select("*, exercises(*)").eq("plan_id", id).order("sort_order").order("created_at"),
-    supabase.from("exercises").select("id, name, category, primary_muscles, secondary_muscles, stabilizer_muscles").order("category").order("name"),
+    supabase.from("exercises").select("id, name, category, primary_muscles, secondary_muscles, stabilizer_muscles, video_path, video_url").order("category").order("name"),
     supabase.from("students").select("id, full_name").eq("status", "active").order("full_name")
   ]);
   const items = rows<PlanItem>(itemsRes.data);
-  const exercises = rows<Pick<Exercise, "id" | "name" | "category" | "primary_muscles" | "secondary_muscles" | "stabilizer_muscles">>(exRes.data);
+  const exercises = rows<Pick<Exercise, "id" | "name" | "category" | "primary_muscles" | "secondary_muscles" | "stabilizer_muscles" | "video_path" | "video_url">>(exRes.data);
   const students = rows<{ id: string; full_name: string }>(stRes.data).filter(s => s.id !== plan.student_id);
 
   const union = (k: "primary_muscles" | "secondary_muscles" | "stabilizer_muscles") => [...new Set(items.flatMap(i => i.exercises?.[k] || []))];
@@ -67,6 +68,7 @@ export default async function PlanEditor({ params }: { params: Promise<{ id: str
                   <form action={removePlanItem.bind(null, id, it.id)}><ConfirmButton className="btn-danger !p-2" message="Remover este exercício da ficha?"><Trash2 size={14} /></ConfirmButton></form>
                 </div>
               </div>
+              {(it.exercises?.video_path || it.exercises?.video_url) && <ItemVideoToggle path={it.exercises?.video_path || null} url={it.exercises?.video_url || null} title={it.exercises?.name || "Exercício"} />}
               <form action={updatePlanItem.bind(null, id, it.id)} className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <ItemFields item={it} />
                 <div className="col-span-2 flex justify-end sm:col-span-4"><SubmitButton className="btn-ghost btn-sm" pendingText="Salvando...">Salvar</SubmitButton></div>
@@ -80,7 +82,7 @@ export default async function PlanEditor({ params }: { params: Promise<{ id: str
               <p className="text-sm text-neutral-400">Sua biblioteca está vazia. <Link className="text-gold-soft" href="/admin/treinos/exercicios">Cadastre exercícios</Link> primeiro.</p>
             ) : (
               <>
-                <ExercisePicker exercises={exercises} />
+                <ExercisePicker exercises={exercises} adminId={user.id} />
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4"><ItemFields /></div>
                 <div className="flex justify-end"><SubmitButton pendingText="Adicionando..."><Plus size={16} /> Adicionar à ficha</SubmitButton></div>
               </>

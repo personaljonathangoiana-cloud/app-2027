@@ -13,6 +13,7 @@ export default function PlanFields({ plan }: { plan?: WorkoutPlan | null }) {
         <datalist id="weekdays">{WEEKDAYS.map(d => <option key={d} value={d} />)}</datalist>
       </label>
       <label className="block"><span className="label">Ordem</span><input name="sort_order" type="number" min={0} defaultValue={plan?.sort_order ?? 0} className="input" /></label>
+      <label className="block sm:col-span-2"><span className="label">Quantos treinos esta ficha tem? (opcional)</span><input name="total_sessions" type="number" min={2} max={1000} defaultValue={plan?.total_sessions ?? ""} className="input" placeholder="Ex.: 12" /><span className="mt-1 block text-xs text-neutral-500">Você recebe um alerta no app quando o aluno fizer o penúltimo treino desta ficha. Deixe em branco para não ser avisado.</span></label>
       <label className="block sm:col-span-2"><span className="label">Orientações gerais (o aluno vê)</span><textarea name="notes" defaultValue={plan?.notes || ""} className="input" placeholder="Aquecimento de 10 min na esteira; cadência 2-0-2..." /></label>
     </div>
   );

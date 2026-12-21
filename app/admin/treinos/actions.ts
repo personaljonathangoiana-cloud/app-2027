@@ -85,7 +85,8 @@ function planPayload(fd: FormData) {
     focus: FOCUS_VALUES.includes(focus) ? focus : "outro",
     weekday: sOrNull(fd, "weekday", 60),
     notes: sOrNull(fd, "notes", 3000),
-    sort_order: intOrNull(fd, "sort_order") ?? 0
+    sort_order: intOrNull(fd, "sort_order") ?? 0,
+    total_sessions: (() => { const t = intOrNull(fd, "total_sessions"); return t && t >= 2 && t <= 1000 ? t : null; })()
   };
 }
 
@@ -127,7 +128,7 @@ export async function duplicatePlan(id: string, fd: FormData) {
   const { data: plan } = await supabase.from("workout_plans").select("*").eq("id", id).maybeSingle();
   if (!plan) flash("/admin/treinos", "Ficha não encontrada.", "erro");
   const { data: created, error } = await supabase.from("workout_plans").insert({
-    admin_id: user.id, student_id: target, name: plan.name, focus: plan.focus, weekday: plan.weekday, notes: plan.notes, sort_order: plan.sort_order, active: true
+    admin_id: user.id, student_id: target, name: plan.name, focus: plan.focus, weekday: plan.weekday, notes: plan.notes, sort_order: plan.sort_order, total_sessions: plan.total_sessions ?? null, active: true
   }).select("id").single();
   if (error || !created) flash(`/admin/treinos/fichas/${id}`, "Erro ao duplicar: " + (error?.message || ""), "erro");
   const { data: items } = await supabase.from("workout_plan_items").select("*").eq("plan_id", id);

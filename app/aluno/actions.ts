@@ -6,6 +6,7 @@ import { flash, intOrNull, isUuid, s } from "@/lib/forms";
 import { CANCEL_LIMIT_HOURS } from "@/lib/class-balance";
 import { pushToStudents } from "@/lib/push";
 import { todayISO } from "@/lib/format";
+import { checkPlanPenultimate } from "@/lib/plan-alerts";
 
 type ItemIn = { exercise_id: string; completed: boolean; actual_load?: string; actual_reps?: string };
 
@@ -40,6 +41,7 @@ export async function finishWorkout(planId: string, fd: FormData) {
       actual_reps: typeof i.actual_reps === "string" ? i.actual_reps.slice(0, 40) || null : null
     })));
   }
+  await checkPlanPenultimate(db, ctx.adminId, ctx.student.id, planId);
   revalidatePath("/aluno/inicio");
   flash("/aluno/inicio?concluido=1", "Treino concluído! Mandou bem! 💪");
 }

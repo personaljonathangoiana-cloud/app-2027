@@ -1,4 +1,5 @@
 "use server";
+import { checkPlanPenultimate } from "@/lib/plan-alerts";
 import { getAutoSettings, notifyStudents } from "@/lib/notify";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
@@ -98,6 +99,7 @@ export async function saveTrainerWorkout(studentId: string, input: SaveInput): P
       return { ok: false, error: "Não foi possível salvar as métricas do treino. Tente novamente." };
     }
 
+    await checkPlanPenultimate(supabase, user.id, studentId, input.planId);
     if (isUuid(input.checkinId)) await supabase.from("student_checkins").update({ session_id: sessionId, plan_id: input.planId }).eq("id", input.checkinId).eq("student_id", studentId);
 
     const report = buildReport({

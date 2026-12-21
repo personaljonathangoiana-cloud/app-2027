@@ -33,3 +33,14 @@ export async function deleteAnnouncement(id: string) {
   revalidatePath("/admin/comunicacao");
   flash("/admin/comunicacao", "Aviso removido.");
 }
+
+export async function markAlertRead(id: string) {
+  const { supabase } = await requireAdmin();
+  if (isUuid(id)) await supabase.from("admin_alerts").update({ read_at: new Date().toISOString() }).eq("id", id);
+  revalidatePath("/admin/comunicacao"); revalidatePath("/admin");
+}
+export async function markAllAlertsRead() {
+  const { supabase, user } = await requireAdmin();
+  await supabase.from("admin_alerts").update({ read_at: new Date().toISOString() }).eq("admin_id", user.id).is("read_at", null);
+  revalidatePath("/admin/comunicacao"); revalidatePath("/admin");
+}

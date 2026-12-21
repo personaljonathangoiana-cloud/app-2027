@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { Megaphone, MessageSquare, Trash2, Users } from "lucide-react";
+import { BellRing, Megaphone, MessageSquare, Trash2, Users } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { Avatar, EmptyState, PageHeader } from "@/components/ui";
 import { ConfirmButton, SubmitButton } from "@/components/confirm-button";
-import { createAnnouncement, deleteAnnouncement } from "./actions";
+import { createAnnouncement, deleteAnnouncement, markAlertRead, markAllAlertsRead } from "./actions";
 import { fmtDate } from "@/lib/format";
 import { rows, type Announcement } from "@/lib/types";
 
@@ -13,11 +13,13 @@ type Msg = { id: string; student_id: string; sender: string; body: string; creat
 
 export default async function CommunicationPage() {
   const { supabase } = await requireAdmin();
-  const [msgRes, annRes, stRes] = await Promise.all([
+  const [alertRes, msgRes, annRes, stRes] = await Promise.all([
+    supabase.from("admin_alerts").select("id, title, body, url, created_at").is("read_at", null).order("created_at", { ascending: false }).limit(30),
     supabase.from("messages").select("id, student_id, sender, body, created_at, read_at, students(full_name)").order("created_at", { ascending: false }).limit(400),
     supabase.from("announcements").select("*, students(full_name)").order("created_at", { ascending: false }).limit(30),
     supabase.from("students").select("id, full_name").eq("status", "active").order("full_name")
   ]);
+  const alerts = rows<{ id: string; title: string; body: string | null; url: string | null; created_at: string }>(alertRes.data);
   const conv = new Map<string, { name: string; last: Msg; unread: number }>();
   for (const m of rows<Msg>(msgRes.data)) {
     const c = conv.get(m.student_id) || { name: m.students?.full_name || "Aluno", last: m, unread: 0 };
@@ -32,6 +34,27 @@ export default async function CommunicationPage() {
   return (
     <div className="animate-in">
       <PageHeader title="Comunicação" subtitle="Mensagens com os alunos e avisos que aparecem no app deles." />
+      {alerts.length > 0 && (
+        <div className="card card-glow mb-5 overflow-hidden border-gold/40">
+          <div className="flex items-center justify-between gap-2 border-b border-neutral-800 px-5 py-4">
+            <p className="flex items-center gap-2 font-semibold"><BellRing size={18} className="text-gold" /> Alertas ({alerts.length})</p>
+            <form action={markAllAlertsRead}><button className="btn-ghost btn-sm">Marcar todos como lidos</button></form>
+          </div>
+          <ul className="divide-y divide-neutral-900">
+            {alerts.map(a => (
+              <li key={a.id} className="flex flex-wrap items-center gap-3 px-5 py-3.5">
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold">{a.title}</p>
+                  {a.body && <p className="text-sm text-neutral-300">{a.body}</p>}
+                  <p className="text-[11px] text-neutral-500">{fmtDate(a.created_at, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</p>
+                </div>
+                {a.url && <Link href={a.url} className="btn-outline btn-sm">Abrir aluno</Link>}
+                <form action={markAlertRead.bind(null, a.id)}><button className="btn-ghost btn-sm">Entendi</button></form>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="grid gap-5 xl:grid-cols-[1fr_440px]">
         <div className="card overflow-hidden">
           <p className="flex items-center gap-2 border-b border-neutral-800 px-5 py-4 font-semibold"><MessageSquare size={18} className="text-gold" /> Conversas</p>
