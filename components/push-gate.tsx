@@ -18,7 +18,7 @@ export default function PushGate() {
   const [state, setState] = useState<State>("checking");
   const [busy, setBusy] = useState(false);
   const [skipped, setSkipped] = useState(false);
-  useEffect(() => { try { const v = Number(localStorage.getItem("jg-push-skip") || 0); if (v && Date.now() - v < 3 * 86_400_000) setSkipped(true); } catch { /* ignore */ } }, []);
+  useEffect(() => { try { const v = Number(localStorage.getItem("jg-push-skip") || 0); if (v && Date.now() - v < 86_400_000) setSkipped(true); } catch { /* ignore */ } }, []);
 
   const subscribe = useCallback(async (): Promise<boolean> => {
     try {
@@ -53,7 +53,7 @@ export default function PushGate() {
 
   const skip = () => { try { localStorage.setItem("jg-push-skip", String(Date.now())); } catch { /* ignore */ } setSkipped(true); };
 
-  if (state === "ok" || state === "checking" || state === "error") return null;
+  if (state === "ok" || state === "checking") return null;
   if (skipped) return null;
   if (state === "denied") {
     // bloqueado no aparelho: não trava o aluno; só um aviso discreto

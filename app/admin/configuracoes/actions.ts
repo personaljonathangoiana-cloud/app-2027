@@ -44,3 +44,13 @@ export async function saveNotifySettings(fd: FormData) {
   if (error) flash("/admin/configuracoes", "Erro ao salvar: " + error.message, "erro");
   flash("/admin/configuracoes", "Notificações salvas.");
 }
+
+export async function savePix(fd: FormData) {
+  const { supabase, user } = await requireAdmin();
+  const { error } = await supabase.from("trainer_settings").upsert({
+    admin_id: user.id, pix_key: s(fd, "pix_key", 140) || null, pix_name: s(fd, "pix_name", 25) || null, pix_city: s(fd, "pix_city", 15) || null,
+    updated_at: new Date().toISOString()
+  }, { onConflict: "admin_id" });
+  if (error) flash("/admin/configuracoes", "Erro ao salvar: " + error.message, "erro");
+  flash("/admin/configuracoes", "Pix salvo.");
+}

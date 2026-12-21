@@ -95,3 +95,13 @@ export async function sendTestPush(): Promise<{ ok: boolean; devices: number; se
   const sent = await pushToStudents([ctx.student.id], { title: "🔔 Teste de notificação", body: "Se você está lendo isto, as notificações do app estão funcionando.", url: "/aluno/perfil", tag: `teste-${Date.now()}` });
   return { ok: sent > 0, devices, sent };
 }
+
+/** O aluno avisa o personal que fez o Pix da renovação (a confirmação do pagamento continua sendo do personal). */
+export async function notifyPixPaid(amountLabel: string) {
+  const ctx = await requireStudent();
+  const db = createServiceClient();
+  const since = new Date(Date.now() - 6 * 3_600_000).toISOString();
+  const { count } = await db.from("messages").select("id", { count: "exact", head: true }).eq("student_id", ctx.student.id).eq("sender", "student").gte("created_at", since).like("body", "Fiz o Pix da renovação%");
+  if (!count) await db.from("messages").insert({ admin_id: ctx.adminId, student_id: ctx.student.id, sender: "student", body: `Fiz o Pix da renovação do pacote (${String(amountLabel).slice(0, 20)}). Pode conferir?` });
+  revalidatePath("/admin");
+}

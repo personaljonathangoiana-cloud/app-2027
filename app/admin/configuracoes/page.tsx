@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/ui";
 import { SubmitButton } from "@/components/confirm-button";
 import CopyButton from "@/components/copy-button";
 import HeroUpload from "@/components/hero-upload";
-import { changePassword, saveNotifySettings, saveSettings } from "./actions";
+import { changePassword, saveNotifySettings, savePix, saveSettings } from "./actions";
 
 export const metadata = { title: "Configurações" };
 
@@ -34,6 +34,17 @@ export default async function SettingsPage() {
           <div className="flex justify-end"><SubmitButton>Salvar</SubmitButton></div>
         </div>
       </form>
+      <form action={savePix} className="card mt-5 space-y-4 p-5 sm:p-6">
+        <h3 className="card-title">Pix para renovação de pacote</h3>
+        <p className="text-xs text-neutral-400">Aparece para o aluno quando o pacote está acabando, com o valor do último pacote dele.</p>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <label className="block sm:col-span-3"><span className="label">Chave Pix</span><input name="pix_key" defaultValue={(st as { pix_key?: string | null }).pix_key || ""} className="input" placeholder="CPF, e-mail, telefone ou chave aleatória" /></label>
+          <label className="block sm:col-span-2"><span className="label">Nome do recebedor</span><input name="pix_name" maxLength={25} defaultValue={(st as { pix_name?: string | null }).pix_name || ""} className="input" /></label>
+          <label className="block"><span className="label">Cidade</span><input name="pix_city" maxLength={15} defaultValue={(st as { pix_city?: string | null }).pix_city || ""} className="input" /></label>
+        </div>
+        <div className="flex justify-end"><SubmitButton>Salvar Pix</SubmitButton></div>
+      </form>
+
 
       <div className="card mt-5 space-y-3 p-5 sm:p-6">
         <h3 className="card-title"><Smartphone size={18} className="text-gold" /> Link do app para os alunos</h3>

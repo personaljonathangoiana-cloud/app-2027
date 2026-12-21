@@ -5,7 +5,9 @@ import { getTrainerForStudent } from "@/lib/student-data";
 import { getClassBalance } from "@/lib/class-balance";
 import { createServiceClient } from "@/lib/supabase/admin";
 import InstallPrompt from "@/components/install-prompt";
-import { firstName, fmtDate, fmtTime, spDateOf, spParts, todayISO } from "@/lib/format";
+import RenewPackage from "@/components/renew-package";
+import { pixPayload } from "@/lib/pix";
+import { firstName, fmtDate, money, fmtTime, spDateOf, spParts, todayISO } from "@/lib/format";
 import { rows, type Announcement, type Appointment } from "@/lib/types";
 
 export const metadata = { title: "Início" };
@@ -40,6 +42,18 @@ export default async function StudentHome() {
   const left = Math.max(0, total - used);
   const pct = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
   const two = (n: number) => String(n).padStart(2, "0");
+  // renovação por Pix: pacote acabando (2 aulas ou menos) e chave Pix cadastrada
+  let renew: { code: string; amountLabel: string; classes: number | null } | null = null;
+  if (has && left <= 2) {
+    const [{ data: stg }, { data: lastPay }] = await Promise.all([
+      db.from("trainer_settings").select("pix_key, pix_name, pix_city").eq("admin_id", ctx.adminId).maybeSingle(),
+      db.from("payments").select("amount, classes").eq("student_id", ctx.student.id).gt("classes", 0).order("created_at", { ascending: false }).limit(1).maybeSingle()
+    ]);
+    const cfg = stg as { pix_key: string | null; pix_name: string | null; pix_city: string | null } | null;
+    const lp = lastPay as { amount: number | string; classes: number | null } | null;
+    const amount = Number(lp?.amount || 0);
+    if (cfg?.pix_key && amount > 0) renew = { code: pixPayload({ key: cfg.pix_key, name: cfg.pix_name || trainer.display_name || "Personal", city: cfg.pix_city || "Sao Paulo", amount }), amountLabel: money(amount, true), classes: lp?.classes ?? null };
+  }
   const nextWhen = next ? (spDateOf(next.starts_at) === todayISO() ? "Hoje" : cap(fmtDate(next.starts_at, { weekday: "long" }))) : null;
 
   return (
@@ -88,6 +102,8 @@ export default async function StudentHome() {
             <p className="mt-3 text-sm text-neutral-400">Seu personal ainda não lançou um pacote de aulas. Assim que ele lançar, o saldo aparece aqui.</p>
           )}
         </Link>
+
+        {renew && <RenewPackage code={renew.code} amountLabel={renew.amountLabel} classes={renew.classes} left={left} />}
 
         <Link href="/aluno/agenda" className="flex items-center gap-4 rounded-2xl border border-gold/20 bg-gradient-to-b from-white/[.04] to-white/[.01] p-4">
           <Zap size={34} className="shrink-0 text-gold" strokeWidth={1.5} />
