@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Activity, ArrowLeft, ArrowRight, Check, ChevronRight, Clock, Dumbbell, Heart, Info, Minus, Play, Plus, Repeat, SkipForward, Timer, TrendingDown, TrendingUp, Trophy, X } from "lucide-react";
 import ExerciseDemo from "@/components/exercise-demo";
@@ -89,6 +89,8 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
   const [idx, setIdx] = useState(0);
   const [step, setStep] = useState<"show" | "log">("show");
   const [dir, setDir] = useState<1 | -1>(1);
+  const [leaving, setLeaving] = useState<1 | -1 | null>(null);
+  const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [entries, setEntries] = useState<Record<string, Entry>>({});
   const [startedAt, setStartedAt] = useState(0);
   const [report, setReport] = useState<Report | null>(null);
@@ -173,6 +175,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
   }, [open, closeSheet]);
 
   useEffect(() => { bodyRef.current?.scrollTo({ top: 0 }); }, [idx, step, stage]);
+  useEffect(() => () => { if (leaveTimer.current) clearTimeout(leaveTimer.current); }, []);
 
   // cronômetro de descanso
   useEffect(() => {
@@ -192,7 +195,16 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
   }
 
   const total = plan?.items.length || 0;
-  const goto = (i: number, s: "show" | "log") => { setDir(i > idx || (i === idx && s === "log") ? 1 : -1); setIdx(i); setStep(s); setRest(null); };
+  // Transição "sai e entra": o exercício atual sai (0,22 s) e o próximo entra do lado oposto
+  const goto = (i: number, s: "show" | "log") => {
+    if (leaving !== null) return;
+    const d: 1 | -1 = i > idx || (i === idx && s === "log") ? 1 : -1;
+    const apply = () => { setDir(d); setIdx(i); setStep(s); setRest(null); setLeaving(null); };
+    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) { apply(); return; }
+    setDir(d); setLeaving(d);
+    if (leaveTimer.current) clearTimeout(leaveTimer.current);
+    leaveTimer.current = setTimeout(apply, 210);
+  };
 
   async function finish(p: SheetPlan, ents: Record<string, Entry>) {
     setStage("summary"); setSaving(true); setError(null);
@@ -315,7 +327,9 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
     </div>
   );
 
-  const slide = { animation: `${dir === 1 ? "jg-in-right" : "jg-in-left"} .45s ${EASE} both` } as const;
+  const slide = (leaving !== null
+    ? { animation: `${leaving === 1 ? "jg-out-left" : "jg-out-right"} .21s ease-in both`, pointerEvents: "none" }
+    : { animation: `${dir === 1 ? "jg-in-right" : "jg-in-left"} .34s ${EASE} both` }) as CSSProperties;
 
   const showView = plan && ex && (
     <div key={`show-${idx}`} className="space-y-4 p-4 sm:p-6" style={slide}>
@@ -363,7 +377,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
   );
 
   const registerView = plan && (
-    <div key="register" className="mx-auto max-w-3xl space-y-4 p-4 sm:p-6" style={{ animation: `jg-in-right .45s ${EASE} both` }}>
+    <div key="register" className="mx-auto max-w-3xl space-y-4 p-4 sm:p-6" style={slide}>
       <div>
         <div className="text-xs font-semibold uppercase tracking-wider text-gold-soft">Registro do treino de hoje</div>
         <h2 className="font-display text-2xl font-bold text-white">Dados reais da execução</h2>
@@ -496,6 +510,8 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
           <style>{`
             @keyframes jg-in-right{from{opacity:0;transform:translateX(34px)}to{opacity:1;transform:none}}
             @keyframes jg-in-left{from{opacity:0;transform:translateX(-34px)}to{opacity:1;transform:none}}
+            @keyframes jg-out-left{from{opacity:1;transform:none}to{opacity:0;transform:translateX(-40px)}}
+            @keyframes jg-out-right{from{opacity:1;transform:none}to{opacity:0;transform:translateX(40px)}}
             @keyframes jg-pop{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:none}}
             @keyframes jg-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
             @keyframes jg-ring{0%{box-shadow:0 0 0 0 rgba(214,168,79,.55)}70%,100%{box-shadow:0 0 0 16px rgba(214,168,79,0)}}
