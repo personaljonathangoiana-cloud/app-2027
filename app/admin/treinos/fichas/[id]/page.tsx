@@ -82,9 +82,9 @@ export default async function PlanEditor({ params }: { params: Promise<{ id: str
               <p className="text-sm text-neutral-400">Sua biblioteca está vazia. <Link className="text-gold-soft" href="/admin/treinos/exercicios">Cadastre exercícios</Link> primeiro.</p>
             ) : (
               <>
-                <ExercisePicker exercises={exercises} adminId={user.id} />
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4"><ItemFields /></div>
-                <div className="flex justify-end"><SubmitButton pendingText="Adicionando..."><Plus size={16} /> Adicionar à ficha</SubmitButton></div>
+                <ExercisePicker exercises={exercises} adminId={user.id}>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4"><ItemFields /></div>
+                </ExercisePicker>
               </>
             )}
           </form>

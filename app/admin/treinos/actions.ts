@@ -153,13 +153,16 @@ function itemPayload(fd: FormData) {
 
 export async function addPlanItem(planId: string, fd: FormData) {
   const { supabase } = await requireAdmin();
-  const exerciseId = s(fd, "exercise_id");
-  if (!isUuid(planId) || !isUuid(exerciseId)) flash(`/admin/treinos/fichas/${planId}`, "Selecione um exercício.", "erro");
+  const ids = [...new Set(fd.getAll("exercise_id").map(v => String(v)).filter(isUuid))].slice(0, 60);
+  if (!isUuid(planId) || ids.length === 0) flash(`/admin/treinos/fichas/${planId}`, "Selecione pelo menos um exercício.", "erro");
   const { data: last } = await supabase.from("workout_plan_items").select("sort_order").eq("plan_id", planId).order("sort_order", { ascending: false }).limit(1).maybeSingle();
-  const { error } = await supabase.from("workout_plan_items").insert({ ...itemPayload(fd), plan_id: planId, exercise_id: exerciseId, sort_order: (last?.sort_order ?? -1) + 1 });
+  const base = (last?.sort_order ?? -1) + 1;
+  // vários de uma vez: entram só os exercícios; séries/repetições são preenchidas depois em cada um
+  const payload = ids.length > 1 ? {} : itemPayload(fd);
+  const { error } = await supabase.from("workout_plan_items").insert(ids.map((exerciseId, i) => ({ ...payload, plan_id: planId, exercise_id: exerciseId, sort_order: base + i })));
   if (error) flash(`/admin/treinos/fichas/${planId}`, "Erro: " + error.message, "erro");
   revalidatePath(`/admin/treinos/fichas/${planId}`);
-  flash(`/admin/treinos/fichas/${planId}#adicionar`, "Exercício adicionado.");
+  flash(`/admin/treinos/fichas/${planId}#adicionar`, ids.length > 1 ? `${ids.length} exercícios adicionados. Preencha séries e repetições de cada um.` : "Exercício adicionado.");
 }
 
 export async function updatePlanItem(planId: string, itemId: string, fd: FormData) {
