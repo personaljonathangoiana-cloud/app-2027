@@ -28,19 +28,12 @@ export async function middleware(request: NextRequest) {
   );
   const { data: { user } } = await supabase.auth.getUser();
   const allowed = !!user && isAllowedAdmin(user.email);
-  // verificação em duas etapas: se o admin ativou, a sessão precisa estar no nível aal2
-  let mfaOk = true;
-  if (allowed) {
-    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (aal && aal.nextLevel === "aal2" && aal.currentLevel !== "aal2") mfaOk = false;
-  }
-  if (pathname.startsWith("/admin") && allowed && !mfaOk) return NextResponse.redirect(new URL("/login", request.url));
   if (pathname.startsWith("/admin") && !allowed) {
     const url = new URL("/login", request.url);
     if (user) url.searchParams.set("erro", "nao-autorizado");
     return NextResponse.redirect(url);
   }
-  if (pathname === "/login" && allowed && mfaOk) return NextResponse.redirect(new URL("/admin", request.url));
+  if (pathname === "/login" && allowed) return NextResponse.redirect(new URL("/admin", request.url));
   return response;
 }
 

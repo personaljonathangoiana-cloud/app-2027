@@ -4,7 +4,6 @@ import { requireAdmin, getSettings } from "@/lib/auth";
 import { PageHeader } from "@/components/ui";
 import { SubmitButton } from "@/components/confirm-button";
 import CopyButton from "@/components/copy-button";
-import MfaSetup from "@/components/mfa-setup";
 import HeroUpload from "@/components/hero-upload";
 import { changePassword, saveNotifySettings, savePix, saveSettings } from "./actions";
 
@@ -71,7 +70,6 @@ export default async function SettingsPage() {
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="notify_overdue" defaultChecked={(st as { notify_overdue?: boolean }).notify_overdue ?? true} /> Aviso único de atraso (primeira aula além do pacote, ou após vencimento, sem pagamento registrado)</label>
           <SubmitButton>Salvar notificações</SubmitButton>
         </form>
-        <MfaSetup />
         <form action={changePassword} className="card space-y-3 p-5 sm:p-6">
           <h3 className="card-title"><KeyRound size={18} className="text-gold" /> Alterar senha</h3>
           <input name="password" type="password" required minLength={10} autoComplete="new-password" className="input" placeholder="Nova senha (mín. 10 caracteres)" />

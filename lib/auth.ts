@@ -13,8 +13,6 @@ export const requireAdmin = cache(async () => {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
   if (!isAllowedAdmin(user.email)) redirect("/login?erro=nao-autorizado");
-  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (aal && aal.nextLevel === "aal2" && aal.currentLevel !== "aal2") redirect("/login");
   return { supabase, user };
 });
 
