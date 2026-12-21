@@ -20,11 +20,11 @@ export async function GET(request: Request) {
   } else if (tipo === "pagamentos") {
     const { data } = await supabase.from("payments").select("due_at, amount, status, paid_at, payment_method, notes, students(full_name)").order("due_at", { ascending: false });
     csv = toCsv(["Aluno", "Vencimento", "Valor", "Status", "Pago em", "Forma", "Descrição"],
-      (data || []).map((r: Record<string, unknown> & { students?: { full_name?: string } | null }) => [r.students?.full_name, r.due_at, String(r.amount ?? "").replace(".", ","), r.status, r.paid_at ? String(r.paid_at).slice(0, 10) : "", r.payment_method, r.notes]));
+      ((data || []) as unknown as (Record<string, unknown> & { students?: { full_name?: string } | null })[]).map(r => [r.students?.full_name, r.due_at, String(r.amount ?? "").replace(".", ","), r.status, r.paid_at ? String(r.paid_at).slice(0, 10) : "", r.payment_method, r.notes]));
   } else if (tipo === "treinos") {
     const { data } = await supabase.from("workout_sessions").select("completed_at, plan_name, duration_minutes, effort, notes, students(full_name)").order("completed_at", { ascending: false });
     csv = toCsv(["Aluno", "Data", "Ficha", "Duração (min)", "Esforço (1-10)", "Comentário"],
-      (data || []).map((r: Record<string, unknown> & { students?: { full_name?: string } | null }) => [r.students?.full_name, String(r.completed_at).slice(0, 16).replace("T", " "), r.plan_name, r.duration_minutes, r.effort, r.notes]));
+      ((data || []) as unknown as (Record<string, unknown> & { students?: { full_name?: string } | null })[]).map(r => [r.students?.full_name, String(r.completed_at).slice(0, 16).replace("T", " "), r.plan_name, r.duration_minutes, r.effort, r.notes]));
   } else {
     return NextResponse.json({ error: "Tipo inválido" }, { status: 400 });
   }
