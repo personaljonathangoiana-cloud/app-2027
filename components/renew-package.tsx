@@ -16,7 +16,7 @@ export default function RenewPackage({ code, amountLabel, classes, left }: { cod
   return (
     <section className="rounded-2xl border border-gold/35 bg-gradient-to-br from-[#1a150b] to-[#0c0c0c] p-4">
       <p className="flex items-center gap-2 text-[15px] font-semibold"><QrCode size={20} className="text-gold" /> Renovar pacote</p>
-      <p className="mt-1 text-sm text-neutral-300">{left > 0 ? `Restam ${left} ${left === 1 ? "aula" : "aulas"}. ` : "Seu pacote acabou. "}Pague por Pix para continuar treinando.</p>
+      <p className="mt-1 text-sm text-neutral-300">{"Você concluiu todas as aulas do seu pacote. "}Pague por Pix para continuar treinando.</p>
       <p className="mt-2 font-display text-2xl font-bold">{amountLabel}{classes ? <span className="ml-2 text-sm font-normal text-neutral-400">· {classes} aulas</span> : null}</p>
       <div className="mt-3 flex gap-2">
         <button type="button" onClick={() => void copy()} className="btn-gold btn-sm flex-1">{copied ? <><Check size={16} /> Copiado!</> : <><Copy size={16} /> Copiar Pix copia e cola</>}</button>

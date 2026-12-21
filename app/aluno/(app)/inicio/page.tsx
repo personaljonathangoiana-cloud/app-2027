@@ -42,17 +42,18 @@ export default async function StudentHome() {
   const left = Math.max(0, total - used);
   const pct = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
   const two = (n: number) => String(n).padStart(2, "0");
-  // renovação por Pix: pacote acabando (2 aulas ou menos) e chave Pix cadastrada
+  // renovação por Pix: só depois do check-in da última aula do pacote; some quando o personal lança o novo pagamento
   let renew: { code: string; amountLabel: string; classes: number | null } | null = null;
-  if (has && left <= 2) {
-    const [{ data: stg }, { data: lastPay }] = await Promise.all([
+  if (has && total > 0 && used >= total) {
+    const [{ data: stg }, { data: lastPay }, { count: launched }] = await Promise.all([
       db.from("trainer_settings").select("pix_key, pix_name, pix_city").eq("admin_id", ctx.adminId).maybeSingle(),
-      db.from("payments").select("amount, classes").eq("student_id", ctx.student.id).gt("classes", 0).order("created_at", { ascending: false }).limit(1).maybeSingle()
+      db.from("payments").select("amount, classes").eq("student_id", ctx.student.id).gt("classes", 0).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+      db.from("payments").select("id", { count: "exact", head: true }).eq("student_id", ctx.student.id).gt("classes", 0).in("status", ["pending", "overdue"])
     ]);
     const cfg = stg as { pix_key: string | null; pix_name: string | null; pix_city: string | null } | null;
     const lp = lastPay as { amount: number | string; classes: number | null } | null;
     const amount = Number(lp?.amount || 0);
-    if (cfg?.pix_key && amount > 0) renew = { code: pixPayload({ key: cfg.pix_key, name: cfg.pix_name || trainer.display_name || "Personal", city: cfg.pix_city || "Sao Paulo", amount }), amountLabel: money(amount, true), classes: lp?.classes ?? null };
+    if (!launched && cfg?.pix_key && amount > 0) renew = { code: pixPayload({ key: cfg.pix_key, name: cfg.pix_name || trainer.display_name || "Personal", city: cfg.pix_city || "Sao Paulo", amount }), amountLabel: money(amount, true), classes: lp?.classes ?? null };
   }
   const nextWhen = next ? (spDateOf(next.starts_at) === todayISO() ? "Hoje" : cap(fmtDate(next.starts_at, { weekday: "long" }))) : null;
 
