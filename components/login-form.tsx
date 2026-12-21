@@ -47,12 +47,12 @@ export default function LoginForm() {
   }
 
   if (needCode) return (
-    <form onSubmit={verify} className="space-y-4">
+    <form onSubmit={verify} method="post" className="space-y-4">
       <p className="text-center text-sm text-neutral-300">Digite o código de 6 dígitos do seu app autenticador.</p>
       <label className="block"><span className="label">Código</span><input required autoFocus inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" maxLength={7} value={code} onChange={e => setCode(e.target.value)} className="input !py-3 text-center text-xl tracking-[0.4em]" /></label>
       {error && <p className="text-sm text-red-400">{error}</p>}
       <button disabled={loading} className="btn-gold w-full !py-3 text-base">{loading ? "Aguarde..." : "Confirmar e entrar"}</button>
-      <button type="button" onClick={() => { void fetch("/auth/signout", { method: "POST", redirect: "manual" }).finally(() => { window.location.href = "/login"; }); }} className="block w-full text-center text-xs text-neutral-400 hover:text-gold-light">Cancelar e sair</button>
+      <button type="submit" formAction="/auth/signout" formNoValidate className="block w-full text-center text-xs text-neutral-400 hover:text-gold-light">Cancelar e sair</button>
     </form>
   );
   return (
