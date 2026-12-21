@@ -2,9 +2,9 @@
    - arquivos estáticos (/_next/static, ícones): cache-first
    - páginas: sempre da rede; sem internet, mostra /offline
    - nunca guarda respostas de API, dados de alunos ou vídeos */
-const VERSION = "jg-v5";
+const VERSION = "jg-v6";
 const STATIC = `${VERSION}-static`;
-const PRECACHE = ["/offline", "/icons/icon-192.png", "/icons/icon-512.png", "/manifest.webmanifest"];
+const PRECACHE = ["/offline", "/icons/icon-192-v2.png", "/icons/icon-512-v2.png", "/manifest.webmanifest"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(STATIC).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
@@ -38,8 +38,8 @@ self.addEventListener("push", (e) => {
   const title = d.title || "JG Performance";
   e.waitUntil(self.registration.showNotification(title, {
     body: d.body || "",
-    icon: "/icons/icon-192.png",
-    badge: "/icons/icon-192.png",
+    icon: "/icons/icon-192-v2.png",
+    badge: "/icons/icon-192-v2.png",
     tag: d.tag || undefined,
     renotify: !!d.tag,
     data: { url: d.url || "/aluno/inicio" }
