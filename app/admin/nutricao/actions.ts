@@ -64,3 +64,32 @@ export async function deleteNutrition(id: string) {
   revalidatePath(BACK); revalidatePath("/aluno/nutricao");
   flash(BACK, "Conteúdo excluído.");
 }
+
+const PBACK = "/admin/nutricao";
+export async function savePartner(fd: FormData) {
+  const { supabase, user } = await requireAdmin();
+  const url = s(fd, "cta_url", 600);
+  const row = {
+    admin_id: user.id,
+    enabled: fd.get("enabled") === "on",
+    status: s(fd, "status") === "aberto" ? "aberto" : "em_breve",
+    title: s(fd, "title", 100) || "Marmitas Fitness JG",
+    subtitle: sOrNull(fd, "subtitle", 160), description: sOrNull(fd, "description", 1500),
+    partner_name: sOrNull(fd, "partner_name", 100), cta_label: sOrNull(fd, "cta_label", 40),
+    cta_url: /^https:\/\//i.test(url) ? url : null,
+    updated_at: new Date().toISOString()
+  };
+  if (row.status === "aberto" && !row.cta_url) flash(PBACK, "Para abrir as vendas, informe o link de pedido (começando com https://).", "erro");
+  const { error } = await supabase.from("nutrition_partner").upsert(row, { onConflict: "admin_id" });
+  if (error) flash(PBACK, "Não foi possível salvar: " + error.message, "erro");
+  let extra = "";
+  if (row.enabled && (fd.get("notify_push") === "on" || fd.get("notify_popup") === "on")) {
+    const ids = await activeStudentIds(user.id);
+    if (ids.length) {
+      await notifyStudents(user.id, ids, { title: `🥗 ${row.title}`, body: row.status === "aberto" ? "As vendas abriram! Veja na aba Nutrição." : "Novidade chegando na aba Nutrição.", kind: "aviso", url: "/aluno/nutricao", ref: `nutri-parceria-${Date.now()}`, push: fd.get("notify_push") === "on", popup: fd.get("notify_popup") === "on" });
+      extra = ` Aviso enviado a ${ids.length} aluno${ids.length > 1 ? "s" : ""}.`;
+    }
+  }
+  revalidatePath(PBACK); revalidatePath("/aluno/nutricao");
+  flash(PBACK, "Área de parceria salva." + extra);
+}
