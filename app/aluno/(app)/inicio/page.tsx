@@ -23,8 +23,8 @@ const TILES = [
 export default async function StudentHome() {
   const ctx = await requireStudent();
   const db = createServiceClient();
-  const trainer = await getTrainerForStudent(ctx.adminId);
-  const [balance, apptRes, annRes, msgRes] = await Promise.all([
+  const [trainer, balance, apptRes, annRes, msgRes] = await Promise.all([
+    getTrainerForStudent(ctx.adminId),
     getClassBalance(db as never, ctx.student.id).catch(() => null),
     db.from("appointments").select("id, starts_at, category, location, status").eq("student_id", ctx.student.id).eq("status", "confirmed").gte("starts_at", new Date().toISOString()).order("starts_at").limit(1),
     db.from("announcements").select("id, title, body, created_at, student_id").eq("admin_id", ctx.adminId).or(`student_id.is.null,student_id.eq.${ctx.student.id}`).order("created_at", { ascending: false }).limit(3),
