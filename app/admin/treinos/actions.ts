@@ -165,6 +165,21 @@ export async function addPlanItem(planId: string, fd: FormData) {
   flash(`/admin/treinos/fichas/${planId}#adicionar`, ids.length > 1 ? `${ids.length} exercícios adicionados. Preencha séries e repetições de cada um.` : "Exercício adicionado.");
 }
 
+/** Atualiza a musculatura do exercício na biblioteca (a ficha sempre lê de lá). */
+export async function updateExerciseMuscles(planId: string, exerciseId: string, fd: FormData) {
+  const { supabase } = await requireAdmin();
+  if (!isUuid(planId) || !isUuid(exerciseId)) flash("/admin/treinos", "Exercício inválido.", "erro");
+  const muscles = (k: string) => list(fd, k).filter(m => MUSCLE_IDS.includes(m));
+  const primary = muscles("primary");
+  const secondary = muscles("secondary").filter(m => !primary.includes(m));
+  const stabilizer = muscles("stabilizer").filter(m => !primary.includes(m) && !secondary.includes(m));
+  const { error } = await supabase.from("exercises").update({ primary_muscles: primary, secondary_muscles: secondary, stabilizer_muscles: stabilizer }).eq("id", exerciseId);
+  if (error) flash(`/admin/treinos/fichas/${planId}`, "Erro: " + error.message, "erro");
+  revalidatePath(`/admin/treinos/fichas/${planId}`);
+  revalidatePath("/admin/treinos/exercicios");
+  flash(`/admin/treinos/fichas/${planId}`, "Musculatura salva na biblioteca.");
+}
+
 export async function updatePlanItem(planId: string, itemId: string, fd: FormData) {
   const { supabase } = await requireAdmin();
   if (!isUuid(planId) || !isUuid(itemId)) flash("/admin/treinos", "Item inválido.", "erro");

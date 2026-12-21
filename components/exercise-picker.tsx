@@ -5,6 +5,7 @@ import { SubmitButton } from "@/components/confirm-button";
 import MuscleMap from "@/components/muscle-map";
 import ExerciseVideoView from "@/components/exercise-video-view";
 import { createClient } from "@/lib/supabase/client";
+import { MUSCLE_COLORS } from "@/lib/muscle-colors";
 import { muscleLabel, ROLE_LABELS, type MuscleRole } from "@/lib/muscles";
 import type { ReactNode } from "react";
 
@@ -15,7 +16,7 @@ export type PickerExercise = {
 };
 
 /** Cores do boneco na ficha: 1º clique vermelho (principal), 2º laranja (secundário), 3º azul (estabilizador), 4º remove. */
-const PICK_COLORS: Record<MuscleRole, string> = { primary: "#EF2B2B", secondary: "#FF8A1F", stabilizer: "#2F7BFF" };
+const PICK_COLORS = MUSCLE_COLORS;
 const PICK_CYCLE: (MuscleRole | null)[] = [null, "primary", "secondary", "stabilizer"];
 const MAX_VIDEO_MB = 50;
 const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"];
@@ -25,6 +26,7 @@ const norm = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").t
 export default function ExercisePicker({ exercises, adminId, children }: { exercises: PickerExercise[]; adminId: string; children?: ReactNode }) {
   const [roles, setRoles] = useState<Record<string, MuscleRole>>({});
   const [picked, setPicked] = useState<string[]>([]); // exercícios marcados, na ordem do clique
+  const [mode, setMode] = useState<"ver" | "filtrar">("ver");
   const [query, setQuery] = useState("");
   const [videos, setVideos] = useState<Record<string, string>>({}); // vídeos enviados agora (id → caminho)
   const [uploading, setUploading] = useState(false);
@@ -45,7 +47,7 @@ export default function ExercisePicker({ exercises, adminId, children }: { exerc
   const results = useMemo(() => {
     const q = norm(query.trim());
     let list = exercises;
-    if (selIds.length) {
+    if (mode === "filtrar" && selIds.length) {
       // cada músculo marcado vale pelo papel da cor: vermelho = principal, laranja = secundário, azul = estabilizador
       const score = (e: PickerExercise) => selIds.filter(id => roleList(e, roles[id] as MuscleRole).includes(id)).length;
       list = exercises.map(e => ({ e, s: score(e) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s).map(x => x.e);
@@ -53,15 +55,15 @@ export default function ExercisePicker({ exercises, adminId, children }: { exerc
     if (q) list = list.filter(e => norm(e.name).includes(q) || norm(e.category || "").includes(q));
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [exercises, roles, query]);
+  }, [exercises, roles, query, mode]);
 
   const groups = useMemo(() => {
-    if (selIds.length) return [{ label: "", items: results }];
+    if (mode === "filtrar" && selIds.length) return [{ label: "", items: results }];
     const m = new Map<string, PickerExercise[]>();
     for (const e of results) { const k = e.category || "Outros"; m.set(k, [...(m.get(k) || []), e]); }
     return [...m.entries()].map(([label, items]) => ({ label, items }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [results, roles]);
+  }, [results, roles, mode]);
 
   const chosen = picked.length === 1 ? exercises.find(e => e.id === picked[0]) || null : null;
   const chosenPath = chosen ? (videos[chosen.id] ?? chosen.video_path ?? null) : null;
@@ -90,18 +92,43 @@ export default function ExercisePicker({ exercises, adminId, children }: { exerc
     setUploading(false); setUpOk("Vídeo salvo no exercício.");
   }
 
+  // músculos dos exercícios marcados (vêm da biblioteca); principal vence secundário, que vence estabilizador
+  const shownRoles = useMemo(() => {
+    const out: Record<string, MuscleRole> = {};
+    const rank: Record<MuscleRole, number> = { primary: 3, secondary: 2, stabilizer: 1 };
+    for (const id of picked) {
+      const e = exercises.find(x => x.id === id);
+      if (!e) continue;
+      for (const r of ["primary", "secondary", "stabilizer"] as MuscleRole[]) for (const m of roleList(e, r)) if (!out[m] || rank[r] > rank[out[m]]) out[m] = r;
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [picked, exercises]);
+  const showPicked = mode === "ver";
+  const mapRoles = showPicked ? shownRoles : roles;
+  const mapBy = (r: MuscleRole) => Object.keys(mapRoles).filter(id => mapRoles[id] === r);
   const pickedList = picked.map(id => exercises.find(e => e.id === id)).filter((e): e is PickerExercise => !!e);
   const allShownPicked = results.length > 0 && results.every(e => picked.includes(e.id));
 
   return (
     <div className="space-y-3">
       <div>
-        <span className="label">Escolher pelo boneco (opcional)</span>
-        <p className="mb-2 text-xs text-neutral-400">Toque no músculo: <b style={{ color: PICK_COLORS.primary }}>1º toque = principal (vermelho)</b>, <b style={{ color: PICK_COLORS.secondary }}>2º = secundário (laranja)</b>, <b style={{ color: PICK_COLORS.stabilizer }}>3º = estabilizador (azul)</b>, 4º tira. A lista mostra os exercícios que usam o músculo naquele papel.</p>
-        <div className="rounded-2xl border border-neutral-800 bg-black/30 p-3">
-          <MuscleMap primary={byRole("primary")} secondary={byRole("secondary")} stabilizer={byRole("stabilizer")} onMuscleClick={cycle} solidColors={PICK_COLORS} className="mx-auto max-w-[480px]" />
+        <span className="label">Boneco</span>
+        <div className="mb-2 inline-flex rounded-full border border-gold/40 bg-black/60 p-0.5" role="group" aria-label="Modo do boneco">
+          {([["ver", "Músculos dos marcados"], ["filtrar", "Filtrar a lista"]] as const).map(([k, l]) => (
+            <button key={k} type="button" onClick={() => setMode(k)} aria-pressed={mode === k}
+              className={`rounded-full px-3.5 py-1 text-[12px] font-semibold transition ${mode === k ? "bg-gold-soft text-black" : "text-neutral-200 hover:text-gold-light"}`}>{l}</button>
+          ))}
         </div>
-        {selIds.length > 0 && (
+        {showPicked ? (
+          <p className="mb-2 text-xs text-neutral-400">{picked.length ? "Músculos dos exercícios marcados, como estão salvos na biblioteca." : "Marque exercícios na lista e o boneco mostra a musculatura de cada um (vem da biblioteca)."}</p>
+        ) : (
+          <p className="mb-2 text-xs text-neutral-400">Toque no músculo: <b style={{ color: PICK_COLORS.primary }}>1º toque = principal (vermelho)</b>, <b style={{ color: PICK_COLORS.secondary }}>2º = secundário (laranja)</b>, <b style={{ color: PICK_COLORS.stabilizer }}>3º = estabilizador (azul)</b>, 4º tira. A lista mostra os exercícios que usam o músculo naquele papel.</p>
+        )}
+        <div className="rounded-2xl border border-neutral-800 bg-black/30 p-3">
+          <MuscleMap primary={mapBy("primary")} secondary={mapBy("secondary")} stabilizer={mapBy("stabilizer")} onMuscleClick={showPicked ? undefined : cycle} solidColors={PICK_COLORS} className="mx-auto max-w-[480px]" />
+        </div>
+        {!showPicked && selIds.length > 0 && (
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {selIds.map(id => {
               const r = roles[id] as MuscleRole;
@@ -138,7 +165,7 @@ export default function ExercisePicker({ exercises, adminId, children }: { exerc
           )}
         </div>
         <div className="mt-2 max-h-96 overflow-y-auto rounded-xl border border-neutral-800 bg-black/30" role="listbox" aria-multiselectable="true" aria-label="Exercícios">
-          {results.length === 0 ? <p className="p-4 text-sm text-neutral-500">{selIds.length || query ? "Nenhum exercício encontrado. Tente outro nome ou limpe o filtro." : "Biblioteca vazia."}</p> : groups.map(g => (
+          {results.length === 0 ? <p className="p-4 text-sm text-neutral-500">{(mode === "filtrar" && selIds.length) || query ? "Nenhum exercício encontrado. Tente outro nome ou limpe o filtro." : "Biblioteca vazia."}</p> : groups.map(g => (
             <div key={g.label || "lista"}>
               {g.label && <p className="sticky top-0 z-10 bg-[#0e0d0a] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-gold-soft">{g.label}</p>}
               {g.items.map(ex => {

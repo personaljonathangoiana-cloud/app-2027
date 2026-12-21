@@ -5,10 +5,11 @@ import { requireAdmin } from "@/lib/auth";
 import { PageHeader } from "@/components/ui";
 import PlanFields from "@/components/plan-fields";
 import MuscleMap from "@/components/muscle-map";
+import ItemMuscles from "@/components/item-muscles";
 import ExercisePicker from "@/components/exercise-picker";
 import { ItemVideoToggle } from "@/components/exercise-video-view";
 import { ConfirmButton, SubmitButton } from "@/components/confirm-button";
-import { addPlanItem, deletePlan, duplicatePlan, movePlanItem, publishPlan, removePlanItem, updatePlan, updatePlanItem } from "../../actions";
+import { addPlanItem, deletePlan, duplicatePlan, movePlanItem, publishPlan, removePlanItem, updateExerciseMuscles, updatePlan, updatePlanItem } from "../../actions";
 import { isUuid } from "@/lib/forms";
 import { muscleLabel } from "@/lib/muscles";
 import { row, rows, type Exercise, type PlanItem, type WorkoutPlan } from "@/lib/types";
@@ -69,6 +70,7 @@ export default async function PlanEditor({ params }: { params: Promise<{ id: str
                 </div>
               </div>
               {(it.exercises?.video_path || it.exercises?.video_url) && <ItemVideoToggle path={it.exercises?.video_path || null} url={it.exercises?.video_url || null} title={it.exercises?.name || "Exercício"} />}
+              {it.exercises && <ItemMuscles key={it.exercise_id + (it.exercises.primary_muscles || []).join() + (it.exercises.secondary_muscles || []).join() + (it.exercises.stabilizer_muscles || []).join()} action={updateExerciseMuscles.bind(null, id, it.exercise_id)} primary={it.exercises.primary_muscles || []} secondary={it.exercises.secondary_muscles || []} stabilizer={it.exercises.stabilizer_muscles || []} />}
               <form action={updatePlanItem.bind(null, id, it.id)} className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <ItemFields item={it} />
                 <div className="col-span-2 flex justify-end sm:col-span-4"><SubmitButton className="btn-ghost btn-sm" pendingText="Salvando...">Salvar</SubmitButton></div>
