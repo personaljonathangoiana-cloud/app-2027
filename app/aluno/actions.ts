@@ -18,7 +18,7 @@ export async function finishWorkout(planId: string, fd: FormData) {
   if (!plan || plan.active === false) flash("/aluno/inicio", "Ficha não encontrada.", "erro");
 
   const allowed = new Map<string, string>();
-  for (const it of (plan.workout_plan_items || []) as { exercise_id: string; exercises: { name: string } | null }[]) allowed.set(it.exercise_id, it.exercises?.name || "");
+  for (const it of (plan.workout_plan_items || []) as unknown as { exercise_id: string; exercises: { name: string } | null }[]) allowed.set(it.exercise_id, it.exercises?.name || "");
   let items: ItemIn[] = [];
   try { const parsed = JSON.parse(s(fd, "items", 20000) || "[]"); if (Array.isArray(parsed)) items = parsed; } catch { items = []; }
   items = items.filter(i => i && typeof i.exercise_id === "string" && allowed.has(i.exercise_id)).slice(0, 60);
