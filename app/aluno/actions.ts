@@ -5,6 +5,7 @@ import { requireStudent } from "@/lib/student-session";
 import { flash, intOrNull, isUuid, s } from "@/lib/forms";
 import { CANCEL_LIMIT_HOURS } from "@/lib/class-balance";
 import { pushToStudents } from "@/lib/push";
+import { todayISO } from "@/lib/format";
 
 type ItemIn = { exercise_id: string; completed: boolean; actual_load?: string; actual_reps?: string };
 
@@ -104,4 +105,19 @@ export async function notifyPixPaid(amountLabel: string) {
   const { count } = await db.from("messages").select("id", { count: "exact", head: true }).eq("student_id", ctx.student.id).eq("sender", "student").gte("created_at", since).like("body", "Fiz o Pix da renovação%");
   if (!count) await db.from("messages").insert({ admin_id: ctx.adminId, student_id: ctx.student.id, sender: "student", body: `Fiz o Pix da renovação do pacote (${String(amountLabel).slice(0, 20)}). Pode conferir?` });
   revalidatePath("/admin");
+}
+
+/** O aluno demonstra interesse numa promoção: o personal recebe uma mensagem e vê quem quer aproveitar. */
+export async function claimPromotion(promotionId: string): Promise<{ ok: boolean }> {
+  const ctx = await requireStudent();
+  if (!isUuid(promotionId)) return { ok: false };
+  const db = createServiceClient();
+  const { data } = await db.from("promotions").select("id, title, active, starts_on, ends_on, student_ids").eq("id", promotionId).eq("admin_id", ctx.adminId).maybeSingle();
+  const p = data as { id: string; title: string; active: boolean; starts_on: string; ends_on: string | null; student_ids: string[] | null } | null;
+  const today = todayISO();
+  if (!p || !p.active || p.starts_on > today || (p.ends_on && p.ends_on < today) || (p.student_ids && !p.student_ids.includes(ctx.student.id))) return { ok: false };
+  const { error } = await db.from("promotion_claims").insert({ admin_id: ctx.adminId, promotion_id: p.id, student_id: ctx.student.id });
+  if (!error) await db.from("messages").insert({ admin_id: ctx.adminId, student_id: ctx.student.id, sender: "student", body: `Quero aproveitar a promoção "${p.title.slice(0, 120)}".` });
+  revalidatePath("/aluno/inicio"); revalidatePath("/admin/campanhas"); revalidatePath("/admin");
+  return { ok: true };
 }

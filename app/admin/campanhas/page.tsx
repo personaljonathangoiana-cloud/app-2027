@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Gift } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { PageHeader } from "@/components/ui";
 import MarketingAi from "@/components/marketing-ai";
@@ -6,6 +7,8 @@ import { todayISO } from "@/lib/format";
 import { KINDS, upcomingSeasons, type Campaign, type Lead, type MAction } from "@/lib/marketing";
 import { getOpportunities } from "@/lib/marketing-data";
 import { rows } from "@/lib/types";
+import type { Promotion } from "@/lib/promotions";
+import { PromotionsTab } from "./promo-views";
 import { ActionsTab, AiHistory, CampaignsTab, LeadsTab, Overview, ReportsTab, SeasonCalendar } from "./views";
 
 export const metadata = { title: "Campanhas" };
@@ -13,9 +16,9 @@ export const dynamic = "force-dynamic";
 
 const TABS = [
   { key: "visao", label: "Visão geral" }, { key: "calendario", label: "Calendário sazonal" }, { key: "campanhas", label: "Campanhas" },
-  { key: "acoes", label: "Ações de marketing" }, { key: "leads", label: "Leads e conversões" }, { key: "ia", label: "Inteligência artificial" }, { key: "relatorios", label: "Relatórios" }
+  { key: "acoes", label: "Ações de marketing" }, { key: "promocoes", label: "Promoções" }, { key: "leads", label: "Leads e conversões" }, { key: "ia", label: "Inteligência artificial" }, { key: "relatorios", label: "Relatórios" }
 ];
-type SP = { aba?: string; modelo?: string; sazonal?: string; campanha?: string; etapa?: string };
+type SP = { nova?: string; aba?: string; modelo?: string; sazonal?: string; campanha?: string; etapa?: string };
 
 export default async function CampanhasPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
@@ -24,13 +27,16 @@ export default async function CampanhasPage({ searchParams }: { searchParams: Pr
   const today = todayISO();
   const needsOpp = aba === "visao" || aba === "relatorios";
 
-  const [campRes, leadRes, actRes, stuRes, noteRes, opp] = await Promise.all([
+  const [campRes, leadRes, actRes, stuRes, noteRes, opp, promoRes, claimRes] = await Promise.all([
     supabase.from("marketing_campaigns").select("*").order("created_at", { ascending: false }),
     supabase.from("marketing_leads").select("*").order("created_at", { ascending: false }),
     supabase.from("marketing_actions").select("id, campaign_id, title, channel, due_on, done, notes").order("created_at", { ascending: false }),
-    aba === "leads" ? supabase.from("students").select("id, full_name").order("full_name") : Promise.resolve({ data: [] }),
+    aba === "leads" ? supabase.from("students").select("id, full_name").order("full_name")
+      : aba === "promocoes" ? supabase.from("students").select("id, full_name").eq("status", "active").order("full_name") : Promise.resolve({ data: [] }),
     aba === "ia" ? supabase.from("marketing_ai_notes").select("id, mode, content, created_at").order("created_at", { ascending: false }).limit(20) : Promise.resolve({ data: [] }),
-    needsOpp ? getOpportunities(supabase) : Promise.resolve(null)
+    needsOpp ? getOpportunities(supabase) : Promise.resolve(null),
+    aba === "promocoes" ? supabase.from("promotions").select("*").order("created_at", { ascending: false }) : Promise.resolve({ data: [] }),
+    aba === "promocoes" ? supabase.from("promotion_claims").select("promotion_id, student_id") : Promise.resolve({ data: [] })
   ]);
   const campaigns = rows<Campaign>(campRes.data), leads = rows<Lead>(leadRes.data), actions = rows<MAction>(actRes.data);
   const students = rows<{ id: string; full_name: string }>(stuRes.data);
@@ -49,7 +55,7 @@ export default async function CampanhasPage({ searchParams }: { searchParams: Pr
   const aiNotes = rows<{ id: string; mode: string; content: string; created_at: string }>(noteRes.data);
   return (
     <div className="animate-in">
-      <PageHeader title="Campanhas" subtitle="Planeje ações, acompanhe leads e veja quanto cada campanha trouxe de retorno." />
+      <PageHeader title="Campanhas" subtitle="Planeje ações, acompanhe leads e veja quanto cada campanha trouxe de retorno." actions={<Link href="/admin/campanhas?aba=promocoes&nova=1" className="btn-gold"><Gift size={16} /> Promoção</Link>} />
       <nav aria-label="Seções de campanhas" className="-mx-1 mb-6 flex gap-1.5 overflow-x-auto rounded-xl border border-neutral-800 bg-black/40 p-1.5">
         {TABS.map(t => <Link key={t.key} href={`/admin/campanhas?aba=${t.key}`} className={`${t.key === aba ? "tab-active" : "tab"} shrink-0 whitespace-nowrap`}>{t.label}</Link>)}
       </nav>
@@ -57,6 +63,7 @@ export default async function CampanhasPage({ searchParams }: { searchParams: Pr
       {aba === "calendario" && <SeasonCalendar seasons={upcomingSeasons(today, 12)} campaigns={campaigns} today={today} />}
       {aba === "campanhas" && <CampaignsTab campaigns={campaigns} leads={leads} prefill={prefill} openNew={!!prefill} />}
       {aba === "acoes" && <ActionsTab actions={actions} campaigns={campaigns} today={today} />}
+      {aba === "promocoes" && <PromotionsTab promos={rows<Promotion>(promoRes.data)} claims={rows<{ promotion_id: string; student_id: string }>(claimRes.data)} students={students} campaigns={campaigns} today={today} openNew={sp.nova === "1"} />}
       {aba === "leads" && <LeadsTab leads={leads} campaigns={campaigns} students={students} filter={{ campanha: sp.campanha || "", etapa: sp.etapa || "" }} />}
       {aba === "ia" && (
         <div className="space-y-5">

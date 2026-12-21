@@ -6,6 +6,8 @@ import { getClassBalance } from "@/lib/class-balance";
 import { createServiceClient } from "@/lib/supabase/admin";
 import InstallPrompt from "@/components/install-prompt";
 import RenewPackage from "@/components/renew-package";
+import StudentPromotions from "@/components/student-promotions";
+import { benefitLabel, type Promotion } from "@/lib/promotions";
 import { pixPayload } from "@/lib/pix";
 import { firstName, fmtDate, money, fmtTime, spDateOf, spParts, todayISO } from "@/lib/format";
 import { rows, type Announcement, type Appointment } from "@/lib/types";
@@ -55,6 +57,14 @@ export default async function StudentHome() {
     const amount = Number(lp?.amount || 0);
     if (!launched && cfg?.pix_key && amount > 0) renew = { code: pixPayload({ key: cfg.pix_key, name: cfg.pix_name || trainer.display_name || "Personal", city: cfg.pix_city || "Sao Paulo", amount }), amountLabel: money(amount, true), classes: lp?.classes ?? null };
   }
+  // promoções vigentes para este aluno
+  const today0 = todayISO();
+  const [{ data: promoData }, { data: claimData }] = await Promise.all([
+    db.from("promotions").select("*").eq("admin_id", ctx.adminId).eq("active", true).lte("starts_on", today0).order("created_at", { ascending: false }),
+    db.from("promotion_claims").select("promotion_id").eq("student_id", ctx.student.id)
+  ]);
+  const claimed = new Set(rows<{ promotion_id: string }>(claimData).map(c => c.promotion_id));
+  const promos = rows<Promotion>(promoData).filter(p => (!p.ends_on || p.ends_on >= today0) && (!p.student_ids || p.student_ids.includes(ctx.student.id)));
   const nextWhen = next ? (spDateOf(next.starts_at) === todayISO() ? "Hoje" : cap(fmtDate(next.starts_at, { weekday: "long" }))) : null;
 
   return (
@@ -115,6 +125,8 @@ export default async function StudentHome() {
           </div>
           <ChevronRight size={22} className="text-gold" />
         </Link>
+
+        {promos.length > 0 && <StudentPromotions items={promos.map(p => ({ id: p.id, title: p.title, description: p.description, benefit: benefitLabel(p), until: p.ends_on, claimed: claimed.has(p.id) }))} />}
 
         <InstallPrompt />
 
