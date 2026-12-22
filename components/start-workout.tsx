@@ -474,7 +474,6 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
   );
 
   // ----- rodapé -----
-  const lastEx = idx + 1 >= total;
   const footer = stage === "run" && plan ? (
     <div className="flex items-center gap-2 border-t border-gold/15 bg-black/60 px-3 py-3 backdrop-blur sm:px-6" style={{ paddingBottom: "max(.75rem, env(safe-area-inset-bottom))" }}>
       <button type="button" className="btn-ghost" onClick={() => (step === "log" ? goto(total - 1, "show") : slidePrev())} disabled={step === "show" && idx === 0} aria-label="Voltar">
@@ -482,7 +481,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
       </button>
       <div className="flex-1 text-center text-[11px] font-semibold text-neutral-500">{step === "log" ? "Registro" : `${step === "ready" ? total + 1 : idx + 1} / ${total + 1}`}</div>
       {step === "show"
-        ? <button type="button" className="btn-gold px-6" onClick={() => (lastEx ? goto(idx, "log") : slideNext())}>{lastEx ? "Ir para o registro" : "Próximo"} <ArrowRight size={16} /></button>
+        ? <button type="button" className="btn-gold px-6" onClick={slideNext}>Próximo <ArrowRight size={16} /></button>
         : step === "log"
           ? <button type="button" className="btn-gold px-6" onClick={() => void finish(plan, entries)}>Gerar relatório <Check size={16} /></button>
           : <span className="w-10" aria-hidden />}
