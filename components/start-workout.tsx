@@ -12,7 +12,7 @@ import type { SheetExercise, SheetPlan } from "@/lib/start-workout-data";
 
 type Entry = { sets: string; load: string; reps: string; hr: string; speed: string; rpe: string; notes: string; done: boolean; skipped: boolean };
 type Stage = "pick" | "run" | "summary";
-type Draft = { planId: string; idx: number; step: "show" | "log"; startedAt: number; entries: Record<string, Entry>; savedAt: number; checkinId?: string | null };
+type Draft = { planId: string; idx: number; step: "show" | "ready" | "log"; startedAt: number; entries: Record<string, Entry>; savedAt: number; checkinId?: string | null };
 
 const SPEEDS = ["Lenta", "Controlada", "Moderada", "Rápida", "Explosiva"];
 const MUSCLE: Record<string, string> = {
@@ -20,6 +20,23 @@ const MUSCLE: Record<string, string> = {
   lombar: "Lombar", abdomen: "Abdômen", obliquos: "Oblíquos", gluteos: "Glúteos", abdutores: "Abdutores", quadriceps: "Quadríceps",
   posteriores: "Posteriores de coxa", adutores: "Adutores", panturrilhas: "Panturrilhas"
 };
+const PHRASES = [
+  "Hoje é dia de superar quem você foi ontem.",
+  "Disciplina vence motivação. Vamos?",
+  "Cada repetição te aproxima do seu objetivo.",
+  "Foco, respiração e execução. O resto vem.",
+  "Treino feito é compromisso cumprido.",
+  "Seu corpo aguenta. Convença a sua mente.",
+  "Resultado é consequência de treino bem feito.",
+  "Pequenos esforços diários constroem grandes transformações.",
+  "Não é sobre perfeição, é sobre progresso.",
+  "Faça hoje o que o seu eu do futuro vai agradecer.",
+  "Capricho na execução, respeito ao seu limite.",
+  "O resultado vem para quem não desiste.",
+  "Mais uma série, mais um passo.",
+  "Energia lá em cima: vamos treinar!",
+  "Você já venceu ao chegar aqui. Agora é com você."
+];
 const DRAFT_TTL = 8 * 3600 * 1000;
 const EASE = "cubic-bezier(.22,1,.36,1)";
 
@@ -87,7 +104,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
   const [stage, setStage] = useState<Stage>("pick");
   const [planId, setPlanId] = useState<string | null>(null);
   const [idx, setIdx] = useState(0);
-  const [step, setStep] = useState<"show" | "log">("show");
+  const [step, setStep] = useState<"show" | "ready" | "log">("show");
   const [dir, setDir] = useState<1 | -1>(1);
   const [leaving, setLeaving] = useState<1 | -1 | null>(null);
   const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -196,9 +213,9 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
 
   const total = plan?.items.length || 0;
   // Transição "sai e entra": o exercício atual sai (0,22 s) e o próximo entra do lado oposto
-  const goto = (i: number, s: "show" | "log") => {
+  const goto = (i: number, s: "show" | "ready" | "log") => {
     if (leaving !== null) return;
-    const d: 1 | -1 = i > idx || (i === idx && s === "log") ? 1 : -1;
+    const d: 1 | -1 = i > idx || (i === idx && s !== "show") ? 1 : -1;
     const apply = () => { setDir(d); setIdx(i); setStep(s); setRest(null); setLeaving(null); };
     if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) { apply(); return; }
     setDir(d); setLeaving(d);
@@ -225,20 +242,21 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
     clearDraft();
   }
 
-  function slideNext() { if (idx + 1 >= total) goto(idx, "log"); else goto(idx + 1, "show"); }
-  function slidePrev() { if (idx > 0) goto(idx - 1, "show"); }
+  // o último exercício leva, ao deslizar, à tela final "INICIAR TREINO" (9/9); o botão "Ir para o registro" vai direto ao registro
+  function slideNext() { if (step === "ready") return; if (idx + 1 >= total) goto(idx, "ready"); else goto(idx + 1, "show"); }
+  function slidePrev() { if (step === "ready") goto(idx, "show"); else if (idx > 0) goto(idx - 1, "show"); }
   const toggleSkip = (itemId: string, e: Entry) => setEntries(prev => ({ ...prev, [itemId]: { ...e, skipped: !e.skipped } }));
   const setField = (itemId: string, e: Entry, p: Partial<Entry>) => setEntries(prev => ({ ...prev, [itemId]: { ...e, ...p } }));
   const onTouchStart = (ev: React.TouchEvent) => { const t = ev.touches[0]; touch.current = { x: t.clientX, y: t.clientY }; };
   const onTouchEnd = (ev: React.TouchEvent) => {
     const st = touch.current; touch.current = null;
-    if (!st || stage !== "run" || step !== "show") return;
+    if (!st || stage !== "run" || step === "log") return;
     const t = ev.changedTouches[0]; const dx = t.clientX - st.x, dy = t.clientY - st.y;
     if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
     if (dx < 0) slideNext(); else slidePrev();
   };
   useEffect(() => {
-    if (!open || stage !== "run" || step !== "show") return;
+    if (!open || stage !== "run" || step === "log") return;
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement | null)?.closest?.("input,textarea")) return;
       if (e.key === "ArrowRight") slideNext(); else if (e.key === "ArrowLeft") slidePrev();
@@ -251,16 +269,17 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
   const finalize = () => { clearDraft(); setStage("pick"); setPlanId(null); setReport(null); closeSheet(); router.refresh(); };
 
   // ----- conteúdo por estágio -----
+  const cur = step === "ready" ? total : idx;
   const dots = (
     <div className="flex items-center gap-1">
-      {Array.from({ length: total }).map((_, i) => {
-        const st = i === idx ? "bg-gold-light" : i < idx || step === "log" ? "bg-gold" : "bg-white/15";
-        return <button key={i} type="button" onClick={() => goto(i, "show")} aria-label={`Exercício ${i + 1}`} className="group flex h-6 flex-1 items-center"><span className={`h-1.5 w-full rounded-full transition-all duration-500 ${st} ${i === idx ? "shadow-[0_0_10px_rgba(243,212,139,.7)]" : "group-hover:bg-gold/60"}`} /></button>;
+      {Array.from({ length: total + 1 }).map((_, i) => {
+        const st = i === cur && step !== "log" ? "bg-gold-light" : i < cur || step === "log" ? "bg-gold" : "bg-white/15";
+        return <button key={i} type="button" onClick={() => (i === total ? goto(total - 1, "ready") : goto(i, "show"))} aria-label={i === total ? "Iniciar treino" : `Exercício ${i + 1}`} className="group flex h-6 flex-1 items-center"><span className={`h-1.5 w-full rounded-full transition-all duration-500 ${st} ${i === cur && step !== "log" ? "shadow-[0_0_10px_rgba(243,212,139,.7)]" : "group-hover:bg-gold/60"}`} /></button>;
       })}
     </div>
   );
 
-  const phase = stage === "pick" ? 0 : stage === "run" ? (step === "show" ? 1 : 2) : 3;
+  const phase = stage === "pick" ? 0 : stage === "run" ? (step === "log" ? 2 : 1) : 3;
   const stepper = (
     <div className="flex items-center justify-center gap-2 text-[11px] font-semibold sm:gap-3">
       {["Exercício", "Registro", "Resumo"].map((l, i) => {
@@ -439,6 +458,21 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
     </div>
   );
 
+  const readyView = plan && (
+    <div key="ready" className="relative grid min-h-[58vh] place-items-center overflow-hidden px-6 py-10 text-center" style={slide}>
+      <div className="pointer-events-none absolute inset-0 jg-ready-glow" style={{ background: "radial-gradient(55% 45% at 50% 38%, rgba(214,168,79,.28), transparent 70%)" }} />
+      <div className="relative flex flex-col items-center">
+        <div className="jg-ready-logo">
+          <img src="/jg-logo.png" alt="JG Performance" width={200} height={157} style={{ width: 200, height: "auto" }} />
+        </div>
+        <p className="jg-ready-text mt-7 max-w-md font-display text-xl font-bold leading-snug text-white sm:text-2xl">“{PHRASES[Math.abs(startedAt) % PHRASES.length]}”</p>
+        <button type="button" onClick={() => goto(idx, "log")} className="btn-gold jg-ready-btn mt-8 justify-center px-10 py-4 text-lg font-extrabold tracking-wider" style={{ animation: "jg-ring 2.6s ease-out infinite" }}>
+          <Play size={20} className="fill-current" /> INICIAR TREINO
+        </button>
+      </div>
+    </div>
+  );
+
   // ----- rodapé -----
   const lastEx = idx + 1 >= total;
   const footer = stage === "run" && plan ? (
@@ -446,10 +480,12 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
       <button type="button" className="btn-ghost" onClick={() => (step === "log" ? goto(total - 1, "show") : slidePrev())} disabled={step === "show" && idx === 0} aria-label="Voltar">
         <ArrowLeft size={16} /> <span className="hidden sm:inline">Voltar</span>
       </button>
-      <div className="flex-1 text-center text-[11px] font-semibold text-neutral-500">{step === "show" ? `${idx + 1} / ${total}` : "Registro"}</div>
+      <div className="flex-1 text-center text-[11px] font-semibold text-neutral-500">{step === "log" ? "Registro" : `${step === "ready" ? total + 1 : idx + 1} / ${total + 1}`}</div>
       {step === "show"
-        ? <button type="button" className="btn-gold px-6" onClick={slideNext}>{lastEx ? "Ir para o registro" : "Próximo"} <ArrowRight size={16} /></button>
-        : <button type="button" className="btn-gold px-6" onClick={() => void finish(plan, entries)}>Gerar relatório <Check size={16} /></button>}
+        ? <button type="button" className="btn-gold px-6" onClick={() => (lastEx ? goto(idx, "log") : slideNext())}>{lastEx ? "Ir para o registro" : "Próximo"} <ArrowRight size={16} /></button>
+        : step === "log"
+          ? <button type="button" className="btn-gold px-6" onClick={() => void finish(plan, entries)}>Gerar relatório <Check size={16} /></button>
+          : <span className="w-10" aria-hidden />}
     </div>
   ) : null;
 
@@ -520,6 +556,15 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
             @keyframes jg-dash{to{stroke-dashoffset:-40}}
             @keyframes jg-phase-a{0%,8%{opacity:0}18%,52%{opacity:1}62%,100%{opacity:0}}
             @keyframes jg-phase-b{0%,56%{opacity:0}66%,92%{opacity:1}100%{opacity:0}}
+            @keyframes jg-logo-in{from{opacity:0;transform:scale(.7) translateY(10px)}to{opacity:1;transform:none}}
+            @keyframes jg-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+            @keyframes jg-glow{0%,100%{opacity:.55}50%{opacity:1}}
+            @keyframes jg-fade-up{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+            .jg-ready-logo{animation:jg-logo-in .8s ${EASE} both, jg-float 4.2s ease-in-out .8s infinite;filter:drop-shadow(0 0 22px rgba(214,168,79,.55))}
+            .jg-ready-glow{animation:jg-glow 3.6s ease-in-out infinite}
+            .jg-ready-text{animation:jg-fade-up .7s ease .35s both}
+            .jg-ready-btn{animation-delay:0s}
+            @media (prefers-reduced-motion: reduce){.jg-ready-logo,.jg-ready-glow,.jg-ready-text{animation:none}}
             .jg-demo-pulse{animation:jg-pulse 4s ease-in-out infinite}
             .jg-demo-pulse-sec{animation:jg-pulse-sec 4s ease-in-out infinite}
             .jg-demo-dash{animation:jg-dash 1.6s linear infinite}
@@ -543,7 +588,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
             </div>
             <div ref={bodyRef} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} className="min-h-0 flex-1 overflow-y-auto overscroll-contain" style={{ touchAction: "pan-y" }}>
               {stage === "pick" && pickView}
-              {inRun && (step === "show" ? showView : registerView)}
+              {inRun && (step === "show" ? showView : step === "ready" ? readyView : registerView)}
               {stage === "summary" && summaryView}
             </div>
             {footer}
