@@ -5,6 +5,7 @@ import { createServiceClient } from "@/lib/supabase/admin";
 import StudentHeader from "@/components/student-header";
 import StudentNav from "@/components/student-nav";
 import Flash from "@/components/flash";
+import SwUpdateListener from "@/components/sw-update-listener";
 import PushGate from "@/components/push-gate";
 import NotificationPopup, { type PopupItem } from "@/components/notification-popup";
 
@@ -21,6 +22,7 @@ export default async function StudentAppLayout({ children }: { children: React.R
       <Suspense fallback={null}><Flash /></Suspense>
       <main className="mx-auto max-w-lg px-4 pt-5">{children}</main>
       <StudentNav />
+      <SwUpdateListener />
       <PushGate />
       <NotificationPopup items={(fresh || []) as PopupItem[]} />
     </div>
