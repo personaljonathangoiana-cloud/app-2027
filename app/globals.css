@@ -34,11 +34,12 @@ input, select, textarea { color-scheme: dark; }
     background: linear-gradient(150deg, #171513 0%, #0e0e0e 45%, #0a0a0a 100%);
     box-shadow: 0 20px 45px -25px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.03);
   }
-  .card-glow::before {
-    content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none;
-    background: linear-gradient(135deg, rgba(243,212,139,.35), transparent 30%, transparent 70%, rgba(214,168,79,.25));
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor; mask-composite: exclude; padding: 1px;
+  /* Borda dourada degradê sem máscara (mask-composite causava faixas de pixels embaralhados no tablet Android) */
+  .card-glow {
+    border-color: transparent;
+    background:
+      linear-gradient(150deg, #171513 0%, #0e0e0e 45%, #0a0a0a 100%) padding-box,
+      linear-gradient(135deg, rgba(243,212,139,.5) 0%, rgba(214,168,79,.16) 30%, rgba(214,168,79,.16) 70%, rgba(214,168,79,.4) 100%) border-box;
   }
   .panel { @apply card; }
   .card-title { @apply flex items-center gap-2.5 text-[15px] font-semibold text-white; }
