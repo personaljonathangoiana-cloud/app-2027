@@ -13,6 +13,9 @@ export default function AccessCodePanel({ action, studentName, phone, hint, hasC
   const [origin, setOrigin] = useState("");
   const [sure, setSure] = useState(false);
   useEffect(() => setOrigin(window.location.origin), []);
+  // fecha a confirmação só quando a geração termina (não desmonta o formulário durante o envio)
+  const [wasPending, setWasPending] = useState(false);
+  useEffect(() => { if (pending) setWasPending(true); else if (wasPending) { setWasPending(false); setSure(false); } }, [pending, wasPending]);
   const first = studentName.split(" ")[0];
   const msg = state.code ? `Olá, ${first}! 💪 Seu acesso ao app de treinos está liberado.\n\n🔑 Código: ${state.code}\n📲 Acesse: ${origin}/aluno\n\nDica: depois de entrar, adicione o app à tela inicial do celular.` : "";
 
@@ -36,13 +39,13 @@ export default function AccessCodePanel({ action, studentName, phone, hint, hasC
         </div>
       )}
       {state.error && <p className="text-sm text-red-400">{state.error}</p>}
-      {(hasCode || state.code) && sure && !pending ? (
+      {(hasCode || state.code) && sure ? (
         <div className="rounded-xl border border-amber-500/40 bg-amber-500/5 p-3 text-center">
           <p className="mb-2 text-xs text-amber-200">O código atual deixará de funcionar. Gerar um novo?</p>
           <div className="flex gap-2">
-            <button type="button" className="btn-ghost btn-sm flex-1" onClick={() => setSure(false)}>Cancelar</button>
-            <form action={formAction} className="flex-1" onSubmit={() => setSure(false)}>
-              <button className="btn-gold btn-sm w-full">Sim, gerar novo</button>
+            <button type="button" disabled={pending} className="btn-ghost btn-sm flex-1" onClick={() => setSure(false)}>Cancelar</button>
+            <form action={formAction} className="flex-1">
+              <button disabled={pending} className="btn-gold btn-sm w-full">{pending ? "Gerando…" : "Sim, gerar novo"}</button>
             </form>
           </div>
         </div>

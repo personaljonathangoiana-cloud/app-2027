@@ -57,22 +57,30 @@ export type CodeState = { code?: string; error?: string };
 
 /** Gera um novo código (desativa os anteriores). O código só é exibido uma vez. */
 export async function generateCode(studentId: string, _prev: CodeState, _fd: FormData): Promise<CodeState> {
-  const { supabase, user } = await requireAdmin();
-  if (!isUuid(studentId)) return { error: "Aluno inválido." };
-  const { data: st } = await supabase.from("students").select("id, status").eq("id", studentId).maybeSingle();
-  if (!st) return { error: "Aluno não encontrado." };
-  if (st.status !== "active") return { error: "Ative o aluno antes de gerar um código." };
-  await supabase.from("student_access_codes").update({ active: false, revoked_at: new Date().toISOString() }).eq("student_id", studentId).eq("active", true);
-  await supabase.from("student_access_codes").delete().eq("active", false); // libera códigos curtos antigos para reuso
-  for (let attempt = 0; attempt < 12; attempt++) {
-    const code = generateAccessCode();
-    const { error } = await supabase.from("student_access_codes").insert({
-      student_id: studentId, admin_id: user.id, code_hash: hashAccessCode(code), code_hint: codeHint(code), active: true, expires_at: new Date(Date.now() + CODE_VALID_DAYS * 86_400_000).toISOString()
-    });
-    if (!error) { revalidatePath(`/admin/alunos/${studentId}`); return { code }; }
-    if (!error.message.includes("duplicate")) return { error: "Erro ao gerar código: " + error.message };
+  try {
+    const { supabase, user } = await requireAdmin();
+    if (!isUuid(studentId)) return { error: "Aluno inválido." };
+    const { data: st } = await supabase.from("students").select("id, status").eq("id", studentId).maybeSingle();
+    if (!st) return { error: "Aluno não encontrado." };
+    if (st.status !== "active") return { error: "Ative o aluno antes de gerar um código." };
+    const { error: revErr } = await supabase.from("student_access_codes").update({ active: false, revoked_at: new Date().toISOString() }).eq("student_id", studentId).eq("active", true);
+    if (revErr) return { error: "Não foi possível desativar o código atual: " + revErr.message };
+    await supabase.from("student_access_codes").delete().eq("active", false); // libera códigos curtos antigos para reuso
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const code = generateAccessCode();
+      const { error } = await supabase.from("student_access_codes").insert({
+        student_id: studentId, admin_id: user.id, code_hash: hashAccessCode(code), code_hint: codeHint(code), active: true, expires_at: new Date(Date.now() + CODE_VALID_DAYS * 86_400_000).toISOString()
+      });
+      if (!error) { revalidatePath(`/admin/alunos/${studentId}`); return { code }; }
+      if (!error.message.includes("duplicate")) return { error: "Erro ao gerar código: " + error.message };
+    }
+    return { error: "Não foi possível achar um código livre. Tente novamente." };
+  } catch (e) {
+    // redirect() do requireAdmin precisa seguir adiante (sessão expirada → login)
+    if (e && typeof e === "object" && "digest" in e && String((e as { digest?: unknown }).digest).startsWith("NEXT_REDIRECT")) throw e;
+    console.error("generateCode falhou", e);
+    return { error: "Falha ao gerar o código: " + (e instanceof Error ? e.message : "erro desconhecido") };
   }
-  return { error: "Tente novamente." };
 }
 
 export async function revokeAccess(studentId: string) {
