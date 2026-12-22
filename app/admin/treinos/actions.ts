@@ -4,6 +4,7 @@ import { requireAdmin } from "@/lib/auth";
 import { notifyStudents } from "@/lib/notify";
 import { flash, intOrNull, isUuid, list, s, sOrNull } from "@/lib/forms";
 import { MUSCLE_IDS } from "@/lib/muscles";
+import { CONTRACTION_VALUES } from "@/lib/contraction";
 import { FOCUS_OPTIONS } from "@/lib/format";
 import { STARTER_EXERCISES } from "@/lib/starter-exercises";
 
@@ -147,8 +148,13 @@ function itemPayload(fd: FormData) {
     suggested_load: sOrNull(fd, "suggested_load", 40),
     rest_seconds: intOrNull(fd, "rest_seconds"),
     instructions: sOrNull(fd, "instructions", 1000),
-    ...(sOrNull(fd, "hz", 40) ? { hz: sOrNull(fd, "hz", 40) } : {}) // só envia se preenchido (não exige a coluna para o resto)
+    ...(sOrNull(fd, "hz", 40) ? { hz: sOrNull(fd, "hz", 40) } : {}), // só envia se preenchido (não exige a coluna para o resto)
+    ...(contractionOrNull(fd) ? { contraction_type: contractionOrNull(fd) } : {})
   };
+}
+function contractionOrNull(fd: FormData): string | null {
+  const v = String(fd.get("contraction_type") ?? "");
+  return CONTRACTION_VALUES.includes(v) ? v : null;
 }
 
 export async function addPlanItem(planId: string, fd: FormData) {
@@ -196,7 +202,7 @@ export async function resetItemMuscles(planId: string, itemId: string) {
 export async function updatePlanItem(planId: string, itemId: string, fd: FormData) {
   const { supabase } = await requireAdmin();
   if (!isUuid(planId) || !isUuid(itemId)) flash("/admin/treinos", "Item inválido.", "erro");
-  const { error } = await supabase.from("workout_plan_items").update({ ...itemPayload(fd), hz: sOrNull(fd, "hz", 40) }).eq("id", itemId).eq("plan_id", planId);
+  const { error } = await supabase.from("workout_plan_items").update({ ...itemPayload(fd), hz: sOrNull(fd, "hz", 40), contraction_type: contractionOrNull(fd) }).eq("id", itemId).eq("plan_id", planId);
   if (error) flash(`/admin/treinos/fichas/${planId}`, "Erro: " + error.message, "erro");
   revalidatePath(`/admin/treinos/fichas/${planId}`);
   flash(`/admin/treinos/fichas/${planId}`, "Exercício atualizado.");
