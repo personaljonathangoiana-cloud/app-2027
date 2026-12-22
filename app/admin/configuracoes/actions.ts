@@ -46,11 +46,28 @@ export async function saveNotifySettings(fd: FormData) {
 }
 
 export async function savePix(fd: FormData) {
-  const { supabase, user } = await requireAdmin();
-  const { error } = await supabase.from("trainer_settings").upsert({
-    admin_id: user.id, pix_key: s(fd, "pix_key", 140) || null, pix_name: s(fd, "pix_name", 25) || null, pix_city: s(fd, "pix_city", 15) || null,
-    updated_at: new Date().toISOString()
-  }, { onConflict: "admin_id" });
-  if (error) flash("/admin/configuracoes", "Erro ao salvar: " + error.message, "erro");
-  flash("/admin/configuracoes", "Pix salvo.");
+  let erro: string | null = null;
+  try {
+    const { supabase, user } = await requireAdmin();
+    let link = s(fd, "payment_link", 500);
+    if (link && !/^https?:\/\//i.test(link)) link = "https://" + link;
+    if (link) {
+      try { const u = new URL(link); if (!/^https?:$/.test(u.protocol) || !u.hostname.includes(".")) throw new Error("x"); }
+      catch { erro = "O link de pagamento parece inválido. Cole o endereço completo (ex.: https://...)."; }
+    }
+    if (!erro) {
+      const { error } = await supabase.from("trainer_settings").upsert({
+        admin_id: user.id, pix_key: s(fd, "pix_key", 140) || null, pix_name: s(fd, "pix_name", 25) || null, pix_city: s(fd, "pix_city", 15) || null,
+        payment_link: link || null,
+        updated_at: new Date().toISOString()
+      }, { onConflict: "admin_id" });
+      if (error) { console.error("savePix", error); erro = "Erro ao salvar: " + error.message; }
+    }
+  } catch (e) {
+    if ((e as { digest?: string })?.digest?.startsWith("NEXT_REDIRECT")) throw e;
+    console.error("savePix", e);
+    erro = "Erro ao salvar: " + (e instanceof Error ? e.message : "tente novamente.");
+  }
+  if (erro) flash("/admin/configuracoes", erro, "erro");
+  flash("/admin/configuracoes", "Pix e link de pagamento salvos.");
 }

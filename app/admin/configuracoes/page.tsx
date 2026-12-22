@@ -41,6 +41,7 @@ export default async function SettingsPage() {
           <label className="block sm:col-span-3"><span className="label">Chave Pix</span><input name="pix_key" defaultValue={(st as { pix_key?: string | null }).pix_key || ""} className="input" placeholder="CPF, e-mail, telefone ou chave aleatória" /></label>
           <label className="block sm:col-span-2"><span className="label">Nome do recebedor</span><input name="pix_name" maxLength={25} defaultValue={(st as { pix_name?: string | null }).pix_name || ""} className="input" /></label>
           <label className="block"><span className="label">Cidade</span><input name="pix_city" maxLength={15} defaultValue={(st as { pix_city?: string | null }).pix_city || ""} className="input" /></label>
+          <label className="block sm:col-span-3"><span className="label">Link de pagamento (opcional)</span><input name="payment_link" type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" maxLength={500} defaultValue={(st as { payment_link?: string | null }).payment_link || ""} className="input" placeholder="https://... (Mercado Pago, InfinitePay, PagBank etc.)" /></label>
         </div>
         <div className="flex justify-end"><SubmitButton>Salvar Pix</SubmitButton></div>
       </form>
