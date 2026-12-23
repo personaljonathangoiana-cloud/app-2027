@@ -51,7 +51,12 @@ export default async function StudentNutrition({ searchParams }: { searchParams:
   const orderRows = (orderData || []) as Order[];
   const packUrl = new Map(packRows.map(p => [p.id, p.pay_url]));
   const trainerName = cfg?.display_name || "Personal";
-  const storePacks: StorePack[] = packRows.map(p => ({ id: p.id, name: p.name, quantity: p.quantity, priceLabel: money(p.price, true), unitLabel: money(Number(p.price) / p.quantity, true), description: p.description }));
+  const unit = (p: Pack) => Number(p.price) / p.quantity;
+  const maxUnit = Math.max(0, ...packRows.map(unit));
+  const storePacks: StorePack[] = packRows.map(p => {
+    const save = maxUnit > 0 ? Math.round((1 - unit(p) / maxUnit) * 100) : 0;
+    return { id: p.id, name: p.name, quantity: p.quantity, priceLabel: money(p.price, true), unitLabel: money(unit(p), true), description: p.description, photoUrl: p.photo_url, kcal: p.kcal, protein: p.protein_g, menu: p.menu, badge: p.badge || (p.featured ? "Destaque" : null), featured: p.featured, savePct: save >= 3 ? save : 0 };
+  });
   const storeOrders: StoreOrder[] = orderRows.map(o => ({
     id: o.id, packName: o.pack_name, quantity: o.quantity, priceLabel: money(o.price, true), status: o.status, paid: !!o.student_paid_at,
     pix: cfg?.pix_key && Number(o.price) > 0 ? pixPayload({ key: cfg.pix_key, name: cfg.pix_name || trainerName, city: cfg.pix_city || "Sao Paulo", amount: Number(o.price) }) : null,

@@ -11,6 +11,7 @@ import { ORDER_BADGE, ORDER_LABEL, ORDER_STATUS, type Order, type OrderStatus, t
 import { money } from "@/lib/format";
 import { deletePack, savePack, setOrderStatus } from "./pack-actions";
 import { SubmitButton } from "@/components/confirm-button";
+import RecipePhotoUpload from "@/components/recipe-photo-upload";
 import RecipeForm, { type RecipeRow } from "@/components/recipe-form";
 import { deleteRecipe, saveRecipe, toggleRecipe } from "./recipe-actions";
 import { ChefHat } from "lucide-react";
@@ -80,6 +81,12 @@ export default async function NutricaoPage() {
             <label className="block"><span className="label">Preço do pack (R$)</span><input name="price" required inputMode="decimal" className="input" placeholder="140,00" /></label>
             <label className="block sm:col-span-2"><span className="label">Descrição (opcional)</span><input name="description" maxLength={400} className="input" placeholder="Ex.: frango, carne e peixe, com legumes" /></label>
             <label className="block sm:col-span-2"><span className="label">Link de pagamento (opcional, https://)</span><input name="pay_url" type="url" className="input" placeholder="Link da equipe parceira" /></label>
+                        <div className="sm:col-span-2"><span className="label">Foto da marmita (thumbnail do card)</span><RecipePhotoUpload adminId={user.id} initial={null} /></div>
+            <label className="block"><span className="label">Calorias por marmita (kcal)</span><input name="kcal" inputMode="numeric" defaultValue={null ?? ""} className="input" /></label>
+            <label className="block"><span className="label">Proteína por marmita (g)</span><input name="protein_g" inputMode="numeric" defaultValue={null ?? ""} className="input" /></label>
+            <label className="block sm:col-span-2"><span className="label">Cardápio (o que vem no pack, um item por linha)</span><textarea name="menu" maxLength={2000} defaultValue={null || ""} className="input min-h-[80px]" placeholder={"Frango grelhado com batata-doce\nCarne moída com arroz integral"} /></label>
+            <label className="block"><span className="label">Selo (opcional, ex.: Mais vendido)</span><input name="badge" maxLength={24} defaultValue={null || ""} className="input" /></label>
+            <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="featured" defaultChecked={false} className="h-4 w-4 accent-[#D6A84F]" /> Pack em destaque</label>
             <label className="block"><span className="label">Ordem</span><input name="sort_order" type="number" defaultValue={0} className="input" /></label>
             <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="active" defaultChecked className="h-4 w-4 accent-[#D6A84F]" /> Ativo (visível quando as vendas abrirem)</label>
             <div className="sm:col-span-2"><SubmitButton className="btn-gold w-full">Salvar pack</SubmitButton></div>
@@ -98,6 +105,12 @@ export default async function NutricaoPage() {
                   <label className="block"><span className="label">Preço (R$)</span><input name="price" required inputMode="decimal" defaultValue={String(p.price).replace(".", ",")} className="input" /></label>
                   <label className="block sm:col-span-2"><span className="label">Descrição</span><input name="description" maxLength={400} defaultValue={p.description || ""} className="input" /></label>
                   <label className="block sm:col-span-2"><span className="label">Link de pagamento</span><input name="pay_url" type="url" defaultValue={p.pay_url || ""} className="input" /></label>
+                              <div className="sm:col-span-2"><span className="label">Foto da marmita (thumbnail do card)</span><RecipePhotoUpload adminId={user.id} initial={p.photo_url} /></div>
+            <label className="block"><span className="label">Calorias por marmita (kcal)</span><input name="kcal" inputMode="numeric" defaultValue={p.kcal ?? ""} className="input" /></label>
+            <label className="block"><span className="label">Proteína por marmita (g)</span><input name="protein_g" inputMode="numeric" defaultValue={p.protein_g ?? ""} className="input" /></label>
+            <label className="block sm:col-span-2"><span className="label">Cardápio (o que vem no pack, um item por linha)</span><textarea name="menu" maxLength={2000} defaultValue={p.menu || ""} className="input min-h-[80px]" placeholder={"Frango grelhado com batata-doce\nCarne moída com arroz integral"} /></label>
+            <label className="block"><span className="label">Selo (opcional, ex.: Mais vendido)</span><input name="badge" maxLength={24} defaultValue={p.badge || ""} className="input" /></label>
+            <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="featured" defaultChecked={p.featured} className="h-4 w-4 accent-[#D6A84F]" /> Pack em destaque</label>
                   <label className="block"><span className="label">Ordem</span><input name="sort_order" type="number" defaultValue={p.sort_order} className="input" /></label>
                   <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="active" defaultChecked={p.active} className="h-4 w-4 accent-[#D6A84F]" /> Ativo</label>
                   <div className="sm:col-span-2"><SubmitButton className="btn-gold w-full">Salvar alterações</SubmitButton></div>
