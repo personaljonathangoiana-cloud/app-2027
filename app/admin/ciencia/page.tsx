@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/ui";
 import { ConfirmButton } from "@/components/confirm-button";
 import ScienceForm, { type ScienceRow } from "@/components/science-form";
 import { rows } from "@/lib/types";
+import ScienceThumb from "@/components/science-thumb";
 import { deleteScience, saveScience, togglePublished } from "./actions";
 
 export const metadata = { title: "Ciência" };
@@ -12,6 +13,8 @@ export default async function CienciaPage() {
   const { supabase, user } = await requireAdmin();
   const { data } = await supabase.from("science_items").select("id, category, title, summary, body, video_path, video_url, source_url, sort_order, published").order("category").order("sort_order").order("created_at");
   const items = rows<ScienceRow>(data);
+  const thumbs: Record<string, string | null> = {};
+  await Promise.all(items.map(async it => { thumbs[it.id] = it.video_path ? (await supabase.storage.from("exercise-videos").createSignedUrl(it.video_path, 3600)).data?.signedUrl || null : null; }));
   return (
     <div className="animate-in">
       <PageHeader title="Ciência" subtitle="Vídeos e estudos sobre eletroestimulação que o aluno lê dentro do app (aba Ciência)." />
@@ -27,6 +30,7 @@ export default async function CienciaPage() {
               {items.map(it => (
                 <li key={it.id} className="px-5 py-4">
                   <div className="flex items-start gap-3">
+                    <ScienceThumb videoSrc={thumbs[it.id]} videoUrl={it.video_url} hasText={!!it.body} className="aspect-video w-28 shrink-0 rounded-lg" />
                     <div className="min-w-0 flex-1">
                       <p className="text-[11px] uppercase tracking-wider text-gold-soft">{it.category}</p>
                       <p className="truncate font-medium">{it.title}</p>
