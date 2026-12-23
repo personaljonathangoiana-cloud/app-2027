@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/ui";
 import { SubmitButton } from "@/components/confirm-button";
 import CopyButton from "@/components/copy-button";
 import HeroUpload from "@/components/hero-upload";
+import RecipePhotoUpload from "@/components/recipe-photo-upload";
 import { changePassword, saveNotifySettings, savePix, saveSettings } from "./actions";
 
 export const metadata = { title: "Configurações" };
@@ -42,6 +43,9 @@ export default async function SettingsPage() {
           <label className="block sm:col-span-2"><span className="label">Nome do recebedor</span><input name="pix_name" maxLength={25} defaultValue={(st as { pix_name?: string | null }).pix_name || ""} className="input" /></label>
           <label className="block"><span className="label">Cidade</span><input name="pix_city" maxLength={15} defaultValue={(st as { pix_city?: string | null }).pix_city || ""} className="input" /></label>
           <label className="block sm:col-span-3"><span className="label">Link de pagamento (opcional)</span><input name="payment_link" type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" maxLength={500} defaultValue={(st as { payment_link?: string | null }).payment_link || ""} className="input" placeholder="https://... (Mercado Pago, InfinitePay, PagBank etc.)" /></label>
+          <div className="sm:col-span-3"><span className="label">QR code do Pix (imagem)</span>
+            <RecipePhotoUpload adminId={user.id} initial={(st as { pix_qr_url?: string | null }).pix_qr_url || null} name="pix_qr_url" prefix="pixqr" noun="QR code" />
+            <p className="mt-1 text-xs text-neutral-500">Suba a imagem do QR gerada no app do seu banco. Ela aparece para o aluno no botão “Gerar QR code” do card de renovação. Lembre de clicar em “Salvar Pix”.</p></div>
         </div>
         <div className="flex justify-end"><SubmitButton>Salvar Pix</SubmitButton></div>
       </form>

@@ -45,17 +45,17 @@ export default async function StudentHome() {
   const pct = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
   const two = (n: number) => String(n).padStart(2, "0");
   // renovação por Pix: só depois do check-in da última aula do pacote; some quando o personal lança o novo pagamento
-  let renew: { code: string; amountLabel: string; classes: number | null } | null = null;
+  let renew: { code: string; amountLabel: string; classes: number | null; qrUrl: string | null } | null = null;
   if (has && total > 0 && used >= total) {
     const [{ data: stg }, { data: lastPay }, { count: launched }] = await Promise.all([
-      db.from("trainer_settings").select("pix_key, pix_name, pix_city").eq("admin_id", ctx.adminId).maybeSingle(),
+      db.from("trainer_settings").select("pix_key, pix_name, pix_city, pix_qr_url").eq("admin_id", ctx.adminId).maybeSingle(),
       db.from("payments").select("amount, classes").eq("student_id", ctx.student.id).gt("classes", 0).order("created_at", { ascending: false }).limit(1).maybeSingle(),
       db.from("payments").select("id", { count: "exact", head: true }).eq("student_id", ctx.student.id).gt("classes", 0).in("status", ["pending", "overdue"])
     ]);
-    const cfg = stg as { pix_key: string | null; pix_name: string | null; pix_city: string | null } | null;
+    const cfg = stg as { pix_key: string | null; pix_name: string | null; pix_city: string | null; pix_qr_url: string | null } | null;
     const lp = lastPay as { amount: number | string; classes: number | null } | null;
     const amount = Number(lp?.amount || 0);
-    if (!launched && cfg?.pix_key && amount > 0) renew = { code: pixPayload({ key: cfg.pix_key, name: cfg.pix_name || trainer.display_name || "Personal", city: cfg.pix_city || "Sao Paulo", amount }), amountLabel: money(amount, true), classes: lp?.classes ?? null };
+    if (!launched && cfg?.pix_key && amount > 0) renew = { code: pixPayload({ key: cfg.pix_key, name: cfg.pix_name || trainer.display_name || "Personal", city: cfg.pix_city || "Sao Paulo", amount }), amountLabel: money(amount, true), classes: lp?.classes ?? null, qrUrl: cfg.pix_qr_url };
   }
   // promoções vigentes para este aluno
   const today0 = todayISO();
@@ -114,7 +114,7 @@ export default async function StudentHome() {
           )}
         </Link>
 
-        {renew && <RenewPackage code={renew.code} amountLabel={renew.amountLabel} classes={renew.classes} left={left} />}
+        {renew && <RenewPackage code={renew.code} amountLabel={renew.amountLabel} classes={renew.classes} qrUrl={renew.qrUrl} left={left} />}
 
         <Link href="/aluno/agenda" className="flex items-center gap-4 rounded-2xl border border-gold/20 bg-gradient-to-b from-white/[.04] to-white/[.01] p-4">
           <Zap size={34} className="shrink-0 text-gold" strokeWidth={1.5} />

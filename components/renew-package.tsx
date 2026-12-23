@@ -1,10 +1,11 @@
 "use client";
 import { useState } from "react";
-import { Check, Copy, QrCode } from "lucide-react";
+import { Check, Copy, QrCode, X } from "lucide-react";
 
 /** Cartão "Renovar pacote": Pix copia e cola com o valor combinado. */
-export default function RenewPackage({ code, amountLabel, classes, left }: { code: string; amountLabel: string; classes: number | null; left: number }) {
+export default function RenewPackage({ code, amountLabel, classes, qrUrl }: { code: string; amountLabel: string; classes: number | null; qrUrl: string | null; left?: number }) {
   const [copied, setCopied] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
   async function copy() {
     try { await navigator.clipboard.writeText(code); }
     catch { const t = document.createElement("textarea"); t.value = code; document.body.appendChild(t); t.select(); try { document.execCommand("copy"); } catch { /* ignore */ } t.remove(); }
@@ -13,12 +14,22 @@ export default function RenewPackage({ code, amountLabel, classes, left }: { cod
   return (
     <section className="rounded-2xl border border-gold/35 bg-gradient-to-br from-[#1a150b] to-[#0c0c0c] p-4">
       <p className="flex items-center gap-2 text-[15px] font-semibold"><QrCode size={20} className="text-gold" /> Renovar pacote</p>
-      <p className="mt-1 text-sm text-neutral-300">{"Você concluiu todas as aulas do seu pacote. "}Pague por Pix para continuar treinando.</p>
       <p className="mt-2 font-display text-2xl font-bold">{amountLabel}{classes ? <span className="ml-2 text-sm font-normal text-neutral-400">· {classes} aulas</span> : null}</p>
       <div className="mt-3 flex gap-2">
         <button type="button" onClick={() => void copy()} className="btn-gold btn-sm flex-1">{copied ? <><Check size={16} /> Copiado!</> : <><Copy size={16} /> Copiar Pix copia e cola</>}</button>
       </div>
+      {qrUrl && <button type="button" onClick={() => setQrOpen(true)} className="btn-outline btn-sm mt-2 w-full"><QrCode size={16} /> Gerar QR code</button>}
       <p className="mt-2 text-[11px] text-neutral-500">Abra o app do seu banco, escolha Pix → “Pix copia e cola” e cole.</p>
+      {qrOpen && qrUrl && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/85 p-4" onClick={() => setQrOpen(false)} role="dialog" aria-modal="true">
+          <div className="w-full max-w-xs rounded-2xl bg-white p-4 text-center text-black" onClick={e => e.stopPropagation()}>
+            <div className="mb-2 flex items-center justify-between"><p className="text-sm font-semibold">QR code Pix · {amountLabel}</p><button type="button" aria-label="Fechar" onClick={() => setQrOpen(false)}><X size={18} /></button></div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={qrUrl} alt="QR code do Pix" className="mx-auto w-full rounded-lg" />
+            <p className="mt-2 text-[11px] text-neutral-600">Abra o app do seu banco e escaneie o QR code. Se o QR não trouxer o valor, digite {amountLabel}.</p>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
