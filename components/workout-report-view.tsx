@@ -102,7 +102,7 @@ function Row({ l, plan }: { l: ExerciseLine; plan: SheetPlan | null }) {
 }
 
 export default function WorkoutReportView({ report, plan, onHome }: { report: Report; plan: SheetPlan | null; onHome: () => void }) {
-  const [listOpen, setListOpen] = useState(true);
+  const [listOpen, setListOpen] = useState(false);
   const [pdfErr, setPdfErr] = useState(false);
   const [cmp, setCmp] = useState<"prev" | "month">(report.prev ? "prev" : "month");
   const c = report.current, pv = report.prev?.metrics ?? null;
