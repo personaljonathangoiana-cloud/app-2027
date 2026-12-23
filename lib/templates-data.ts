@@ -54,7 +54,7 @@ export async function buildTemplateSheet(db: SupabaseClient, templateId: string,
     const ex = i.exercises as Exercise;
     return {
       itemId: i.id, exerciseId: ex.id, name: ex.name, description: ex.description, equipment: ex.equipment, category: ex.category,
-      sets: i.sets && i.sets > 0 ? i.sets : 3, reps: i.reps, isTime: isTimeReps(i.reps), load: i.suggested_load, rest: i.rest_seconds, hz: i.hz ?? null,
+      sets: i.sets && i.sets > 0 ? i.sets : 3, reps: i.reps, isTime: isTimeReps(i.reps), load: i.suggested_load, rest: i.rest_seconds, hz: i.hz ?? null, contraction: (i as { contraction_type?: string | null }).contraction_type ?? null,
       instructions: i.instructions, videoUrl: ex.video_path ? signedMap.get(ex.video_path) || null : null, externalUrl: ex.video_url,
       primary: ex.primary_muscles || [], secondary: ex.secondary_muscles || [], stabilizer: ex.stabilizer_muscles || [], last: null
     };
