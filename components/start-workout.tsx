@@ -8,9 +8,10 @@ import ExerciseDemo from "@/components/exercise-demo";
 import WorkoutReportView from "@/components/workout-report-view";
 import { checkInStudent, saveTrainerWorkout } from "@/app/admin/alunos/[id]/treino-actions";
 import type { Report } from "@/lib/workout-report";
+import { CONTRACTION_OPTIONS } from "@/lib/contraction";
 import type { SheetExercise, SheetPlan } from "@/lib/start-workout-data";
 
-type Entry = { sets: string; load: string; reps: string; hr: string; speed: string; rpe: string; notes: string; done: boolean; skipped: boolean };
+type Entry = { sets: string; load: string; reps: string; hr: string; speed: string; rpe: string; notes: string; done: boolean; skipped: boolean; contraction?: string };
 type Stage = "pick" | "run" | "summary";
 type Draft = { planId: string; idx: number; step: "show" | "ready" | "log"; startedAt: number; entries: Record<string, Entry>; savedAt: number; checkinId?: string | null };
 
@@ -58,7 +59,8 @@ function defaults(ex: SheetExercise): Entry {
     sets: String(ex.sets || 3),
     load: ex.last?.loadKg != null ? String(ex.last.loadKg).replace(".", ",") : firstDec(ex.load),
     reps: ex.isTime ? firstInt(ex.reps) : (ex.last?.reps != null ? String(ex.last.reps) : firstInt(ex.reps)),
-    hr: firstInt(ex.hz), speed: "", rpe: "", notes: "", done: false, skipped: false
+    hr: firstInt(ex.hz), speed: "", rpe: "", notes: "", done: false, skipped: false,
+    contraction: ex.contraction || (ex.isTime ? "iso" : "conc_exc")
   };
 }
 
@@ -236,7 +238,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
       const e = ents[i.itemId] || defaults(i);
       return {
         planItemId: i.itemId, exerciseId: i.exerciseId, name: i.name, setsPlanned: i.sets,
-        sets: toNum(e.sets), loadKg: toNum(e.load), reps: toNum(e.reps), isTime: i.isTime,
+        sets: toNum(e.sets), loadKg: toNum(e.load), reps: toNum(e.reps), isTime: i.isTime, contraction: e.contraction || (i.isTime ? "iso" : "conc_exc"),
         hr: toNum(e.hr), speed: e.speed || null, rpe: toNum(e.rpe), notes: e.notes.trim() || null
       };
     });
@@ -411,6 +413,8 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
       </div>
       {plan.items.map((it, n) => {
         const e = entries[it.itemId] || defaults(it);
+        const cont = e.contraction || (it.isTime ? "iso" : "conc_exc");
+        const iso = cont === "iso";
         const prevLine = [`${it.sets} séries`, it.reps ? (it.isTime ? `${it.reps}` : `${it.reps} reps`) : null, it.load, it.hz ? `HTZ ${it.hz}` : null, it.rest ? `${it.rest}s descanso` : null].filter(Boolean).join(" · ");
         return (
           <div key={it.itemId} className={`rounded-2xl border border-gold/20 bg-white/[.025] p-4 transition ${e.skipped ? "opacity-50" : ""}`}>
@@ -428,9 +432,13 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <Stepper label="Séries feitas" value={e.sets} onChange={v => setField(it.itemId, e, { sets: v })} max={50} />
                   <Stepper label="Carga" suffix="kg" value={e.load} onChange={v => setField(it.itemId, e, { load: v })} step={2.5} max={2000} decimals />
-                  <Stepper label={it.isTime ? "Tempo / isometria" : "Repetições"} suffix={it.isTime ? "segundos" : "por série"} value={e.reps} onChange={v => setField(it.itemId, e, { reps: v })} step={it.isTime ? 5 : 1} max={3600} />
+                  <Stepper label={iso ? "Tempo / isometria" : "Repetições"} suffix={iso ? "segundos" : "por série"} value={e.reps} onChange={v => setField(it.itemId, e, { reps: v })} step={iso ? 5 : 1} max={3600} />
                   <Stepper label="HTZ" suffix="Hz" value={e.hr} onChange={v => setField(it.itemId, e, { hr: v })} step={5} min={1} max={400} />
                 </div>
+                <label className="block"><span className="label">Contração realizada</span>
+                  <select className="input" value={cont} onChange={ev => setField(it.itemId, e, { contraction: ev.target.value })} aria-label={`Contração de ${it.name}`}>
+                    {CONTRACTION_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select></label>
                 <input className="input" maxLength={500} placeholder="Observações (opcional)" aria-label={`Observações de ${it.name}`} value={e.notes} onChange={ev => setField(it.itemId, e, { notes: ev.target.value })} />
               </div>
             )}

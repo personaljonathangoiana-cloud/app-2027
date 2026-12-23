@@ -6,6 +6,7 @@ import { requireAdmin } from "@/lib/auth";
 import { isUuid } from "@/lib/forms";
 import { firstName, spMidnight, todayISO } from "@/lib/format";
 import { getClassBalance } from "@/lib/class-balance";
+import { CONTRACTION_VALUES } from "@/lib/contraction";
 import { buildReport, type HistSession, type Planned, type Report, type SaveItem } from "@/lib/workout-report";
 
 export type SaveInput = {
@@ -13,7 +14,7 @@ export type SaveInput = {
   items: {
     planItemId: string | null; exerciseId: string; name: string; setsPlanned: number;
     sets: number | null; loadKg: number | null; reps: number | null; isTime: boolean;
-    hr: number | null; speed: string | null; rpe: number | null; notes: string | null;
+    hr: number | null; speed: string | null; rpe: number | null; notes: string | null; contraction?: string | null;
   }[];
 };
 export type SaveResult = { ok: true; report: Report } | { ok: false; error: string };
@@ -54,7 +55,8 @@ export async function saveTrainerWorkout(studentId: string, input: SaveInput): P
       const it: SaveItem = {
         planItemId: isUuid(raw.planItemId) ? raw.planItemId : null, exerciseId: raw.exerciseId, name: allowed.get(raw.exerciseId) || "Exercício",
         setsPlanned: clampNum(raw.setsPlanned, 0, 50) ?? 0, sets: clampNum(raw.sets, 0, 50),
-        loadKg: clampNum(raw.loadKg, 0, 2000, 2), reps: clampNum(raw.reps, 0, 3600), isTime: !!raw.isTime,
+        loadKg: clampNum(raw.loadKg, 0, 2000, 2), reps: clampNum(raw.reps, 0, 3600), isTime: !!raw.isTime || raw.contraction === "iso",
+        contraction: typeof raw.contraction === "string" && CONTRACTION_VALUES.includes(raw.contraction) ? raw.contraction : null,
         hr: clampNum(raw.hr, 1, 400), speed: typeof raw.speed === "string" && SPEEDS.includes(raw.speed) ? raw.speed : null,
         rpe: clampNum(raw.rpe, 1, 10), notes: text(raw.notes, 500), planned: prescribed.get(raw.exerciseId)
       };
@@ -72,7 +74,7 @@ export async function saveTrainerWorkout(studentId: string, input: SaveInput): P
 
     // histórico (antes de inserir a sessão nova)
     const { data: histData } = await supabase.from("workout_sessions")
-      .select("id, plan_id, completed_at, duration_minutes, effort, workout_session_items(exercise_id, exercise_name, completed, actual_load, actual_reps, sets_done, load_kg, reps_done, is_time, hr_bpm, speed, rpe)")
+      .select("id, plan_id, completed_at, duration_minutes, effort, workout_session_items(exercise_id, exercise_name, completed, actual_load, actual_reps, sets_done, load_kg, reps_done, is_time, hr_bpm, speed, rpe, contraction_type)")
       .eq("student_id", studentId).order("completed_at", { ascending: false }).limit(60);
     const history = (histData || []) as unknown as HistSession[];
 
@@ -89,7 +91,7 @@ export async function saveTrainerWorkout(studentId: string, input: SaveInput): P
       completed: i.setsPlanned > 0 ? (i.sets ?? 0) >= i.setsPlanned : true,
       actual_load: i.loadKg !== null ? `${i.loadKg} kg` : null,
       actual_reps: i.reps !== null ? `${i.reps}${i.isTime ? "s" : ""}` : null,
-      sets_done: i.sets, load_kg: i.loadKg, reps_done: i.reps, is_time: i.isTime, hr_bpm: i.hr, speed: i.speed, rpe: i.rpe,
+      sets_done: i.sets, load_kg: i.loadKg, reps_done: i.reps, is_time: i.isTime, hr_bpm: i.hr, speed: i.speed, rpe: i.rpe, contraction_type: i.contraction ?? null,
       notes: i.notes,
       planned_sets: i.planned?.sets ?? null, planned_reps: i.planned?.reps ?? null, planned_load: i.planned?.load ?? null,
       planned_rest: i.planned?.rest ?? null, planned_hz: i.planned?.hz ?? null

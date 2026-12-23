@@ -1,9 +1,11 @@
+import { scoreSession } from "@/lib/score";
+
 /** Cálculo do relatório de evolução do "Começar treino". Funções puras: servem ao servidor e ao navegador. */
 
 export type SaveItem = {
   planItemId: string | null; exerciseId: string; name: string; setsPlanned: number;
   sets: number | null; loadKg: number | null; reps: number | null; isTime: boolean;
-  hr: number | null; speed: string | null; rpe: number | null; notes: string | null;
+  hr: number | null; speed: string | null; rpe: number | null; notes: string | null; contraction?: string | null;
   planned?: Planned | null;
 };
 export type Planned = { sets: number | null; reps: string | null; load: string | null; rest: number | null; hz: string | null };
@@ -13,7 +15,7 @@ export type HistItem = {
   exercise_id: string | null; exercise_name?: string | null; completed?: boolean | null;
   actual_load?: string | null; actual_reps?: string | null;
   sets_done?: number | null; load_kg?: number | string | null; reps_done?: number | null; is_time?: boolean | null;
-  hr_bpm?: number | null; speed?: string | null; rpe?: number | null;
+  hr_bpm?: number | null; speed?: string | null; rpe?: number | null; contraction_type?: string | null;
 };
 export type HistSession = {
   id: string; plan_id: string | null; completed_at: string; duration_minutes: number | null; effort: number | null;
@@ -40,6 +42,13 @@ export type Report = {
   month: { sessions: number; metrics: Metrics } | null;
   exercises: ExerciseLine[];
   trend: { date: string; volume: number }[];
+  score: ScoreReport;
+};
+export type ScoreLine = { exerciseId: string | null; name: string; points: number; kind: "conc_exc" | "exc" | "iso"; mult: number; bonus: boolean };
+export type ScoreReport = {
+  total: number; lines: ScoreLine[];
+  prev: { date: string; total: number } | null;
+  month: { sessions: number; total: number; avg: number; best: number; prevTotal: number | null };
 };
 
 const num = (v: unknown): number | null => {
@@ -117,7 +126,7 @@ export function buildReport(args: {
   const { history, planId } = args;
   const asHist = (i: SaveItem): HistItem => ({
     exercise_id: i.exerciseId, exercise_name: i.name, sets_done: i.sets, load_kg: i.loadKg, reps_done: i.reps,
-    is_time: i.isTime, hr_bpm: i.hr, speed: i.speed, rpe: i.rpe
+    is_time: i.isTime, hr_bpm: i.hr, speed: i.speed, rpe: i.rpe, contraction_type: i.contraction ?? null
   });
   const current = aggregate(args.items.map(asHist), args.durationMinutes);
 
@@ -149,7 +158,21 @@ export function buildReport(args: {
   const trend = [...trendSessions, { date: args.nowISO, volume: current.volume }]
     .filter((t): t is { date: string; volume: number } => t.volume !== null);
 
-  return { sessionId: args.sessionId, planName: args.planName, date: args.nowISO, studentFirstName: args.studentFirstName, studentName: args.studentName ?? args.studentFirstName, plannedCount: args.plannedCount ?? args.items.length, current, prev, month, exercises, trend };
+  // Pontuação JG (cada sessão é comparada com as anteriores a ela para o bônus de progressão)
+  const cur = scoreSession(args.items.map(asHist), history);
+  const scoreOf = (idx: number) => scoreSession(history[idx].workout_session_items || [], history.slice(idx + 1)).total;
+  const idxPlan = history.map((s, i) => ({ s, i })).filter(x => x.s.plan_id === planId);
+  const nowMs = new Date(args.nowISO).getTime(), DAY = 86_400_000;
+  const inWin = (x: { s: HistSession }, from: number, to: number) => { const a = nowMs - new Date(x.s.completed_at).getTime(); return a >= from * DAY && a < to * DAY; };
+  const monthPts = idxPlan.filter(x => inWin(x, 0, 30)).map(x => scoreOf(x.i));
+  const prevMonthPts = idxPlan.filter(x => inWin(x, 30, 60)).map(x => scoreOf(x.i));
+  const allMonth = [...monthPts, cur.total];
+  const score: ScoreReport = {
+    total: cur.total, lines: cur.lines.map(l => ({ exerciseId: l.exerciseId, name: l.name, points: l.points, kind: l.kind, mult: l.mult, bonus: l.bonus })),
+    prev: idxPlan[0] ? { date: idxPlan[0].s.completed_at, total: scoreOf(idxPlan[0].i) } : null,
+    month: { sessions: allMonth.length, total: allMonth.reduce((a, b) => a + b, 0), avg: Math.round(allMonth.reduce((a, b) => a + b, 0) / allMonth.length), best: Math.max(...allMonth), prevTotal: prevMonthPts.length ? prevMonthPts.reduce((a, b) => a + b, 0) : null }
+  };
+  return { sessionId: args.sessionId, planName: args.planName, date: args.nowISO, studentFirstName: args.studentFirstName, studentName: args.studentName ?? args.studentFirstName, plannedCount: args.plannedCount ?? args.items.length, current, prev, month, exercises, trend, score };
 }
 
 /** Resultado em destaque: prioriza volume total; sem ele, usa a carga média. */

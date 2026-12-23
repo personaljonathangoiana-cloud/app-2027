@@ -7,7 +7,7 @@ import { rows, type Exercise, type PlanItem, type WorkoutPlan } from "@/lib/type
 
 export type SheetExercise = {
   itemId: string; exerciseId: string; name: string; description: string | null; equipment: string | null; category: string | null;
-  sets: number; reps: string | null; isTime: boolean; load: string | null; rest: number | null; hz: string | null; instructions: string | null;
+  sets: number; reps: string | null; isTime: boolean; load: string | null; rest: number | null; hz: string | null; contraction: string | null; instructions: string | null;
   videoUrl: string | null; externalUrl: string | null; primary: string[]; secondary: string[]; stabilizer: string[];
   last: { loadKg: number | null; reps: number | null; sets: number | null; date: string } | null;
 };
@@ -60,7 +60,7 @@ export async function buildStartPlans(supabase: ServerSupabase, studentId: strin
       const ex = i.exercises as Exercise;
       return {
         itemId: i.id, exerciseId: ex.id, name: ex.name, description: ex.description, equipment: ex.equipment, category: ex.category,
-        sets: i.sets && i.sets > 0 ? i.sets : 3, reps: i.reps, isTime: isTimeReps(i.reps), load: i.suggested_load, rest: i.rest_seconds, hz: i.hz ?? null,
+        sets: i.sets && i.sets > 0 ? i.sets : 3, reps: i.reps, isTime: isTimeReps(i.reps), load: i.suggested_load, rest: i.rest_seconds, hz: i.hz ?? null, contraction: i.contraction_type ?? null,
         instructions: i.instructions, videoUrl: ex.video_path ? signedMap.get(ex.video_path) || null : null, externalUrl: ex.video_url,
         ...(({ primary, secondary, stabilizer }) => ({ primary, secondary, stabilizer }))(effectiveMuscles(i, ex)),
         last: lastByExercise.get(ex.id) || null

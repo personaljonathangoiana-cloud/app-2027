@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Check, ChevronDown, ChevronUp, Clock, Download, Dumbbell, Home, Layers, Repeat, TrendingDown, TrendingUp, Trophy, User, CalendarDays, AlertCircle, Weight } from "lucide-react";
 import MuscleThumb from "@/components/muscle-thumb";
 import { delta, type ExerciseLine, type Report } from "@/lib/workout-report";
+import { contractionLabel } from "@/lib/contraction";
 import { doneLines, downloadReportPdf, plannedLines, reportDate, reportTime } from "@/lib/report-print";
 import type { SheetPlan } from "@/lib/start-workout-data";
 
@@ -136,6 +137,40 @@ export default function WorkoutReportView({ report, plan, onHome }: { report: Re
         <Stat icon={<Layers size={20} />} label="Total de Séries" value={n(c.sets, 0)} />
         <Stat icon={<Repeat size={20} />} label="Total de Repetições" value={n(c.reps, 0)} />
         <Stat icon={<Weight size={20} />} label="Volume Total" value={c.volume != null ? `${n(c.volume, 0)} kg` : "—"} />
+      </div>
+
+
+      {/* Pontuação JG */}
+      <div className="rounded-2xl border border-gold/40 bg-gradient-to-b from-gold/10 to-black/40 p-4">
+        <div className="grid gap-4 md:grid-cols-[auto_1fr] md:items-center">
+          <div className="text-center md:px-6">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-gold-soft">Pontuação JG</div>
+            <div className="font-display text-6xl font-bold leading-none text-white">{n(report.score.total, 0)}</div>
+            <div className="mt-1 text-xs text-neutral-400">pontos neste treino</div>
+          </div>
+          <div className="space-y-3">
+            <div className="flex flex-wrap justify-around gap-3">
+              {report.score.prev ? <Delta label="vs último treino" cur={report.score.total} base={report.score.prev.total} pct /> : <p className="text-xs text-neutral-500">Primeira pontuação desta ficha.</p>}
+              <Delta label="vs média do mês" cur={report.score.total} base={report.score.month.sessions > 1 ? Math.round((report.score.month.total - report.score.total) / (report.score.month.sessions - 1)) : null} pct />
+            </div>
+            <div className="space-y-1.5">
+              {report.score.lines.map((l, i) => (
+                <div key={i} className="flex items-center gap-2 text-sm">
+                  <span className="min-w-0 flex-1 truncate text-neutral-200">{l.name}</span>
+                  <span className="hidden shrink-0 text-[11px] text-neutral-500 sm:inline">{contractionLabel(l.kind)}{l.mult !== 1 ? ` ×${String(l.mult).replace(".", ",")}` : ""}</span>
+                  {l.bonus && <span className="shrink-0 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">+10% evolução</span>}
+                  <span className="w-14 shrink-0 text-right font-display font-bold text-gold-light">{n(l.points, 0)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-2 border-t border-gold/20 pt-3 text-center sm:grid-cols-4">
+          <div><div className="font-display text-lg font-bold text-white">{n(report.score.month.total, 0)}</div><div className="text-[11px] text-neutral-400">Total em 30 dias</div></div>
+          <div><div className="font-display text-lg font-bold text-white">{n(report.score.month.avg, 0)}</div><div className="text-[11px] text-neutral-400">Média por treino</div></div>
+          <div><div className="font-display text-lg font-bold text-white">{n(report.score.month.best, 0)}</div><div className="text-[11px] text-neutral-400">Melhor treino</div></div>
+          <div>{report.score.month.prevTotal != null ? <Delta label="vs 30 dias anteriores" cur={report.score.month.total} base={report.score.month.prevTotal} pct /> : <div className="text-[11px] text-neutral-500">Sem 30 dias anteriores para comparar</div>}</div>
+        </div>
       </div>
 
       {/* detalhamento */}
