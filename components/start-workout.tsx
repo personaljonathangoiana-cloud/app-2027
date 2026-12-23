@@ -96,7 +96,7 @@ function Tile({ icon, label, value, sub }: { icon: React.ReactNode; label: strin
   );
 }
 
-export default function StartWorkout({ studentId, studentName, plans, todayCheckin, newPlanHref }: { studentId: string; studentName: string; plans: SheetPlan[]; todayCheckin: { id: string; at: string } | null; newPlanHref: string }) {
+export default function StartWorkout({ studentId, studentName, plans, todayCheckin, newPlanHref, viewOnly = false, trigger }: { studentId: string; studentName: string; plans: SheetPlan[]; todayCheckin: { id: string; at: string } | null; newPlanHref: string; /** só mostra os exercícios (sem check-in, registro nem relatório) — usado na biblioteca de treinos */ viewOnly?: boolean; /** no modo viewOnly, o botão que abre o treino */ trigger?: (open: () => void) => React.ReactNode }) {
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
@@ -132,6 +132,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
   useEffect(() => { setMounted(true); }, []);
 
   const loadDraft = useCallback((): Draft | null => {
+    if (viewOnly) return null;
     try {
       const raw = window.localStorage.getItem(draftKey);
       if (!raw) return null;
@@ -139,14 +140,14 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
       if (!d || Date.now() - d.savedAt > DRAFT_TTL || !plans.some(p => p.id === d.planId)) { window.localStorage.removeItem(draftKey); return null; }
       return d;
     } catch { return null; }
-  }, [draftKey, plans]);
+  }, [draftKey, plans, viewOnly]);
   const clearDraft = useCallback(() => { try { window.localStorage.removeItem(draftKey); } catch { /* sem armazenamento */ } setDraft(null); }, [draftKey]);
 
   // salva o rascunho a cada mudança durante o treino
   useEffect(() => {
-    if (stage !== "run" || !planId) return;
+    if (viewOnly || stage !== "run" || !planId) return;
     try { window.localStorage.setItem(draftKey, JSON.stringify({ planId, idx, step, startedAt, entries, savedAt: Date.now(), checkinId } satisfies Draft)); } catch { /* sem armazenamento */ }
-  }, [stage, planId, idx, step, startedAt, entries, draftKey, checkinId]);
+  }, [stage, planId, idx, step, startedAt, entries, draftKey, checkinId, viewOnly]);
 
   // abrir / fechar com animação
   const openSheet = () => {
@@ -158,6 +159,12 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
       else setStage("pick");
     }
     setOpen(true);
+    requestAnimationFrame(() => requestAnimationFrame(() => setShown(true)));
+  };
+  // modo "só ver": abre direto no primeiro exercício, sem check-in nem registro
+  const viewStart = () => {
+    if (!plans[0]) return;
+    begin(plans[0]); setOpen(true);
     requestAnimationFrame(() => requestAnimationFrame(() => setShown(true)));
   };
   // clicar em COMEÇAR TREINO: se ainda não houve check-in hoje, pergunta antes
@@ -466,8 +473,8 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
           <img src="/jg-logo.png" alt="JG Performance" width={200} height={157} style={{ width: 200, height: "auto" }} />
         </div>
         <p className="jg-ready-text mt-7 max-w-md font-display text-xl font-bold leading-snug text-white sm:text-2xl">“{PHRASES[Math.abs(startedAt) % PHRASES.length]}”</p>
-        <button type="button" onClick={() => goto(idx, "log")} className="btn-gold jg-ready-btn mt-8 justify-center px-10 py-4 text-lg font-extrabold tracking-wider" style={{ animation: "jg-ring 2.6s ease-out infinite" }}>
-          <Play size={20} className="fill-current" /> INICIAR TREINO
+        <button type="button" onClick={() => (viewOnly ? closeSheet() : goto(idx, "log"))} className="btn-gold jg-ready-btn mt-8 justify-center px-10 py-4 text-lg font-extrabold tracking-wider" style={{ animation: "jg-ring 2.6s ease-out infinite" }}>
+          <Play size={20} className="fill-current" /> {viewOnly ? "CONCLUIR" : "INICIAR TREINO"}
         </button>
       </div>
     </div>
@@ -492,7 +499,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
 
   return (
     <>
-      <section className="relative overflow-hidden rounded-3xl border border-gold/40 p-4 sm:p-5" style={{ background: "radial-gradient(90% 140% at 0% 0%, rgba(214,168,79,.22), transparent 65%), linear-gradient(180deg,#14110b,#0a0a0a)" }}>
+      {viewOnly ? trigger?.(viewStart) : <section className="relative overflow-hidden rounded-3xl border border-gold/40 p-4 sm:p-5" style={{ background: "radial-gradient(90% 140% at 0% 0%, rgba(214,168,79,.22), transparent 65%), linear-gradient(180deg,#14110b,#0a0a0a)" }}>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <div className="text-[11px] font-semibold uppercase tracking-[.2em] text-gold-soft">Treino guiado</div>
@@ -516,7 +523,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
             <Link href={newPlanHref} className="btn-gold w-full justify-center sm:w-auto"><Plus size={16} /> Criar ficha</Link>
           )}
         </div>
-      </section>
+      </section>}
 
       {mounted && confirmOpen && createPortal(
         <div className="fixed inset-0 z-[70] grid place-items-center p-4" role="alertdialog" aria-modal="true" aria-label="Confirmar check-in">
@@ -580,7 +587,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
                   <div className="truncate text-[11px] font-semibold uppercase tracking-[.18em] text-gold-soft">{studentName}</div>
                   <div className="truncate font-display text-base font-bold text-white">{plan ? plan.name : "Começar treino"}</div>
                 </div>
-                {stepper}
+                {viewOnly ? <div className="flex-1" /> : stepper}
                 <div className="flex flex-1 justify-end"><button type="button" onClick={closeSheet} aria-label="Fechar" className="grid h-10 w-10 place-items-center rounded-full border border-white/15 text-neutral-200 transition hover:border-gold/60 hover:text-gold-light"><X size={18} /></button></div>
               </div>
               {inRun && <div className="mt-2">{dots}</div>}
