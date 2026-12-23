@@ -43,6 +43,8 @@ export type Report = {
   exercises: ExerciseLine[];
   trend: { date: string; volume: number }[];
   score: ScoreReport;
+  /** Nº da aula no pacote (check-ins contados), preenchido ao salvar. */
+  classNo?: number | null;
 };
 export type ScoreLine = { exerciseId: string | null; name: string; points: number; kind: "conc_exc" | "exc" | "iso"; mult: number; bonus: boolean };
 export type ScoreReport = {

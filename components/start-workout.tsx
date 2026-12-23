@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { Activity, ArrowLeft, ArrowRight, Check, ChevronRight, Clock, Dumbbell, Heart, Info, Minus, Play, Plus, Repeat, SkipForward, Timer, TrendingDown, TrendingUp, Trophy, X } from "lucide-react";
 import ExerciseDemo from "@/components/exercise-demo";
 import WorkoutReportView from "@/components/workout-report-view";
+import WorkoutFinishIntro from "@/components/workout-finish-intro";
 import { checkInStudent, saveTrainerWorkout } from "@/app/admin/alunos/[id]/treino-actions";
 import type { Report } from "@/lib/workout-report";
 import { CONTRACTION_OPTIONS } from "@/lib/contraction";
@@ -114,6 +115,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
   const [startedAt, setStartedAt] = useState(0);
   const [report, setReport] = useState<Report | null>(null);
   const [saving, setSaving] = useState(false);
+  const [introDone, setIntroDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [rest, setRest] = useState<number | null>(null);
@@ -247,7 +249,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
     setSaving(false);
     if (!res) { setError("Não foi possível salvar agora. Seus dados continuam guardados — tente novamente."); return; }
     if (!res.ok) { setError(res.error); return; }
-    setReport(res.report);
+    setIntroDone(false); setReport(res.report);
     clearDraft();
   }
 
@@ -409,7 +411,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
       <div>
         <div className="text-xs font-semibold uppercase tracking-wider text-gold-soft">Registro do treino de hoje</div>
         <h2 className="font-display text-2xl font-bold text-white">Dados reais da execução</h2>
-        <p className="text-xs text-neutral-400">Os campos já vêm com o previsto na ficha. Altere o que foi diferente e toque em “Gerar relatório”.</p>
+        <p className="text-xs text-neutral-400">Os campos já vêm com o previsto na ficha. Altere o que foi diferente e toque em “Terminar treino”.</p>
       </div>
       {plan.items.map((it, n) => {
         const e = entries[it.itemId] || defaults(it);
@@ -469,7 +471,8 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
           </div>
         </div>
       )}
-      {!saving && !error && report && <WorkoutReportView report={report} plan={plan} onHome={finalize} />}
+      {!saving && !error && report && !introDone && <WorkoutFinishIntro report={report} onDone={() => setIntroDone(true)} />}
+      {!saving && !error && report && introDone && <WorkoutReportView report={report} plan={plan} onHome={finalize} />}
     </div>
   );
 
@@ -498,7 +501,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
       {step === "show"
         ? <button type="button" className="btn-gold px-6" onClick={slideNext}>Próximo <ArrowRight size={16} /></button>
         : step === "log"
-          ? <button type="button" className="btn-gold px-6" onClick={() => void finish(plan, entries)}>Gerar relatório <Check size={16} /></button>
+          ? <button type="button" className="btn-gold px-6" onClick={() => void finish(plan, entries)}>Terminar treino <Check size={16} /></button>
           : <span className="w-10" aria-hidden />}
     </div>
   ) : null;

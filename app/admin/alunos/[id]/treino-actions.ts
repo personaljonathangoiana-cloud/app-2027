@@ -109,6 +109,7 @@ export async function saveTrainerWorkout(studentId: string, input: SaveInput): P
       studentFirstName: firstName((student as { full_name: string }).full_name), studentName: (student as { full_name: string }).full_name,
       plannedCount: (planItems || []).length, durationMinutes: duration, items, history
     });
+    try { const bal = await getClassBalance(supabase, studentId); report.classNo = bal.hasPackages ? bal.used : null; } catch { report.classNo = null; }
     revalidatePath(`/admin/alunos/${studentId}`);
     revalidatePath("/admin");
     return { ok: true, report };
