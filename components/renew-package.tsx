@@ -1,13 +1,10 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Check, Copy, QrCode } from "lucide-react";
-import { notifyPixPaid } from "@/app/aluno/actions";
 
 /** Cartão "Renovar pacote": Pix copia e cola com o valor combinado. */
 export default function RenewPackage({ code, amountLabel, classes, left }: { code: string; amountLabel: string; classes: number | null; left: number }) {
   const [copied, setCopied] = useState(false);
-  const [sent, setSent] = useState(false);
-  const [pending, start] = useTransition();
   async function copy() {
     try { await navigator.clipboard.writeText(code); }
     catch { const t = document.createElement("textarea"); t.value = code; document.body.appendChild(t); t.select(); try { document.execCommand("copy"); } catch { /* ignore */ } t.remove(); }
@@ -22,8 +19,6 @@ export default function RenewPackage({ code, amountLabel, classes, left }: { cod
         <button type="button" onClick={() => void copy()} className="btn-gold btn-sm flex-1">{copied ? <><Check size={16} /> Copiado!</> : <><Copy size={16} /> Copiar Pix copia e cola</>}</button>
       </div>
       <p className="mt-2 text-[11px] text-neutral-500">Abra o app do seu banco, escolha Pix → “Pix copia e cola” e cole.</p>
-      <button type="button" disabled={sent || pending} onClick={() => start(async () => { await notifyPixPaid(amountLabel); setSent(true); })}
-        className="btn-outline btn-sm mt-3 w-full">{sent ? "Seu personal foi avisado ✅" : pending ? "Enviando…" : "Já paguei, avisar meu personal"}</button>
     </section>
   );
 }

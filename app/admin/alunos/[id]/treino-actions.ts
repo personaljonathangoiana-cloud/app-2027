@@ -152,11 +152,11 @@ async function feeNotices(supabase: Db, adminId: string, studentId: string) {
     // 1) pacote de aulas: aviso na última aula do pacote (saldo = aulas pagas − check-ins)
     const bal = await getClassBalance(supabase, studentId);
     if (bal.hasPackages && cfg.fee && bal.used === bal.credits)
-      await notifyStudents(adminId, [studentId], { title: "Lembrete de renovação", body: "Esta foi a última aula do seu pacote. Fale com seu personal para renovar.", kind: "vencimento", url: "/aluno/inicio" });
+      await notifyStudents(adminId, [studentId], { title: "Lembrete de renovação", body: "Esta foi a última aula do seu pacote. Renove para continuar treinando.", kind: "vencimento", url: "/aluno/inicio" });
 
     // 2) atraso: uma única vez — primeira aula além do pacote sem novo pagamento, ou aula após vencimento em aberto
     if (cfg.overdue && bal.hasPackages && bal.used === bal.credits + 1)
-      await notifyStudents(adminId, [studentId], { title: "Pacote encerrado", body: "Seu pacote de aulas terminou e não há novo pagamento registrado. Fale com seu personal.", kind: "vencimento", url: "/aluno/inicio" });
+      await notifyStudents(adminId, [studentId], { title: "Pacote encerrado", body: "Seu pacote de aulas terminou e não há novo pagamento registrado.", kind: "vencimento", url: "/aluno/inicio" });
     else if (cfg.overdue) {
       const { data: late } = await supabase.from("payments").select("id, due_at").eq("student_id", studentId).in("status", ["pending", "overdue"]).is("overdue_notified_at", null).lt("due_at", todayISO()).order("due_at", { ascending: false });
       const list = (late || []) as { id: string; due_at: string }[];
