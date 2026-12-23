@@ -7,15 +7,32 @@ import { money } from "@/lib/format";
 import type { Order, Pack } from "@/lib/marmitas";
 import ScienceList, { type ScienceCard } from "@/components/science-list";
 import { NUTRITION_CATEGORIES } from "@/lib/nutrition";
+import Link from "next/link";
+import RecipeList, { type RecipeCard } from "@/components/recipe-list";
+import { RECIPE_CATEGORIES } from "@/lib/recipes";
 
 export const metadata = { title: "Nutrição" };
 export const dynamic = "force-dynamic";
 
 type Row = { id: string; category: string; title: string; summary: string | null; body: string | null; video_path: string | null; video_url: string | null; source_url: string | null };
 
-export default async function StudentNutrition() {
+export default async function StudentNutrition({ searchParams }: { searchParams: Promise<{ aba?: string }> }) {
+  const { aba } = await searchParams;
+  const receitas = aba === "receitas";
   const ctx = await requireStudent();
   const db = createServiceClient();
+  if (receitas) {
+    const { data: rd } = await db.from("fit_recipes").select("*").eq("admin_id", ctx.adminId).eq("published", true).order("sort_order").order("created_at");
+    const rl = (rd || []) as { id: string; category: string; title: string; summary: string | null; photo_url: string | null; prep_minutes: number | null; servings: number | null; kcal: number | null; protein_g: number | null; ingredients: string | null; steps: string | null; video_url: string | null }[];
+    const rc: RecipeCard[] = rl.map(r => ({ id: r.id, category: r.category, title: r.title, summary: r.summary, photoUrl: r.photo_url, prep: r.prep_minutes, servings: r.servings, kcal: r.kcal, protein: r.protein_g, ingredients: r.ingredients, steps: r.steps, videoUrl: r.video_url }));
+    const rcats = [...RECIPE_CATEGORIES.filter(c => rc.some(x => x.category === c)), ...Array.from(new Set(rc.map(c => c.category))).filter(c => !RECIPE_CATEGORIES.includes(c))];
+    return (
+      <div className="space-y-5 animate-in">
+        <Header receitas />
+        {rc.length === 0 ? <div className="card p-6 text-center text-sm text-neutral-400">Em breve, receitas fit do seu personal.</div> : <RecipeList groups={rcats.map(c => ({ category: c, items: rc.filter(x => x.category === c) }))} />}
+      </div>
+    );
+  }
   const [{ data: pd }, { data: myInt }] = await Promise.all([
     db.from("nutrition_partner").select("*").eq("admin_id", ctx.adminId).maybeSingle(),
     db.from("nutrition_interest").select("id").eq("admin_id", ctx.adminId).eq("student_id", ctx.student.id).maybeSingle()
@@ -52,13 +69,26 @@ export default async function StudentNutrition() {
   const groups = cats.map(c => ({ category: c, items: cards.filter(x => x.cat === c) }));
   return (
     <div className="space-y-5 animate-in">
-      <div>
-        <h1 className="font-display text-2xl font-bold">Nutrição</h1>
-        <p className="text-sm text-neutral-400">Dicas de alimentação, hidratação e suplementação para potencializar seus resultados.</p>
-      </div>
+      <Header />
       {partner && <PartnerCard d={{ ...partner, store: storePacks.length > 0 }} />}
       {storePacks.length > 0 || storeOrders.length > 0 ? <MarmitasStore packs={storePacks} orders={storeOrders} /> : null}
       {groups.length === 0 ? <div className="card p-6 text-center text-sm text-neutral-400">Em breve, conteúdos de nutrição do seu personal.</div> : <ScienceList groups={groups} />}
+    </div>
+  );
+}
+
+function Header({ receitas }: { receitas?: boolean }) {
+  const pill = (on: boolean) => `rounded-full border px-4 py-2 text-sm font-semibold transition ${on ? "border-gold-soft bg-gold-soft text-black" : "border-neutral-700 text-neutral-300 hover:border-gold/50"}`;
+  return (
+    <div className="space-y-3">
+      <div>
+        <h1 className="font-display text-2xl font-bold">Nutrição</h1>
+        <p className="text-sm text-neutral-400">{receitas ? "Receitas fit práticas, com ingredientes e modo de preparo." : "Dicas de alimentação, hidratação e suplementação para potencializar seus resultados."}</p>
+      </div>
+      <div className="flex gap-2">
+        <Link href="/aluno/nutricao" className={pill(!receitas)}>Dicas e marmitas</Link>
+        <Link href="/aluno/nutricao?aba=receitas" className={pill(!!receitas)}>Receitas fit</Link>
+      </div>
     </div>
   );
 }

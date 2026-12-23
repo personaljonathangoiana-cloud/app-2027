@@ -2,6 +2,7 @@ import { UtensilsCrossed, Apple, Eye, EyeOff, Pencil } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { PageHeader } from "@/components/ui";
 import { ConfirmButton } from "@/components/confirm-button";
+import ScienceThumb from "@/components/science-thumb";
 import ScienceForm, { type ScienceRow } from "@/components/science-form";
 import { NUTRITION_CATEGORIES } from "@/lib/nutrition";
 import { rows } from "@/lib/types";
@@ -10,6 +11,9 @@ import { ORDER_BADGE, ORDER_LABEL, ORDER_STATUS, type Order, type OrderStatus, t
 import { money } from "@/lib/format";
 import { deletePack, savePack, setOrderStatus } from "./pack-actions";
 import { SubmitButton } from "@/components/confirm-button";
+import RecipeForm, { type RecipeRow } from "@/components/recipe-form";
+import { deleteRecipe, saveRecipe, toggleRecipe } from "./recipe-actions";
+import { ChefHat } from "lucide-react";
 
 export const metadata = { title: "Nutrição" };
 
@@ -17,6 +21,10 @@ export default async function NutricaoPage() {
   const { supabase, user } = await requireAdmin();
   const { data } = await supabase.from("nutrition_items").select("id, category, title, summary, body, video_path, video_url, source_url, sort_order, published").order("category").order("sort_order").order("created_at");
   const items = rows<ScienceRow>(data);
+  const thumbs: Record<string, string | null> = {};
+  await Promise.all(items.map(async it => { thumbs[it.id] = it.video_path ? (await supabase.storage.from("exercise-videos").createSignedUrl(it.video_path, 3600)).data?.signedUrl || null : null; }));
+  const { data: rdata } = await supabase.from("fit_recipes").select("*").order("category").order("sort_order").order("created_at");
+  const recipes = rows<RecipeRow>(rdata);
   const [{ data: pd }, { data: intr }] = await Promise.all([
     supabase.from("nutrition_partner").select("*").maybeSingle(),
     supabase.from("nutrition_interest").select("student_id, created_at, students(full_name)").order("created_at")
@@ -114,6 +122,45 @@ export default async function NutricaoPage() {
               </li>))}</ul>)}
         </div>
       </div>
+      <details className="card mb-5">
+        <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 px-5 py-4 font-semibold text-gold-light">
+          <ChefHat size={18} /> Receitas fit ({recipes.length})
+          <span className="ml-auto text-xs font-normal text-neutral-400">Botão “Receitas fit” na aba Nutrição do aluno</span>
+        </summary>
+        <div className="grid gap-5 border-t border-neutral-800 p-5 xl:grid-cols-[480px_1fr]">
+          <div className="space-y-3">
+            <h3 className="card-title"><ChefHat size={18} className="text-gold" /> Nova receita</h3>
+            <RecipeForm action={saveRecipe} adminId={user.id} submitLabel="Salvar receita" />
+          </div>
+          <div>
+            {recipes.length === 0 ? <p className="text-sm text-neutral-500">Nenhuma receita ainda. Cadastre a primeira ao lado.</p> : (
+              <ul className="divide-y divide-neutral-900">
+                {recipes.map(r => (
+                  <li key={r.id} className="py-4">
+                    <div className="flex items-start gap-3">
+                      {r.photo_url
+                        // eslint-disable-next-line @next/next/no-img-element
+                        ? <img src={r.photo_url} alt="" className="h-14 w-20 shrink-0 rounded-lg object-cover" />
+                        : <div className="grid h-14 w-20 shrink-0 place-items-center rounded-lg border border-dashed border-neutral-700 text-neutral-600"><ChefHat size={18} /></div>}
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[11px] uppercase tracking-wider text-gold-soft">{r.category}</p>
+                        <p className="truncate font-medium">{r.title}</p>
+                        <p className="text-xs text-neutral-500">{r.published ? "Publicada" : "Escondida"}</p>
+                      </div>
+                      <form action={toggleRecipe.bind(null, r.id, !r.published)}><button className="btn-ghost btn-sm" title={r.published ? "Esconder dos alunos" : "Publicar"}>{r.published ? <EyeOff size={14} /> : <Eye size={14} />}</button></form>
+                      <form action={deleteRecipe.bind(null, r.id)}><ConfirmButton message={`Excluir "${r.title}"?`}>Excluir</ConfirmButton></form>
+                    </div>
+                    <details className="mt-3 rounded-xl border border-neutral-800">
+                      <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-xs text-gold-light"><Pencil size={13} /> Editar</summary>
+                      <div className="p-3"><RecipeForm action={saveRecipe} item={r} adminId={user.id} submitLabel="Salvar alterações" /></div>
+                    </details>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      </details>
       <div className="grid gap-5 xl:grid-cols-[480px_1fr]">
         <div className="card h-fit space-y-3 p-5 sm:p-6">
           <h3 className="card-title"><Apple size={18} className="text-gold" /> Novo conteúdo</h3>
@@ -126,6 +173,7 @@ export default async function NutricaoPage() {
               {items.map(it => (
                 <li key={it.id} className="px-5 py-4">
                   <div className="flex items-start gap-3">
+                    <ScienceThumb videoSrc={thumbs[it.id]} videoUrl={it.video_url} hasText={!!it.body} className="aspect-video w-28 shrink-0 rounded-lg" />
                     <div className="min-w-0 flex-1">
                       <p className="text-[11px] uppercase tracking-wider text-gold-soft">{it.category}</p>
                       <p className="truncate font-medium">{it.title}</p>
