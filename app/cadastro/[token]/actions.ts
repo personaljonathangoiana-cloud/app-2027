@@ -35,9 +35,9 @@ export async function completeSignup(token: string, fd: FormData) {
   if (health.length < 2) back("Preencha as observações de saúde. Se não tiver nada, escreva “Nenhuma”.");
 
   const db = createServiceClient();
-  const { data: inv } = await db.from("student_invites").select("id, admin_id, expires_at, used_at")
+  const { data: inv } = await db.from("student_invites").select("id, admin_id, expires_at, used_at, trial")
     .eq("token_hash", hashInviteToken(token)).maybeSingle();
-  const invite = inv as { id: string; admin_id: string; expires_at: string; used_at: string | null } | null;
+  const invite = inv as { id: string; admin_id: string; expires_at: string; used_at: string | null; trial: boolean } | null;
   if (!invite || invite.used_at || new Date(invite.expires_at) < new Date()) {
     await recordAttempt(ipHash, false);
     redirect(`/cadastro/${token}`);
@@ -77,11 +77,11 @@ export async function completeSignup(token: string, fd: FormData) {
       expires_at: new Date(Date.now() + CODE_VALID_DAYS * 86_400_000).toISOString()
     });
     if (!ce) {
-      (await cookies()).set("jg_welcome", code, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 900 });
+      (await cookies()).set("jg_welcome", code, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: invite.trial ? 3600 : 900 });
       break;
     }
   }
   revalidatePath("/admin/alunos");
   revalidatePath("/admin");
-  redirect("/aluno/bem-vindo");
+  redirect(invite.trial ? "/aluno/agendar-experimental" : "/aluno/bem-vindo");
 }

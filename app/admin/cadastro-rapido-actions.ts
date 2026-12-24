@@ -7,7 +7,7 @@ import { normalizeBrPhone } from "@/lib/quick-signup-shared";
 export type QuickInviteResult = { url?: string; phone?: string; error?: string };
 
 /** Gera um link de cadastro de uso único e salva a mensagem para os próximos envios. */
-export async function createQuickInvite(phoneRaw: string, message: string): Promise<QuickInviteResult> {
+export async function createQuickInvite(phoneRaw: string, message: string, trial = false): Promise<QuickInviteResult> {
   const { supabase, user } = await requireAdmin();
   const phone = normalizeBrPhone(typeof phoneRaw === "string" ? phoneRaw : "");
   if (!phone) return { error: "Digite um WhatsApp válido, com DDD." };
@@ -17,7 +17,7 @@ export async function createQuickInvite(phoneRaw: string, message: string): Prom
   const token = generateInviteToken();
   const expires = new Date(Date.now() + INVITE_DAYS * 86_400_000);
   const { error } = await supabase.from("student_invites").insert({
-    admin_id: user.id, token_hash: hashInviteToken(token), phone, expires_at: expires.toISOString()
+    admin_id: user.id, token_hash: hashInviteToken(token), phone, expires_at: expires.toISOString(), trial: trial === true
   });
   if (error) return { error: "Não foi possível gerar o link: " + error.message };
 

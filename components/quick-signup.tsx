@@ -10,6 +10,7 @@ export default function QuickSignup({ personalName, savedMessage, compact = fals
   const [phone, setPhone] = useState("");
   const [message, setMessage] = useState(savedMessage || DEFAULT_QUICK_MESSAGE);
   const [error, setError] = useState<string | null>(null);
+  const [trial, setTrial] = useState(false);
   const [pending, start] = useTransition();
   const phoneRef = useRef<HTMLInputElement>(null);
 
@@ -26,14 +27,14 @@ export default function QuickSignup({ personalName, savedMessage, compact = fals
   function send() {
     setError(null);
     start(async () => {
-      const r = await createQuickInvite(phone, message);
+      const r = await createQuickInvite(phone, message, trial);
       if (r.error || !r.url || !r.phone) { setError(r.error || "Não foi possível gerar o link."); return; }
       const text = message.replace(/\{link\}/g, r.url).replace(/\{personal\}/g, personalName);
       const wa = `https://wa.me/${r.phone}?text=${encodeURIComponent(text)}`;
       const w = window.open(wa, "_blank");
       if (!w) window.location.href = wa;
       setOpen(false);
-      setPhone("");
+      setPhone(""); setTrial(false);
     });
   }
 
@@ -68,6 +69,11 @@ export default function QuickSignup({ personalName, savedMessage, compact = fals
               <span className="label">WhatsApp do aluno</span>
               <input ref={phoneRef} type="tel" inputMode="tel" autoComplete="off" value={phone} onChange={e => setPhone(maskBrPhone(e.target.value))}
                 placeholder="(11) 99999-9999" className="input !border-gold/60 !py-3.5 text-lg" />
+            </label>
+
+            <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-gold/40 bg-gold/[.06] p-3">
+              <input type="checkbox" checked={trial} onChange={e => setTrial(e.target.checked)} className="mt-1 h-5 w-5 accent-[#E8C46A]" />
+              <span><span className="block text-sm font-bold uppercase tracking-wide text-gold-soft">Aula experimental</span><span className="block text-xs text-neutral-400">Depois do cadastro, a pessoa escolhe um horário livre da sua agenda.</span></span>
             </label>
 
             <label className="mt-4 block">
