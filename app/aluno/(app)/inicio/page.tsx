@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarDays, ChevronRight, Crown, Dumbbell, Megaphone, MessageCircle, TrendingUp, Zap } from "lucide-react";
+import { CalendarDays, ChevronRight, Dumbbell, Flame, Megaphone, MessageCircle, Play, Star, Ticket, TrendingUp, Zap } from "lucide-react";
 import { requireStudent } from "@/lib/student-session";
 import { getTrainerForStudent } from "@/lib/student-data";
 import { getClassBalance } from "@/lib/class-balance";
@@ -9,7 +9,9 @@ import RenewPackage from "@/components/renew-package";
 import RetrospectiveOnce from "@/components/retrospective";
 import { getRetrospective } from "@/lib/retrospective";
 import { getClassReport } from "@/lib/class-report";
-import XpCard from "@/components/xp-card";
+import { progress } from "@/lib/gamification";
+import { getAchievements } from "@/lib/achievements";
+import { getTodayPlan } from "@/lib/student-queries";
 import { upcomingBirthdays } from "@/lib/birthdays";
 import ConquestCelebration from "@/components/conquest-celebration";
 import StudentPromotions from "@/components/student-promotions";
@@ -21,12 +23,6 @@ import { rows, type Announcement, type Appointment } from "@/lib/types";
 export const metadata = { title: "Início" };
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const TILES = [
-  { href: "/aluno/treinos", label: "Treinos", Icon: Dumbbell },
-  { href: "/aluno/agenda", label: "Agenda", Icon: CalendarDays },
-  { href: "/aluno/evolucao", label: "Evolução", Icon: TrendingUp },
-  { href: "/aluno/mensagens", label: "Mensagens", Icon: MessageCircle }
-];
 
 export default async function StudentHome({ searchParams }: { searchParams: Promise<{ retro?: string }> }) {
   const { retro: retroParam } = await searchParams;
@@ -43,8 +39,10 @@ export default async function StudentHome({ searchParams }: { searchParams: Prom
     db.from("student_checkins").select("id", { count: "exact", head: true }).eq("student_id", ctx.student.id).eq("is_trial", false),
     db.from("students").select("birth_date").eq("id", ctx.student.id).maybeSingle()
   ]);
-  const isBirthday = (() => { const b = (bdRes.data as { birth_date: string | null } | null)?.birth_date; return !!b && upcomingBirthdays([{ id: "x", full_name: "x", birth_date: b }], todayISO(), 0).length > 0; })();
   const classCount = ckRes.count || 0;
+  const [todayPlan, ach] = await Promise.all([getTodayPlan(ctx.student.id).catch(() => null), getAchievements(db as never, { id: ctx.student.id }, ctx.adminId).catch(() => null)]);
+  const lv = progress(classCount);
+  const isBirthday = (() => { const b = (bdRes.data as { birth_date: string | null } | null)?.birth_date; return !!b && upcomingBirthdays([{ id: "x", full_name: "x", birth_date: b }], todayISO(), 0).length > 0; })();
   const next = rows<Appointment>(apptRes.data)[0] || null;
   const anns = rows<Announcement>(annRes.data);
   const unreadMsgs = msgRes.count || 0;
@@ -80,66 +78,92 @@ export default async function StudentHome({ searchParams }: { searchParams: Prom
   const promos = rows<Promotion>(promoData).filter(p => (!p.ends_on || p.ends_on >= today0) && (!p.student_ids || p.student_ids.includes(ctx.student.id)));
   const nextWhen = next ? (spDateOf(next.starts_at) === todayISO() ? "Hoje" : cap(fmtDate(next.starts_at, { weekday: "long" }))) : null;
 
+  const R = 40, CIRC = 2 * Math.PI * R;
+  const SHORTCUTS = [
+    { href: "/aluno/treinos", label: "Treinos", Icon: Dumbbell },
+    { href: "/aluno/agenda", label: "Agenda", Icon: CalendarDays },
+    { href: "/aluno/evolucao", label: "Evolução", Icon: TrendingUp },
+    { href: "/aluno/mensagens", label: "Mensagens", Icon: MessageCircle }
+  ];
+  const streak = ach?.streak.current ?? 0;
+
   return (
     <div className="-mt-5 animate-in">
-      {/* topo com foto */}
-      <section data-hero className="relative -mx-4 overflow-hidden px-4 pb-8 pt-28">
+      {/* topo (a foto do personal continua, se houver) */}
+      <section data-hero className="relative -mx-4 overflow-hidden px-4 pb-6 pt-24">
         {trainer.hero_image_url
           // eslint-disable-next-line @next/next/no-img-element
           ? <img src={trainer.hero_image_url} alt="" className="absolute inset-0 h-full w-full object-cover object-right" />
           : <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_80%_30%,rgba(214,168,79,.22),transparent_60%)]" />}
         <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/55 to-black/20" />
-        <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#070707] to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#070707] to-transparent" />
         <div className="relative">
-          <h1 className="font-display text-[34px] font-bold leading-[1.1]">{greet},<br />{firstName(ctx.student.full_name)}!</h1>
-          <p className="mt-4 text-[17px] font-medium text-gold-soft">Mais saúde. Mais performance.</p>
-          <span className="mt-5 block h-1 w-14 rounded-full gold-gradient" />
+          <h1 className="font-display text-[32px] font-bold leading-[1.1]">Bem-vindo,<br />{firstName(ctx.student.full_name)}!</h1>
+          <p className="mt-3 text-[15px] text-neutral-300">Disciplina hoje, resultados sempre.</p>
+          <span className="mt-4 block h-1 w-12 rounded-full gold-gradient" />
         </div>
       </section>
 
       <div className="space-y-4">
         {isBirthday && <section className="rounded-2xl border border-gold/60 bg-gradient-to-br from-gold/20 to-transparent p-4 text-center"><p className="text-3xl">🎂</p><p className="mt-1 font-display text-xl font-bold">Feliz aniversário, {firstName(ctx.student.full_name)}!</p><p className="mt-1 text-sm text-neutral-300">Que o novo ciclo venha com muita saúde, força e performance.</p></section>}
-        <section className="grid grid-cols-4 gap-2.5">
-          {TILES.map(({ href, label, Icon }) => (
-            <Link key={href} href={href} className="relative flex flex-col items-center gap-2.5 rounded-2xl border border-gold/20 bg-gradient-to-b from-white/[.05] to-white/[.01] px-1 py-4 text-center transition active:scale-95">
-              <Icon size={30} className="text-gold" strokeWidth={1.6} />
-              <span className="text-[12.5px] font-medium text-neutral-100">{label}</span>
-              {href === "/aluno/mensagens" && unreadMsgs > 0 && <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-red-500" />}
-            </Link>
-          ))}
-        </section>
-
-        <Link href="/aluno/agenda" className="block rounded-2xl border border-gold/35 bg-gradient-to-br from-[#1a150b] to-[#0c0c0c] p-4 shadow-[0_0_30px_rgba(214,168,79,.08)]">
-          <div className="flex items-center justify-between">
-            <p className="flex items-center gap-2 text-[15px] font-semibold"><Crown size={20} className="text-gold" /> Meu plano de aulas</p>
-            {has && <span className={`rounded-full px-3 py-1 text-xs font-semibold ${left > 0 ? "bg-emerald-600 text-white" : "bg-amber-500/20 text-amber-300"}`}>{left > 0 ? "✓ Ativo" : "Encerrado"}</span>}
-          </div>
-          {has ? (
-            <div className="mt-3 flex items-center gap-4">
-              <div className="min-w-0 flex-1">
-                <p className="flex items-baseline gap-2"><span className="font-display text-5xl font-bold leading-none">{two(used)}</span><span className="text-lg text-neutral-300">/ {total} aulas</span></p>
-                <p className="mt-1 text-base text-neutral-200">{left} {left === 1 ? "disponível" : "disponíveis"}</p>
-                <div className="mt-3 h-3 overflow-hidden rounded-full bg-neutral-800"><div className="h-full rounded-full gold-gradient" style={{ width: `${pct}%` }} /></div>
-              </div>
-              <div className="grid h-16 w-16 shrink-0 place-items-center rounded-full border-2 border-gold/60 bg-black/40 text-gold"><CalendarDays size={30} strokeWidth={1.6} /></div>
-            </div>
-          ) : (
-            <p className="mt-3 text-sm text-neutral-400">Seu personal ainda não lançou um pacote de aulas. Assim que ele lançar, o saldo aparece aqui.</p>
-          )}
-        </Link>
-
         {retro && retroParam === "1" && <RetrospectiveOnce data={retro} studentId={ctx.student.id} />}
-
-        {classCount > 0 && <XpCard count={classCount} />}
         <ConquestCelebration studentId={ctx.student.id} count={classCount} />
 
         {renew && <RenewPackage code={renew.code} amountLabel={renew.amountLabel} classes={renew.classes} qrUrl={renew.qrUrl} left={left} report={report} />}
 
-        <Link href="/aluno/agenda" className="flex items-center gap-4 rounded-2xl border border-gold/20 bg-gradient-to-b from-white/[.04] to-white/[.01] p-4">
-          <Zap size={34} className="shrink-0 text-gold" strokeWidth={1.5} />
+        {/* plano de aulas: anel + números */}
+        <Link href="/aluno/agenda" className="card flex items-center gap-4 p-4">
+          <svg width="108" height="108" viewBox="0 0 100 100" className="shrink-0" role="img" aria-label={has ? `${pct} por cento do plano usado` : "Sem pacote"}>
+            <circle cx="50" cy="50" r={R} fill="none" stroke="#2a2418" strokeWidth="9" />
+            {has && <circle cx="50" cy="50" r={R} fill="none" stroke="#D6A84F" strokeWidth="9" strokeLinecap="round" strokeDasharray={`${(CIRC * pct) / 100} ${CIRC}`} transform="rotate(-90 50 50)" />}
+            <text x="50" y="53" textAnchor="middle" fill="#f5f5f5" fontSize="23" fontWeight="600">{has ? `${pct}%` : "—"}</text>
+            <text x="50" y="68" textAnchor="middle" fill="#a3a3a3" fontSize="9">{has ? "do seu plano" : "sem pacote"}</text>
+          </svg>
+          <div className="grid flex-1 gap-2.5">
+            <div className="flex items-center gap-2.5"><Ticket size={20} className="text-gold-soft" /><div><p className="font-display text-lg font-bold leading-none">{has ? left : "—"}</p><p className="text-[11px] text-neutral-400">{left === 1 ? "aula restante" : "aulas restantes"}</p></div></div>
+            <div className="flex items-center gap-2.5"><Star size={20} className="text-gold-soft" /><div><p className="font-display text-lg font-bold leading-none">{lv.xp} XP</p><p className="text-[11px] text-neutral-400">conquistados</p></div></div>
+            <div className="flex items-center gap-2.5"><Flame size={20} className="text-gold-soft" /><div><p className="font-display text-lg font-bold leading-none">{streak} {streak === 1 ? "semana" : "semanas"}</p><p className="text-[11px] text-neutral-400">seguidas</p></div></div>
+          </div>
+        </Link>
+
+        {/* treino do dia */}
+        <Link href={todayPlan ? `/aluno/treinos/${todayPlan.id}` : "/aluno/treinos"} className="gold-gradient flex items-center gap-3 rounded-2xl p-4 text-black shadow-gold transition active:scale-[.98]">
+          <Play size={30} strokeWidth={1.8} className="shrink-0" />
           <div className="min-w-0 flex-1">
-            <p className="text-[15px] font-semibold">Próximo treino</p>
-            <p className="text-lg text-neutral-100">{next ? `${nextWhen} • ${fmtTime(next.starts_at)}` : "Nenhuma aula agendada"}</p>
+            <p className="font-display text-lg font-bold leading-tight">Treino do dia</p>
+            <p className="truncate text-xs font-medium">{todayPlan ? `${todayPlan.name}${todayPlan.count ? ` · ${todayPlan.count} ${todayPlan.count === 1 ? "exercício" : "exercícios"}` : ""}` : "Seu personal ainda não montou seu treino"}</p>
+            <p className="mt-0.5 text-[13px] font-semibold">{todayPlan ? "Acessar agora" : "Ver meus treinos"} →</p>
+          </div>
+          <Dumbbell size={46} strokeWidth={1.4} className="shrink-0 opacity-40" />
+        </Link>
+
+        <section className="grid grid-cols-4 gap-2.5">
+          {SHORTCUTS.map(({ href, label, Icon }) => (
+            <Link key={href} href={href} className="relative flex flex-col items-center gap-1.5 text-center transition active:scale-95">
+              <span className="grid h-[62px] w-[62px] place-items-center rounded-full border border-gold/20 bg-[#121212] text-gold-soft"><Icon size={26} strokeWidth={1.6} /></span>
+              <span className="text-[11.5px] font-medium text-neutral-200">{label}</span>
+              {href === "/aluno/mensagens" && unreadMsgs > 0 && <span className="absolute right-2 top-0 h-2.5 w-2.5 rounded-full bg-red-500" />}
+            </Link>
+          ))}
+        </section>
+
+        {classCount > 0 && (
+          <Link href="/aluno/conquistas" className="card flex items-center gap-3 p-4">
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] text-neutral-400">Seu plano</p>
+              <p className="font-semibold text-gold-soft">Nível {lv.level} · {lv.title}</p>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#2a2418]"><div className="h-full rounded-full gold-gradient" style={{ width: `${lv.pct}%` }} /></div>
+              <p className="mt-1 text-[11px] text-neutral-500">Faltam {lv.toNext} XP para o nível {lv.level + 1}</p>
+            </div>
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full gold-gradient font-display text-lg font-bold text-black">{lv.level}</span>
+          </Link>
+        )}
+
+        <Link href="/aluno/agenda" className="card flex items-center gap-4 p-4">
+          <Zap size={30} className="shrink-0 text-gold-soft" strokeWidth={1.5} />
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] text-neutral-400">Próximo treino</p>
+            <p className="text-base font-semibold text-neutral-100">{next ? `${nextWhen} • ${fmtTime(next.starts_at)}` : "Nenhuma aula agendada"}</p>
             {next?.location && <p className="text-xs text-neutral-400">{next.location}</p>}
           </div>
           <ChevronRight size={22} className="text-gold" />
