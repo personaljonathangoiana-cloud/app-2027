@@ -12,7 +12,7 @@ type Scene = { id: "a" | "b" | "c" | "d"; from: number; to: number };
 /** Animação de encerramento do treino (com os números lançados hoje). O resumo do mês só aparece na aula 10, 20, 30… */
 export default function WorkoutFinishIntro({ report, onDone }: { report: Report; onDone: () => void }) {
   const showMonth = !!report.classNo && report.classNo % 10 === 0;
-  const scenes: Scene[] = [{ id: "a", from: 0, to: 3300 }, { id: "b", from: 3300, to: 6500 }, { id: "c", from: 6500, to: 10500 }, ...(showMonth ? [{ id: "d" as const, from: 10500, to: 14700 }] : [])];
+  const scenes: Scene[] = [{ id: "a", from: 0, to: 4500 }, { id: "b", from: 4500, to: 9000 }, { id: "c", from: 9000, to: 14700 }, ...(showMonth ? [{ id: "d" as const, from: 14700, to: 19700 }] : [])];
   const end = scenes[scenes.length - 1].to + 300;
   const [t, setT] = useState(0);
   const done = useRef(false);
@@ -28,8 +28,11 @@ export default function WorkoutFinishIntro({ report, onDone }: { report: Report;
   }, []);
 
   const sc = scenes.find(s => t >= s.from && t < s.to) || scenes[scenes.length - 1];
-  const lt = t - sc.from, dur = sc.to - sc.from;
-  const op = Math.min(1, lt / 350, (dur - lt) / 350 + 0.0001);
+  // cenas mais lentas: as animações internas foram pensadas para a duração original, então esticamos o tempo local
+  const ORIG: Record<string, number> = { a: 3300, b: 3200, c: 4000, d: 4200 };
+  const dur = sc.to - sc.from, real = t - sc.from;
+  const lt = real * (ORIG[sc.id] / dur);
+  const op = Math.min(1, real / 350, (dur - real) / 350 + 0.0001);
   const c = report.current, s = report.score;
   const dPrev = s.prev ? delta(s.total, s.prev.total) : null;
 
