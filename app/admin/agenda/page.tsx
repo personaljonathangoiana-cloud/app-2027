@@ -114,7 +114,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
               <label className="block"><span className="label">Local</span><input name="location" className="input" placeholder="Academia, casa do aluno, online..." /></label>
               <label className="block"><span className="label">Repetir semanalmente</span>
                 <select name="repeat_weeks" defaultValue="0" className="input">
-                  <option value="0">Não repetir</option>{[3, 7, 11, 15, 23].map(n => <option key={n} value={n}>Por mais {n} semanas</option>)}
+                  <option value="0">Não repetir</option><option value="fixo">Horário fixo (repete até eu alterar)</option>{[3, 7, 11, 15, 23].map(n => <option key={n} value={n}>Por mais {n} semanas</option>)}
                 </select>
               </label>
               <label className="block"><span className="label">Observações</span><input name="notes" className="input" /></label>

@@ -14,6 +14,7 @@ import { createPayment } from "@/app/admin/financeiro/actions";
 import { PAYMENT_METHODS } from "@/lib/format";
 import { getClassBalance } from "@/lib/class-balance";
 import { getClassReport } from "@/lib/class-report";
+import { endFixedSlot } from "@/app/admin/agenda/actions";
 import ClassReportButton from "@/components/class-report";
 import { progress } from "@/lib/gamification";
 import { fmtDate, focusLabel, money, waLink, todayISO } from "@/lib/format";
@@ -50,6 +51,8 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
   const balance = await getClassBalance(supabase, id).catch(() => null);
   const { count: ckCount } = await supabase.from("student_checkins").select("id", { count: "exact", head: true }).eq("student_id", id).eq("is_trial", false);
   const xp = progress(ckCount || 0);
+  const { data: fxData } = await supabase.from("student_fixed_slots").select("id, weekday, start_time, duration_min").eq("student_id", id).eq("active", true).order("weekday").order("start_time");
+  const fixedSlots = (fxData || []) as { id: string; weekday: number; start_time: string; duration_min: number }[];
   const classReport = await getClassReport(supabase as never, { id, full_name: st.full_name }).catch(() => null);
   const [startPlans, todayCheckin] = await Promise.all([buildStartPlans(supabase, id).catch(() => []), getTodayCheckin(supabase, id)]);
 
@@ -201,6 +204,16 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
               <h3 className="card-title"><CalendarDays size={19} className="text-gold" /> Próximas aulas</h3>
               <Link href={`/admin/agenda?aluno=${id}#nova`} className="text-xs text-gold-soft">Agendar</Link>
             </div>
+            {fixedSlots.length > 0 && (
+              <div className="mb-3 space-y-1.5">
+                {fixedSlots.map(f => (
+                  <form key={f.id} action={endFixedSlot.bind(null, id, f.id)} className="flex items-center justify-between gap-2 rounded-xl border border-gold/30 px-3 py-2 text-xs text-gold-light">
+                    <span>Horário fixo: <b>{["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"][f.weekday]} {f.start_time.slice(0, 5)}</b> · {f.duration_min} min</span>
+                    <ConfirmButton message="Encerrar este horário fixo? As aulas futuras desse horário serão canceladas." className="btn-ghost btn-sm !text-red-300">Encerrar</ConfirmButton>
+                  </form>
+                ))}
+              </div>
+            )}
             {appts.length === 0 ? <p className="text-sm text-neutral-500">Sem aulas agendadas.</p> : (
               <ul className="space-y-2 text-sm">{appts.map(a => <li key={a.id} className="flex justify-between"><span>{fmtDate(a.starts_at, { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span><span className="text-neutral-400">{a.category}</span></li>)}</ul>
             )}

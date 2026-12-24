@@ -4,6 +4,7 @@ import { createServiceClient } from "@/lib/supabase/admin";
 import { getAutoSettings, notifyStudents } from "@/lib/notify";
 import { addDaysISO, spParts, todayISO } from "@/lib/format";
 import { upcomingBirthdays } from "@/lib/birthdays";
+import { localInputToISO } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -92,6 +93,27 @@ export async function GET(request: Request) {
         const first = st.full_name.trim().split(/\s+/)[0];
         sent += await notifyStudents(st.admin_id, [st.id], { title: `🎂 Feliz aniversário, ${first}!`, body: `Parabéns pelo seu dia, ${first}! Que o novo ciclo venha com muita saúde, força e performance. Conte comigo nessa jornada. 💪`, kind: "aviso", url: "/aluno/inicio", ref: `bday-${st.id}-${year}` });
       }
+    }
+  }
+  // 5) horários fixos: mantém a agenda abastecida para as próximas 8 semanas (nunca recria aula que já existe ou foi cancelada)
+  if (hour === 4) {
+    const { data } = await db.from("student_fixed_slots").select("admin_id, student_id, weekday, start_time, duration_min, category, location, students(status)").eq("active", true).limit(1000);
+    const today = todayISO();
+    for (const f of (data || []) as { admin_id: string; student_id: string; weekday: number; start_time: string; duration_min: number; category: string | null; location: string | null; students: { status: string } | { status: string }[] | null }[]) {
+      const stt = Array.isArray(f.students) ? f.students[0]?.status : f.students?.status;
+      if (stt !== "active") continue;
+      const from = localInputToISO(`${today}T00:00`), to = localInputToISO(`${addDaysISO(today, 57)}T00:00`);
+      const { data: ex } = await db.from("appointments").select("starts_at").eq("student_id", f.student_id).gte("starts_at", from).lt("starts_at", to);
+      const have = new Set(((ex || []) as { starts_at: string }[]).map(a => new Date(a.starts_at).getTime()));
+      const add: Record<string, unknown>[] = [];
+      for (let k = 0; k < 56; k++) {
+        const date = addDaysISO(today, k); const [yy, mm, dd] = date.split("-").map(Number);
+        if (new Date(Date.UTC(yy, mm - 1, dd)).getUTCDay() !== f.weekday) continue;
+        const st = new Date(localInputToISO(`${date}T${f.start_time.slice(0, 5)}`));
+        if (st.getTime() <= now.getTime() || have.has(st.getTime())) continue;
+        add.push({ admin_id: f.admin_id, student_id: f.student_id, starts_at: st.toISOString(), ends_at: new Date(st.getTime() + f.duration_min * 60_000).toISOString(), category: f.category, location: f.location, status: "confirmed", notes: "Horário fixo" });
+      }
+      if (add.length) await db.from("appointments").insert(add);
     }
   }
   return NextResponse.json({ ok: true, sent });
