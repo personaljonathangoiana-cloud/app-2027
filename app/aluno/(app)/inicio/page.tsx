@@ -6,7 +6,7 @@ import { getClassBalance } from "@/lib/class-balance";
 import { createServiceClient } from "@/lib/supabase/admin";
 import InstallPrompt from "@/components/install-prompt";
 import RenewPackage from "@/components/renew-package";
-import RetrospectiveCard from "@/components/retrospective";
+import RetrospectiveOnce from "@/components/retrospective";
 import { getRetrospective } from "@/lib/retrospective";
 import { getClassReport } from "@/lib/class-report";
 import XpCard from "@/components/xp-card";
@@ -28,7 +28,8 @@ const TILES = [
   { href: "/aluno/mensagens", label: "Mensagens", Icon: MessageCircle }
 ];
 
-export default async function StudentHome() {
+export default async function StudentHome({ searchParams }: { searchParams: Promise<{ retro?: string }> }) {
+  const { retro: retroParam } = await searchParams;
   const ctx = await requireStudent();
   const db = createServiceClient();
   const [trainer, balance, apptRes, annRes, msgRes, retro, report, ckRes, bdRes] = await Promise.all([
@@ -127,7 +128,7 @@ export default async function StudentHome() {
           )}
         </Link>
 
-        {retro && <RetrospectiveCard data={retro} studentId={ctx.student.id} />}
+        {retro && retroParam === "1" && <RetrospectiveOnce data={retro} studentId={ctx.student.id} />}
 
         {classCount > 0 && <XpCard count={classCount} />}
         <ConquestCelebration studentId={ctx.student.id} count={classCount} />

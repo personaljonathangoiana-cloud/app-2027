@@ -143,7 +143,8 @@ export async function checkInStudent(studentId: string, isTrial = false, extra =
     if (error || !created) return { ok: false, error: "Não foi possível registrar o check-in agora. Tente novamente." };
     if ((await getAutoSettings(user.id)).checkin)
       await notifyStudents(user.id, [studentId], { title: "✅ Check-in confirmado!", body: isTrial ? "Sua aula experimental foi registrada. Bom treino!" : extra ? "Sua segunda aula de hoje foi registrada. Bom treino!" : "Sua aula de hoje foi registrada. Bom treino!", kind: "checkin", url: "/aluno/inicio" });
-    if (!isTrial) await feeNotices(supabase, user.id, studentId);
+    if (!isTrial) await retroNotice(supabase, user.id, studentId); // 1º: retrospectiva (aula 10, 20, 30…)
+    if (!isTrial) await feeNotices(supabase, user.id, studentId); // 2º: avisos de renovação
     revalidatePath(`/admin/alunos/${studentId}`);
     const c = created as { id: string; checked_in_at: string };
     return { ok: true, id: c.id, at: c.checked_in_at, already: false };
@@ -153,6 +154,16 @@ export async function checkInStudent(studentId: string, isTrial = false, extra =
 }
 
 type Db = Awaited<ReturnType<typeof requireAdmin>>["supabase"];
+
+/** Na aula 10, 20, 30…: aviso com a retrospectiva pronta (aparece logo depois do "Check-in confirmado" e antes dos avisos de renovação). */
+async function retroNotice(supabase: Db, adminId: string, studentId: string) {
+  try {
+    const { count } = await supabase.from("student_checkins").select("id", { count: "exact", head: true }).eq("student_id", studentId).eq("is_trial", false);
+    const n = count || 0;
+    if (n > 0 && n % 10 === 0)
+      await notifyStudents(adminId, [studentId], { title: `Aula ${n} concluída! 🏆`, body: `Você completou ${n === 10 ? "suas primeiras 10 aulas" : "mais 10 aulas"}. Sua retrospectiva está pronta, toque em "Ver agora" para assistir. Ela aparece só uma vez.`, kind: "aviso", url: "/aluno/inicio?retro=1", ref: `retro-${studentId}-${n / 10}` });
+  } catch { /* opcional */ }
+}
 
 /** Avisos financeiros discretos, disparados só no check-in do aluno (nunca quebram o check-in). */
 async function feeNotices(supabase: Db, adminId: string, studentId: string) {

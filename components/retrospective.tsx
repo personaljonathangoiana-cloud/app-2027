@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Play, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { X } from "lucide-react";
 import type { RetroData } from "@/lib/retrospective";
 
 const GOLD = "#E8C46A", BLK = "#0e0c08", CREAM = "#f6f0e0";
@@ -119,18 +120,12 @@ export function Player({ d, onClose }: { d: RetroData; onClose: () => void }) {
   );
 }
 
-export default function RetrospectiveCard({ data, studentId }: { data: RetroData; studentId: string }) {
+/** Abre a retrospectiva uma única vez, quando o aluno toca em "Ver agora" no aviso da aula 10, 20, 30… */
+export default function RetrospectiveOnce({ data, studentId }: { data: RetroData; studentId: string }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const key = `jg_retro_${studentId}_${data.n}`;
-  useEffect(() => { try { if (!localStorage.getItem(key)) setOpen(true); } catch { /* sem storage */ } }, [key]);
-  const close = () => { setOpen(false); try { localStorage.setItem(key, "1"); } catch { /* sem storage */ } };
-  return (
-    <>
-      <button type="button" onClick={() => setOpen(true)} className="flex w-full items-center gap-4 rounded-2xl border border-gold/50 bg-gradient-to-b from-gold/15 to-gold/[.03] p-4 text-left">
-        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-gold-soft text-black"><Play size={22} fill="currentColor" /></span>
-        <span className="min-w-0 flex-1"><span className="block text-xs font-semibold uppercase tracking-wider text-gold-soft">Retrospectiva</span><span className="block font-display text-lg font-bold leading-tight text-white">Suas {data.classes} aulas</span><span className="block text-xs text-neutral-400">Toque para assistir</span></span>
-      </button>
-      {open && <Player d={data} onClose={close} />}
-    </>
-  );
+  useEffect(() => { try { if (!localStorage.getItem(key)) setOpen(true); else router.replace("/aluno/inicio"); } catch { setOpen(true); } }, [key, router]);
+  const close = () => { setOpen(false); try { localStorage.setItem(key, "1"); } catch { /* sem storage */ } router.replace("/aluno/inicio"); };
+  return open ? <Player d={data} onClose={close} /> : null;
 }
