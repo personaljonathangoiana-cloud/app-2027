@@ -1,7 +1,7 @@
 import Link from "next/link";
 import {
   Users, CalendarCheck, CalendarDays, CircleDollarSign, ArrowRight, ChartNoAxesCombined, Trophy, Star, Bell,
-  Wallet, Dumbbell, Zap, Heart, CircleCheck, ChevronDown, CircleAlert
+  Wallet, Dumbbell, Zap, Heart, CircleCheck, ChevronDown, CircleAlert, Cake
 } from "lucide-react";
 import { requireAdmin, getSettings } from "@/lib/auth";
 import { RevenueChart } from "@/components/charts";
@@ -11,6 +11,7 @@ import {
   money, monthISO, spMidnight, spParts, spDateOf, todayISO, addDaysISO, fmtTime, pctChange, monthLabel, focusLabel, STATUS_LABEL
 } from "@/lib/format";
 import { rows } from "@/lib/types";
+import { upcomingBirthdays, whenLabel } from "@/lib/birthdays";
 
 export const metadata = { title: "Dashboard" };
 
@@ -95,11 +96,26 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const goal = Number(settings.monthly_goal || 0);
   const goalPct = goal ? Math.min(100, Math.round((revenue / goal) * 100)) : 0;
   const { hour } = spParts();
+  const { data: bdRows } = await supabase.from("students").select("id, full_name, birth_date").eq("status", "active").not("birth_date", "is", null).limit(2000);
+  const birthdays = upcomingBirthdays((bdRows || []) as { id: string; full_name: string; birth_date: string | null }[], today, 30).slice(0, 6);
 
   return (
     <div className="space-y-5 animate-in">
       {/* Cadastro rápido de aluno */}
       <QuickSignup personalName={settings.display_name} savedMessage={settings.quick_signup_message ?? null} />
+
+      {birthdays.length > 0 && (
+        <section className="card p-4">
+          <p className="mb-2 flex items-center gap-2 text-sm font-semibold"><Cake size={18} className="text-gold" /> Próximos aniversários</p>
+          <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {birthdays.map(b => (
+              <li key={b.id}><Link href={`/admin/alunos/${b.id}`} className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[.03] px-3 py-2 text-sm">
+                <span className="truncate">{b.name}</span><span className={`shrink-0 text-xs ${b.daysUntil <= 1 ? "font-semibold text-gold-soft" : "text-neutral-400"}`}>{String(b.day).padStart(2, "0")}/{String(b.month).padStart(2, "0")} · {whenLabel(b.daysUntil)}</span>
+              </Link></li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* KPIs */}
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

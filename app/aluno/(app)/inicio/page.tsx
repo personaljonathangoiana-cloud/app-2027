@@ -10,6 +10,7 @@ import RetrospectiveCard from "@/components/retrospective";
 import { getRetrospective } from "@/lib/retrospective";
 import { getClassReport } from "@/lib/class-report";
 import XpCard from "@/components/xp-card";
+import { upcomingBirthdays } from "@/lib/birthdays";
 import ConquestCelebration from "@/components/conquest-celebration";
 import StudentPromotions from "@/components/student-promotions";
 import { benefitLabel, type Promotion } from "@/lib/promotions";
@@ -30,7 +31,7 @@ const TILES = [
 export default async function StudentHome() {
   const ctx = await requireStudent();
   const db = createServiceClient();
-  const [trainer, balance, apptRes, annRes, msgRes, retro, report, ckRes] = await Promise.all([
+  const [trainer, balance, apptRes, annRes, msgRes, retro, report, ckRes, bdRes] = await Promise.all([
     getTrainerForStudent(ctx.adminId),
     getClassBalance(db as never, ctx.student.id).catch(() => null),
     db.from("appointments").select("id, starts_at, category, location, status").eq("student_id", ctx.student.id).eq("status", "confirmed").gte("starts_at", new Date().toISOString()).order("starts_at").limit(1),
@@ -38,8 +39,10 @@ export default async function StudentHome() {
     db.from("messages").select("id", { count: "exact", head: true }).eq("student_id", ctx.student.id).eq("sender", "trainer").is("read_at", null),
     getRetrospective(db as never, ctx.student, ctx.adminId).catch(() => null),
     getClassReport(db as never, ctx.student).catch(() => null),
-    db.from("student_checkins").select("id", { count: "exact", head: true }).eq("student_id", ctx.student.id).eq("is_trial", false)
+    db.from("student_checkins").select("id", { count: "exact", head: true }).eq("student_id", ctx.student.id).eq("is_trial", false),
+    db.from("students").select("birth_date").eq("id", ctx.student.id).maybeSingle()
   ]);
+  const isBirthday = (() => { const b = (bdRes.data as { birth_date: string | null } | null)?.birth_date; return !!b && upcomingBirthdays([{ id: "x", full_name: "x", birth_date: b }], todayISO(), 0).length > 0; })();
   const classCount = ckRes.count || 0;
   const next = rows<Appointment>(apptRes.data)[0] || null;
   const anns = rows<Announcement>(annRes.data);
@@ -94,6 +97,7 @@ export default async function StudentHome() {
       </section>
 
       <div className="space-y-4">
+        {isBirthday && <section className="rounded-2xl border border-gold/60 bg-gradient-to-br from-gold/20 to-transparent p-4 text-center"><p className="text-3xl">🎂</p><p className="mt-1 font-display text-xl font-bold">Feliz aniversário, {firstName(ctx.student.full_name)}!</p><p className="mt-1 text-sm text-neutral-300">Que o novo ciclo venha com muita saúde, força e performance.</p></section>}
         <section className="grid grid-cols-4 gap-2.5">
           {TILES.map(({ href, label, Icon }) => (
             <Link key={href} href={href} className="relative flex flex-col items-center gap-2.5 rounded-2xl border border-gold/20 bg-gradient-to-b from-white/[.05] to-white/[.01] px-1 py-4 text-center transition active:scale-95">

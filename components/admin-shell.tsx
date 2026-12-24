@@ -3,6 +3,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Bell, CalendarDays, LogOut } from "lucide-react";
 import { requireAdmin, getSettings } from "@/lib/auth";
+import BirthdayPopup from "@/components/birthday-popup";
+import { upcomingBirthdays } from "@/lib/birthdays";
+import { todayISO } from "@/lib/format";
 import { DesktopNav, MobileNav } from "@/components/admin-nav";
 import Flash from "@/components/flash";
 import { initials, TZ } from "@/lib/format";
@@ -14,6 +17,9 @@ export default async function AdminShell({ children }: { children: React.ReactNo
     .eq("admin_id", user.id).eq("sender", "student").is("read_at", null);
   const { count: alerts } = await supabase.from("admin_alerts").select("id", { count: "exact", head: true }).eq("admin_id", user.id).is("read_at", null);
   const bell = (unread || 0) + (alerts || 0);
+  const todayStr = todayISO();
+  const { data: bdRows } = await supabase.from("students").select("id, full_name, birth_date").eq("status", "active").not("birth_date", "is", null).limit(2000);
+  const bdays = upcomingBirthdays((bdRows || []) as { id: string; full_name: string; birth_date: string | null }[], todayStr, 7).filter(b => b.daysUntil === 7 || b.daysUntil === 1 || b.daysUntil === 0);
   const today = new Date().toLocaleDateString("pt-BR", { weekday: "short", day: "numeric", month: "long", year: "numeric", timeZone: TZ })
     .replace(/^\w/, c => c.toUpperCase()).replace(".", "").replace(/ de (\w)/, (_m, c: string) => ` de ${c.toUpperCase()}`);
   const nav = { brand: settings.brand_name, subtitle: settings.brand_subtitle, unread: unread || 0 };
@@ -49,7 +55,7 @@ export default async function AdminShell({ children }: { children: React.ReactNo
           </div>
         </header>
         <Suspense fallback={null}><Flash /></Suspense>
-        <main className="relative z-10 mx-auto max-w-[1600px] px-4 pb-10 pt-4 sm:px-6 lg:px-8"><AdminInstallBanner />{children}</main>
+        <main className="relative z-10 mx-auto max-w-[1600px] px-4 pb-10 pt-4 sm:px-6 lg:px-8"><AdminInstallBanner /><BirthdayPopup items={bdays} year={Number(todayStr.slice(0, 4))} />{children}</main>
       </div>
     </div>
   );

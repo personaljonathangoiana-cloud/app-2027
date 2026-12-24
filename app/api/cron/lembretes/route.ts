@@ -3,6 +3,7 @@ import { timingSafeEqual } from "crypto";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { getAutoSettings, notifyStudents } from "@/lib/notify";
 import { addDaysISO, spParts, todayISO } from "@/lib/format";
+import { upcomingBirthdays } from "@/lib/birthdays";
 
 export const dynamic = "force-dynamic";
 
@@ -73,6 +74,23 @@ export async function GET(request: Request) {
       else if (p.due_at < today && !p.overdue_notified_at) {
         sent += await notifyStudents(p.admin_id, [p.student_id], { title: "⚠️ Pagamento pendente", body: `Há uma mensalidade com vencimento em ${d}/${m} sem pagamento registrado. Fale com seu personal.`, kind: "vencimento", url: "/aluno/inicio", ref: `late-${p.id}` });
         await db.from("payments").update({ overdue_notified_at: now.toISOString() }).eq("id", p.id);
+      }
+    }
+  }
+  // 4) aniversários: alertas para o personal (1 semana e 1 dia antes) e parabéns ao aluno a partir das 09:00 (uma única vez por ano)
+  {
+    const today = todayISO(), year = Number(today.slice(0, 4));
+    const { data } = await db.from("students").select("id, admin_id, full_name, birth_date").eq("status", "active").not("birth_date", "is", null).limit(2000);
+    const sts = (data || []) as { id: string; admin_id: string; full_name: string; birth_date: string }[];
+    const byId = new Map(sts.map(x => [x.id, x]));
+    for (const b of upcomingBirthdays(sts, today, 7)) {
+      const st = byId.get(b.id); if (!st) continue;
+      const dd = `${String(b.day).padStart(2, "0")}/${String(b.month).padStart(2, "0")}`;
+      if (b.daysUntil === 7 || b.daysUntil === 1)
+        await db.from("admin_alerts").insert({ admin_id: st.admin_id, student_id: st.id, kind: "aniversario", title: `Aniversário ${b.daysUntil === 7 ? "em 1 semana" : "amanhã"}: ${st.full_name}`, body: `${st.full_name} faz aniversário ${b.daysUntil === 7 ? "em 1 semana" : "amanhã"} (${dd})${b.turning ? `, completando ${b.turning} anos` : ""}.`, url: `/admin/alunos/${st.id}`, ref: `bday-admin-${st.id}-${year}-${b.daysUntil}` });
+      if (b.daysUntil === 0 && hour >= 9) {
+        const first = st.full_name.trim().split(/\s+/)[0];
+        sent += await notifyStudents(st.admin_id, [st.id], { title: `🎂 Feliz aniversário, ${first}!`, body: `Parabéns pelo seu dia, ${first}! Que o novo ciclo venha com muita saúde, força e performance. Conte comigo nessa jornada. 💪`, kind: "aviso", url: "/aluno/inicio", ref: `bday-${st.id}-${year}` });
       }
     }
   }
