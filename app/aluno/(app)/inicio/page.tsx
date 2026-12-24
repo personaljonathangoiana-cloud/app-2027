@@ -6,6 +6,8 @@ import { getClassBalance } from "@/lib/class-balance";
 import { createServiceClient } from "@/lib/supabase/admin";
 import InstallPrompt from "@/components/install-prompt";
 import RenewPackage from "@/components/renew-package";
+import RetrospectiveCard from "@/components/retrospective";
+import { getRetrospective } from "@/lib/retrospective";
 import StudentPromotions from "@/components/student-promotions";
 import { benefitLabel, type Promotion } from "@/lib/promotions";
 import { pixPayload } from "@/lib/pix";
@@ -25,12 +27,13 @@ const TILES = [
 export default async function StudentHome() {
   const ctx = await requireStudent();
   const db = createServiceClient();
-  const [trainer, balance, apptRes, annRes, msgRes] = await Promise.all([
+  const [trainer, balance, apptRes, annRes, msgRes, retro] = await Promise.all([
     getTrainerForStudent(ctx.adminId),
     getClassBalance(db as never, ctx.student.id).catch(() => null),
     db.from("appointments").select("id, starts_at, category, location, status").eq("student_id", ctx.student.id).eq("status", "confirmed").gte("starts_at", new Date().toISOString()).order("starts_at").limit(1),
     db.from("announcements").select("id, title, body, created_at, student_id").eq("admin_id", ctx.adminId).or(`student_id.is.null,student_id.eq.${ctx.student.id}`).order("created_at", { ascending: false }).limit(3),
-    db.from("messages").select("id", { count: "exact", head: true }).eq("student_id", ctx.student.id).eq("sender", "trainer").is("read_at", null)
+    db.from("messages").select("id", { count: "exact", head: true }).eq("student_id", ctx.student.id).eq("sender", "trainer").is("read_at", null),
+    getRetrospective(db as never, ctx.student, ctx.adminId).catch(() => null)
   ]);
   const next = rows<Appointment>(apptRes.data)[0] || null;
   const anns = rows<Announcement>(annRes.data);
@@ -113,6 +116,8 @@ export default async function StudentHome() {
             <p className="mt-3 text-sm text-neutral-400">Seu personal ainda não lançou um pacote de aulas. Assim que ele lançar, o saldo aparece aqui.</p>
           )}
         </Link>
+
+        {retro && <RetrospectiveCard data={retro} studentId={ctx.student.id} />}
 
         {renew && <RenewPackage code={renew.code} amountLabel={renew.amountLabel} classes={renew.classes} qrUrl={renew.qrUrl} left={left} />}
 
