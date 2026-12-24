@@ -9,6 +9,8 @@ import RenewPackage from "@/components/renew-package";
 import RetrospectiveCard from "@/components/retrospective";
 import { getRetrospective } from "@/lib/retrospective";
 import { getClassReport } from "@/lib/class-report";
+import XpCard from "@/components/xp-card";
+import ConquestCelebration from "@/components/conquest-celebration";
 import StudentPromotions from "@/components/student-promotions";
 import { benefitLabel, type Promotion } from "@/lib/promotions";
 import { pixPayload } from "@/lib/pix";
@@ -28,15 +30,17 @@ const TILES = [
 export default async function StudentHome() {
   const ctx = await requireStudent();
   const db = createServiceClient();
-  const [trainer, balance, apptRes, annRes, msgRes, retro, report] = await Promise.all([
+  const [trainer, balance, apptRes, annRes, msgRes, retro, report, ckRes] = await Promise.all([
     getTrainerForStudent(ctx.adminId),
     getClassBalance(db as never, ctx.student.id).catch(() => null),
     db.from("appointments").select("id, starts_at, category, location, status").eq("student_id", ctx.student.id).eq("status", "confirmed").gte("starts_at", new Date().toISOString()).order("starts_at").limit(1),
     db.from("announcements").select("id, title, body, created_at, student_id").eq("admin_id", ctx.adminId).or(`student_id.is.null,student_id.eq.${ctx.student.id}`).order("created_at", { ascending: false }).limit(3),
     db.from("messages").select("id", { count: "exact", head: true }).eq("student_id", ctx.student.id).eq("sender", "trainer").is("read_at", null),
     getRetrospective(db as never, ctx.student, ctx.adminId).catch(() => null),
-    getClassReport(db as never, ctx.student).catch(() => null)
+    getClassReport(db as never, ctx.student).catch(() => null),
+    db.from("student_checkins").select("id", { count: "exact", head: true }).eq("student_id", ctx.student.id).eq("is_trial", false)
   ]);
+  const classCount = ckRes.count || 0;
   const next = rows<Appointment>(apptRes.data)[0] || null;
   const anns = rows<Announcement>(annRes.data);
   const unreadMsgs = msgRes.count || 0;
@@ -120,6 +124,9 @@ export default async function StudentHome() {
         </Link>
 
         {retro && <RetrospectiveCard data={retro} studentId={ctx.student.id} />}
+
+        {classCount > 0 && <XpCard count={classCount} />}
+        <ConquestCelebration studentId={ctx.student.id} count={classCount} />
 
         {renew && <RenewPackage code={renew.code} amountLabel={renew.amountLabel} classes={renew.classes} qrUrl={renew.qrUrl} left={left} report={report} />}
 
