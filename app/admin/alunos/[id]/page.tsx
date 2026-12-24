@@ -9,7 +9,7 @@ import { endSessions, generateCode, revokeAccess } from "../actions";
 import { isUuid } from "@/lib/forms";
 import StartWorkout from "@/components/start-workout";
 import { buildStartPlans, getTodayCheckin } from "@/lib/start-workout-data";
-import { setClassAdjust } from "./treino-actions";
+import { setClassAdjust, giveBadge, removeBadge } from "./treino-actions";
 import { createPayment } from "@/app/admin/financeiro/actions";
 import { PAYMENT_METHODS } from "@/lib/format";
 import { getClassBalance } from "@/lib/class-balance";
@@ -49,6 +49,7 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
   const appts = rows<Appointment>(apptRes.data);
   const today = todayISO();
   const balance = await getClassBalance(supabase, id).catch(() => null);
+  const { data: badgeRows } = await supabase.from("student_badges").select("id, title, message, created_at").eq("student_id", id).order("created_at", { ascending: false }).limit(20);
   const { count: ckCount } = await supabase.from("student_checkins").select("id", { count: "exact", head: true }).eq("student_id", id).eq("is_trial", false);
   const xp = progress(ckCount || 0);
   const { data: fxData } = await supabase.from("student_fixed_slots").select("id, weekday, start_time, duration_min").eq("student_id", id).eq("active", true).order("weekday").order("start_time");
@@ -156,6 +157,23 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
               )}
               {(ckCount || 0) > 0 && <p className="mb-2 rounded-xl border border-gold/30 px-3 py-2 text-xs text-gold-light">Nível <b>{xp.level}</b> · {xp.title} · {xp.xp} XP · {xp.medals.length} {xp.medals.length === 1 ? "medalha" : "medalhas"}</p>}
               {classReport && <div className="mb-2"><ClassReportButton report={classReport} /></div>}
+              <details className="mb-2 rounded-xl border border-gold/30">
+                <summary className="cursor-pointer px-3 py-2 text-xs font-semibold text-gold-light">Dar medalha ao aluno{(badgeRows || []).length > 0 ? ` · ${(badgeRows || []).length} dada${(badgeRows || []).length > 1 ? "s" : ""}` : ""}</summary>
+                <form action={giveBadge.bind(null, id)} className="grid gap-2 p-3">
+                  <input name="title" required maxLength={60} list="badge-ideas" placeholder="Ex.: Superação" className="input" />
+                  <datalist id="badge-ideas"><option value="Superação" /><option value="Voltou com tudo" /><option value="Foco total" /><option value="Aluno do mês" /><option value="Recorde pessoal" /></datalist>
+                  <textarea name="message" maxLength={240} rows={2} placeholder="Mensagem para o aluno (opcional)" className="input" />
+                  <button className="btn-gold btn-sm">Entregar medalha</button>
+                </form>
+                {(badgeRows || []).length > 0 && (
+                  <ul className="divide-y divide-neutral-800 border-t border-neutral-800 text-xs">
+                    {(badgeRows as { id: string; title: string; message: string | null; created_at: string }[]).map(b => (
+                      <li key={b.id} className="flex items-center justify-between gap-2 px-3 py-2"><span><b className="text-gold-light">{b.title}</b>{b.message ? ` · ${b.message}` : ""}</span>
+                        <form action={removeBadge.bind(null, id, b.id)}><ConfirmButton message="Remover esta medalha do aluno?" className="btn-ghost btn-sm !text-red-300">Remover</ConfirmButton></form></li>
+                    ))}
+                  </ul>
+                )}
+              </details>
               {balance?.hasPackages && (
                 <form action={setClassAdjust.bind(null, id)} className="mb-3 flex items-center gap-2 text-xs text-neutral-400">
                   <label htmlFor="adjust" className="flex-1">Aulas já usadas antes do app (ajuste manual)</label>

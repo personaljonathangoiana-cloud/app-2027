@@ -202,3 +202,25 @@ export async function setClassAdjust(studentId: string, fd: FormData) {
   await supabase.from("students").update({ classes_adjust: n }).eq("id", studentId);
   revalidatePath(`/admin/alunos/${studentId}`);
 }
+
+/** O personal entrega uma medalha personalizada ao aluno (aparece em Conquistas e como aviso). */
+export async function giveBadge(studentId: string, fd: FormData) {
+  const { supabase, user } = await requireAdmin();
+  if (!isUuid(studentId)) return;
+  const title = String(fd.get("title") || "").trim().slice(0, 60);
+  const message = String(fd.get("message") || "").trim().slice(0, 240);
+  if (!title) return;
+  const { data: st } = await supabase.from("students").select("id").eq("id", studentId).maybeSingle();
+  if (!st) return;
+  const { error } = await supabase.from("student_badges").insert({ admin_id: user.id, student_id: studentId, title, message: message || null });
+  if (error) return;
+  await notifyStudents(user.id, [studentId], { title: `Medalha nova: ${title} 🏅`, body: message || "Seu personal te deu uma medalha. Veja em Conquistas.", kind: "aviso", url: "/aluno/conquistas" });
+  revalidatePath(`/admin/alunos/${studentId}`);
+}
+
+export async function removeBadge(studentId: string, badgeId: string) {
+  const { supabase } = await requireAdmin();
+  if (!isUuid(studentId) || !isUuid(badgeId)) return;
+  await supabase.from("student_badges").delete().eq("id", badgeId).eq("student_id", studentId);
+  revalidatePath(`/admin/alunos/${studentId}`);
+}

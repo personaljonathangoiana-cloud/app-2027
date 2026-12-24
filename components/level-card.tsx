@@ -14,6 +14,7 @@ function Icon({ kind, ink }: { kind: Tier["kind"]; ink: string }) {
 export default function LevelCard({ tier, locked = false, className = "" }: { tier: Tier; locked?: boolean; className?: string }) {
   return (
     <div className={`relative aspect-[9/13] overflow-hidden rounded-2xl ${className}`} style={{ background: locked ? "linear-gradient(160deg,#2a2720,#16140f)" : `linear-gradient(160deg,${tier.c1},${tier.c2})`, color: locked ? "#6b6552" : tier.ink, boxShadow: locked ? "none" : `0 8px 28px -8px ${tier.glow}99` }}>
+      {!locked && <span className={`holo-shine ${tier.level >= 20 ? "holo-rainbow" : ""}`} />}
       <div className="absolute inset-[5px] rounded-[14px] border" style={{ borderColor: "currentColor", opacity: 0.35 }} />
       <span className="absolute left-2.5 top-2.5 grid h-6 w-6 place-items-center rounded-full text-[9px] font-bold" style={{ background: locked ? "#3a362a" : tier.ink, color: locked ? "#8a826a" : tier.c1 }}>JG</span>
       <span className="absolute right-3 top-3.5 text-[8px] font-semibold tracking-wider">{tier.rarity}</span>
