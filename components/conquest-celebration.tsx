@@ -1,12 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { MEDALS, XP_PER_CLASS, progress } from "@/lib/gamification";
+import { MEDALS, XP_PER_CLASS, progress, type Tier } from "@/lib/gamification";
 import LevelCard from "@/components/level-card";
 
 /** Tela de comemoração: aparece uma vez quando o aluno ganha medalha ou sobe para um nível com carta nova. */
 export default function ConquestCelebration({ studentId, count }: { studentId: string; count: number }) {
-  const [show, setShow] = useState<null | { medal: number | null; bonus: number; newCard: ReturnType<typeof progress>["tier"]; level: number; prevLevel: number; xp: number; pct: number; toNext: number }>(null);
+  const [show, setShow] = useState<null | { medal: number | null; bonus: number; newCard: Tier | null; level: number; prevLevel: number; xp: number; pct: number; toNext: number }>(null);
   useEffect(() => {
     const key = `jg_conq_${studentId}`;
     try {
