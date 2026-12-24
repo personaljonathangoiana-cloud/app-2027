@@ -14,10 +14,10 @@ type Slide = { id: "open" | "const" | "evo" | "end"; ms: number; bg: string; dar
 
 export function Player({ d, onClose }: { d: RetroData; onClose: () => void }) {
   const slides: Slide[] = [
-    { id: "open", ms: 2300, bg: BLK, dark: false },
-    { id: "const", ms: 2000, bg: GOLD, dark: true },
-    ...(d.evolution ? [{ id: "evo" as const, ms: 2000, bg: BLK, dark: false }] : []),
-    { id: "end", ms: 2400, bg: BLK, dark: false }
+    { id: "open", ms: 3200, bg: BLK, dark: false },
+    { id: "const", ms: 2800, bg: GOLD, dark: true },
+    ...(d.evolution ? [{ id: "evo" as const, ms: 2800, bg: BLK, dark: false }] : []),
+    { id: "end", ms: 3400, bg: BLK, dark: false }
   ];
   const total = slides.reduce((a, s) => a + s.ms, 0);
   const [e, setE] = useState(0);
@@ -38,7 +38,9 @@ export function Player({ d, onClose }: { d: RetroData; onClose: () => void }) {
   for (let i = 0; i < slides.length; i++) { if (el < acc + slides[i].ms) { idx = i; lt = el - acc; break; } acc += slides[i].ms; if (i === slides.length - 1) lt = slides[i].ms; }
   const s = slides[idx];
   const fg = s.dark ? BLK : CREAM, mut = s.dark ? "#3c2d0a" : "#a09680", accent = s.dark ? BLK : GOLD;
-  const t = lt / 1000;
+  // as animações de cada tela foram desenhadas para a duração original; esticamos o tempo local para acompanhar a tela mais longa
+  const ORIG: Record<string, number> = { open: 2300, const: 2000, evo: 2000, end: 2400 };
+  const t = (lt / s.ms) * (ORIG[s.id] / 1000);
   const go = (dir: 1 | -1) => {
     const starts = slides.map((_, i) => slides.slice(0, i).reduce((a, x) => a + x.ms, 0));
     const target = dir === 1 ? (starts[idx + 1] ?? total) : (starts[Math.max(0, idx - 1)]);
