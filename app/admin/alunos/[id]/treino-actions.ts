@@ -3,6 +3,7 @@ import { checkPlanPenultimate } from "@/lib/plan-alerts";
 import { getAutoSettings, notifyStudents } from "@/lib/notify";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
+import { getRetrospective, type RetroData } from "@/lib/retrospective";
 import { isUuid } from "@/lib/forms";
 import { firstName, spMidnight, todayISO } from "@/lib/format";
 import { getClassBalance } from "@/lib/class-balance";
@@ -17,7 +18,7 @@ export type SaveInput = {
     hr: number | null; speed: string | null; rpe: number | null; notes: string | null; contraction?: string | null;
   }[];
 };
-export type SaveResult = { ok: true; report: Report } | { ok: false; error: string };
+export type SaveResult = { ok: true; report: Report; retro?: RetroData | null } | { ok: false; error: string };
 
 const SPEEDS = ["Lenta", "Controlada", "Moderada", "Rápida", "Explosiva"];
 const clampNum = (v: unknown, min: number, max: number, decimals = 0): number | null => {
@@ -110,9 +111,12 @@ export async function saveTrainerWorkout(studentId: string, input: SaveInput): P
       plannedCount: (planItems || []).length, durationMinutes: duration, items, history
     });
     try { const bal = await getClassBalance(supabase, studentId); report.classNo = bal.hasPackages ? bal.used : null; } catch { report.classNo = null; }
+    // retrospectiva só ao fechar um ciclo de 10 aulas (10, 20, 30...)
+    let retro: RetroData | null = null;
+    if (report.classNo && report.classNo % 10 === 0) { try { retro = await getRetrospective(supabase as never, student as { id: string; full_name: string }, user.id); } catch { retro = null; } }
     revalidatePath(`/admin/alunos/${studentId}`);
     revalidatePath("/admin");
-    return { ok: true, report };
+    return { ok: true, report, retro };
   } catch {
     return { ok: false, error: "Algo deu errado ao salvar. Tente novamente." };
   }

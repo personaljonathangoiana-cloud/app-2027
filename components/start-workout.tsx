@@ -7,6 +7,8 @@ import { Activity, ArrowLeft, ArrowRight, Check, ChevronRight, Clock, Dumbbell, 
 import ExerciseDemo from "@/components/exercise-demo";
 import WorkoutReportView from "@/components/workout-report-view";
 import WorkoutFinishIntro from "@/components/workout-finish-intro";
+import { Player as RetroPlayer } from "@/components/retrospective";
+import type { RetroData } from "@/lib/retrospective";
 import { checkInStudent, saveTrainerWorkout } from "@/app/admin/alunos/[id]/treino-actions";
 import type { Report } from "@/lib/workout-report";
 import { CONTRACTION_OPTIONS } from "@/lib/contraction";
@@ -116,6 +118,8 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
   const [report, setReport] = useState<Report | null>(null);
   const [saving, setSaving] = useState(false);
   const [introDone, setIntroDone] = useState(false);
+  const [retro, setRetro] = useState<RetroData | null>(null);
+  const [retroDone, setRetroDone] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [rest, setRest] = useState<number | null>(null);
@@ -249,7 +253,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
     setSaving(false);
     if (!res) { setError("Não foi possível salvar agora. Seus dados continuam guardados — tente novamente."); return; }
     if (!res.ok) { setError(res.error); return; }
-    setIntroDone(false); setReport(res.report);
+    setIntroDone(false); setRetro(res.retro ?? null); setRetroDone(!res.retro); setReport(res.report);
     clearDraft();
   }
 
@@ -472,7 +476,8 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
         </div>
       )}
       {!saving && !error && report && !introDone && <WorkoutFinishIntro report={report} onDone={() => setIntroDone(true)} />}
-      {!saving && !error && report && introDone && <WorkoutReportView report={report} plan={plan} onHome={finalize} />}
+      {!saving && !error && report && introDone && !retroDone && retro && <RetroPlayer d={retro} onClose={() => setRetroDone(true)} />}
+      {!saving && !error && report && introDone && retroDone && <WorkoutReportView report={report} plan={plan} onHome={finalize} />}
     </div>
   );
 

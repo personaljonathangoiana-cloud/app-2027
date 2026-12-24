@@ -11,7 +11,7 @@ const dm = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { day: "2-
 
 type Slide = { id: "open" | "const" | "evo" | "end"; ms: number; bg: string; dark: boolean };
 
-function Player({ d, onClose }: { d: RetroData; onClose: () => void }) {
+export function Player({ d, onClose }: { d: RetroData; onClose: () => void }) {
   const slides: Slide[] = [
     { id: "open", ms: 2300, bg: BLK, dark: false },
     { id: "const", ms: 2000, bg: GOLD, dark: true },
