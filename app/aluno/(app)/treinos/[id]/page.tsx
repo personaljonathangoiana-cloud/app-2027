@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { currentWeek, hasOwnWeek, itemsForWeek, planWeeks } from "@/lib/plan-weeks";
 import { effectiveMuscles } from "@/lib/muscles";
 import { requireStudent } from "@/lib/student-session";
 import { createServiceClient } from "@/lib/supabase/admin";
@@ -9,16 +11,21 @@ import { finishWorkout } from "@/app/aluno/actions";
 
 export const metadata = { title: "Treino" };
 
-export default async function StudentWorkout({ params }: { params: Promise<{ id: string }> }) {
+export default async function StudentWorkout({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ semana?: string }> }) {
   const { id } = await params;
+  const { semana } = await searchParams;
   if (!isUuid(id)) notFound();
   const ctx = await requireStudent();
   const db = createServiceClient();
   // A ficha precisa ser do aluno logado e estar ativa
-  const { data: plan } = await db.from("workout_plans").select("id, name, notes, focus").eq("id", id).eq("student_id", ctx.student.id).eq("active", true).maybeSingle();
+  const { data: plan } = await db.from("workout_plans").select("id, name, notes, focus, weeks, starts_on, created_at").eq("id", id).eq("student_id", ctx.student.id).eq("active", true).maybeSingle();
   if (!plan) notFound();
   const { data } = await db.from("workout_plan_items").select("*, exercises(*)").eq("plan_id", id).order("sort_order").order("created_at");
-  const items = rows<PlanItem>(data);
+  const nWeeks = planWeeks(plan), nowWeek = currentWeek(plan);
+  const sw = Number(semana);
+  const viewWeek = nWeeks > 1 && Number.isInteger(sw) && sw >= 1 && sw <= nWeeks ? sw : nowWeek;
+  const allItems = rows<PlanItem>(data);
+  const items = nWeeks > 1 ? itemsForWeek(allItems, viewWeek) : allItems.filter(i => i.week == null || i.week === 1);
 
   const paths = items.map(i => i.exercises?.video_path).filter((p): p is string => !!p);
   const signed = new Map<string, string>();
@@ -54,5 +61,18 @@ export default async function StudentWorkout({ params }: { params: Promise<{ id:
     lastLoad: lastLoad.get(i.exercise_id) || null
   }));
 
-  return <WorkoutRunner planId={plan.id} planName={plan.name} notes={plan.notes} items={runnerItems} action={finishWorkout.bind(null, plan.id)} />;
+  return (
+    <div className="space-y-3">
+      {nWeeks > 1 && (
+        <div className="flex flex-wrap gap-2">
+          {Array.from({ length: nWeeks }, (_, k) => k + 1).map(w => (
+            <Link key={w} href={`/aluno/treinos/${plan.id}?semana=${w}`} replace className={`rounded-full border px-3.5 py-1.5 text-sm font-semibold ${viewWeek === w ? "border-gold bg-gold/15 text-gold-soft" : "border-neutral-700 text-neutral-300"}`}>
+              Semana {w}{w === nowWeek ? " · atual" : ""}{hasOwnWeek(allItems, w) ? "" : ""}
+            </Link>
+          ))}
+        </div>
+      )}
+      <WorkoutRunner key={viewWeek} planId={plan.id} planName={nWeeks > 1 ? `${plan.name} · Semana ${viewWeek}` : plan.name} notes={plan.notes} items={runnerItems} action={finishWorkout.bind(null, plan.id)} />
+    </div>
+  );
 }

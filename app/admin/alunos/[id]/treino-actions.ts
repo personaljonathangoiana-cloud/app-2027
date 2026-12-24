@@ -1,6 +1,7 @@
 "use server";
 import { checkPlanPenultimate } from "@/lib/plan-alerts";
 import { checkRenewalAlert } from "@/lib/renewal-alerts";
+import { currentWeek, itemsForWeek } from "@/lib/plan-weeks";
 import { getAutoSettings, notifyStudents } from "@/lib/notify";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
@@ -40,11 +41,12 @@ export async function saveTrainerWorkout(studentId: string, input: SaveInput): P
 
     const { data: student } = await supabase.from("students").select("id, full_name").eq("id", studentId).maybeSingle();
     if (!student) return { ok: false, error: "Aluno não encontrado." };
-    const { data: plan } = await supabase.from("workout_plans").select("id, name, student_id").eq("id", input.planId).maybeSingle();
+    const { data: plan } = await supabase.from("workout_plans").select("id, name, student_id, weeks, starts_on, created_at").eq("id", input.planId).maybeSingle();
     if (!plan || (plan as { student_id: string }).student_id !== studentId) return { ok: false, error: "Ficha não encontrada para este aluno." };
 
     // só aceita exercícios que realmente fazem parte da ficha
-    const { data: planItems } = await supabase.from("workout_plan_items").select("*, exercises(name)").eq("plan_id", input.planId);
+    const { data: planItemsAll } = await supabase.from("workout_plan_items").select("*, exercises(name)").eq("plan_id", input.planId);
+    const planItems = itemsForWeek((planItemsAll || []) as { week?: number | null }[], currentWeek(plan as { weeks?: number | null; starts_on?: string | null; created_at?: string | null }));
     const allowed = new Map<string, string>();
     const prescribed = new Map<string, Planned>(); // prescrição lida da ficha no servidor (não vem do navegador)
     for (const pi of (planItems || []) as unknown as { exercise_id: string; sets: number | null; reps: string | null; suggested_load: string | null; rest_seconds: number | null; hz?: string | null; on_sec?: number | null; off_sec?: number | null; iso_sec?: number | null; exercises: { name: string } | null }[]) {

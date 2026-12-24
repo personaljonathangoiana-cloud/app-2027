@@ -10,9 +10,10 @@ export type Exercise = {
 };
 export type WorkoutPlan = {
   id: string; admin_id?: string; student_id: string; name: string; weekday: string | null; notes: string | null;
-  active: boolean | null; focus: string | null; sort_order: number | null; total_sessions?: number | null; created_at?: string; published_at?: string | null;
+  active: boolean | null; focus: string | null; sort_order: number | null; total_sessions?: number | null; weeks?: number | null; starts_on?: string | null; created_at?: string; published_at?: string | null;
 };
 export type PlanItem = {
+  week?: number | null;
   id: string; plan_id: string; exercise_id: string; sort_order: number | null; sets: number | null; reps: string | null;
   suggested_load: string | null; hz?: string | null; on_sec?: number | null; off_sec?: number | null; iso_sec?: number | null; contraction_type?: string | null; rest_seconds: number | null; instructions: string | null; exercises: Exercise | null;
   primary_muscles?: string[] | null; secondary_muscles?: string[] | null; stabilizer_muscles?: string[] | null; // ajuste só desta ficha (null = biblioteca)

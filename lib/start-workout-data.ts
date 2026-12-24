@@ -1,4 +1,5 @@
 import "server-only";
+import { currentWeek, itemsForWeek } from "@/lib/plan-weeks";
 import { effectiveMuscles } from "@/lib/muscles";
 import type { ServerSupabase } from "@/lib/auth";
 import { addDaysISO, spMidnight, todayISO, WEEKDAYS } from "@/lib/format";
@@ -56,7 +57,7 @@ export async function buildStartPlans(supabase: ServerSupabase, studentId: strin
   }
 
   const built: SheetPlan[] = plans.map(p => {
-    const list: SheetExercise[] = items.filter(i => i.plan_id === p.id).map(i => {
+    const list: SheetExercise[] = itemsForWeek(items.filter(i => i.plan_id === p.id), currentWeek(p)).map(i => {
       const ex = i.exercises as Exercise;
       return {
         itemId: i.id, exerciseId: ex.id, name: ex.name, description: ex.description, equipment: ex.equipment, category: ex.category,
