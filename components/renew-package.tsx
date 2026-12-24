@@ -1,9 +1,11 @@
 "use client";
 import { useState } from "react";
 import { Check, Copy, QrCode, X } from "lucide-react";
+import ClassReportButton from "@/components/class-report";
+import type { ClassReport } from "@/lib/class-report";
 
 /** Cartão "Renovar pacote": Pix copia e cola com o valor combinado. */
-export default function RenewPackage({ code, amountLabel, classes, qrUrl }: { code: string; amountLabel: string; classes: number | null; qrUrl: string | null; left?: number }) {
+export default function RenewPackage({ code, amountLabel, classes, qrUrl, report }: { code: string; amountLabel: string; classes: number | null; qrUrl: string | null; left?: number; report?: ClassReport | null }) {
   const [copied, setCopied] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
   async function copy() {
@@ -15,7 +17,8 @@ export default function RenewPackage({ code, amountLabel, classes, qrUrl }: { co
     <section className="rounded-2xl border border-gold/35 bg-gradient-to-br from-[#1a150b] to-[#0c0c0c] p-4">
       <p className="flex items-center gap-2 text-[15px] font-semibold"><QrCode size={20} className="text-gold" /> Renovar pacote</p>
       <p className="mt-2 font-display text-2xl font-bold">{amountLabel}{classes ? <span className="ml-2 text-sm font-normal text-neutral-400">· {classes} aulas</span> : null}</p>
-      <div className="mt-3 flex gap-2">
+      {report && <div className="mt-3"><ClassReportButton report={report} /></div>}
+      <div className="mt-2 flex gap-2">
         <button type="button" onClick={() => void copy()} className="btn-gold btn-sm flex-1">{copied ? <><Check size={16} /> Copiado!</> : <><Copy size={16} /> Copiar Pix copia e cola</>}</button>
       </div>
       {qrUrl && <button type="button" onClick={() => setQrOpen(true)} className="btn-outline btn-sm mt-2 w-full"><QrCode size={16} /> Gerar QR code</button>}

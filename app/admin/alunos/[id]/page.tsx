@@ -13,6 +13,8 @@ import { setClassAdjust } from "./treino-actions";
 import { createPayment } from "@/app/admin/financeiro/actions";
 import { PAYMENT_METHODS } from "@/lib/format";
 import { getClassBalance } from "@/lib/class-balance";
+import { getClassReport } from "@/lib/class-report";
+import ClassReportButton from "@/components/class-report";
 import { fmtDate, focusLabel, money, waLink, todayISO } from "@/lib/format";
 import { row, rows, type Assessment, type Payment, type Student, type WorkoutPlan, type WorkoutSession, type Appointment } from "@/lib/types";
 
@@ -45,6 +47,7 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
   const appts = rows<Appointment>(apptRes.data);
   const today = todayISO();
   const balance = await getClassBalance(supabase, id).catch(() => null);
+  const classReport = await getClassReport(supabase as never, { id, full_name: st.full_name }).catch(() => null);
   const [startPlans, todayCheckin] = await Promise.all([buildStartPlans(supabase, id).catch(() => []), getTodayCheckin(supabase, id)]);
 
   return (
@@ -145,6 +148,7 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
                   Saldo de aulas: <b>{balance.remaining}</b> {balance.remaining === 1 ? "restante" : "restantes"} ({balance.credits} pagas · {balance.used} feitas{balance.late > 0 ? `, ${balance.late} descontada${balance.late > 1 ? "s" : ""} sem desmarcar` : ""})
                 </p>
               )}
+              {classReport && <div className="mb-2"><ClassReportButton report={classReport} /></div>}
               {balance?.hasPackages && (
                 <form action={setClassAdjust.bind(null, id)} className="mb-3 flex items-center gap-2 text-xs text-neutral-400">
                   <label htmlFor="adjust" className="flex-1">Aulas já usadas antes do app (ajuste manual)</label>
