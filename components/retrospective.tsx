@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import type { RetroData } from "@/lib/retrospective";
+import RetroShare from "@/components/retro-share";
 
 const GOLD = "#E8C46A", BLK = "#0e0c08", CREAM = "#f6f0e0";
 const ease = (t: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
@@ -114,6 +115,7 @@ export function Player({ d, onClose }: { d: RetroData; onClose: () => void }) {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/jg-logo.png" alt="" className="mx-auto h-16 w-auto" style={line(1.3, 1.8)} />
               <p className="text-sm" style={line(1.4, 1.9, { color: mut })}>Bora pras próximas {d.classes}, {d.firstName}!</p>
+              <div style={line(1.7, 2.2)}><RetroShare d={d} /></div>
             </div>
           )}
         </div>
