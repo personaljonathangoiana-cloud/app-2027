@@ -1,5 +1,6 @@
 "use server";
 import { checkPlanPenultimate } from "@/lib/plan-alerts";
+import { checkRenewalAlert } from "@/lib/renewal-alerts";
 import { getAutoSettings, notifyStudents } from "@/lib/notify";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
@@ -161,6 +162,7 @@ async function feeNotices(supabase: Db, adminId: string, studentId: string) {
 
     // 1) pacote de aulas: aviso na última aula do pacote (saldo = aulas pagas − check-ins)
     const bal = await getClassBalance(supabase, studentId);
+    await checkRenewalAlert(supabase, adminId, studentId); // alerta para o personal (independe do aviso ao aluno)
     if (bal.hasPackages && cfg.fee && bal.used === bal.credits)
       await notifyStudents(adminId, [studentId], { title: "Lembrete de renovação", body: "Esta foi a última aula do seu pacote. Renovação já disponível, consulte.", kind: "vencimento", url: "/aluno/inicio" });
 

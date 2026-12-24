@@ -12,6 +12,7 @@ import {
 } from "@/lib/format";
 import { rows } from "@/lib/types";
 import { upcomingBirthdays, whenLabel } from "@/lib/birthdays";
+import { getClassBalance } from "@/lib/class-balance";
 
 export const metadata = { title: "Dashboard" };
 
@@ -97,12 +98,31 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const goalPct = goal ? Math.min(100, Math.round((revenue / goal) * 100)) : 0;
   const { hour } = spParts();
   const { data: bdRows } = await supabase.from("students").select("id, full_name, birth_date").eq("status", "active").not("birth_date", "is", null).limit(2000);
+  const { data: renewAl } = await supabase.from("admin_alerts").select("id, student_id, title, created_at").eq("admin_id", user.id).eq("kind", "renovacao").is("read_at", null).order("created_at", { ascending: false }).limit(12);
+  // só mostra quem continua pendente (se já renovou, o saldo volta a ter aulas e o aviso some)
+  const renewals: { id: string; student_id: string; title: string }[] = [];
+  for (const a of (renewAl || []) as { id: string; student_id: string; title: string }[]) {
+    if (renewals.some(r => r.student_id === a.student_id)) continue;
+    const b = await getClassBalance(supabase, a.student_id).catch(() => null);
+    if (b && b.hasPackages && b.used >= b.credits) renewals.push(a);
+  }
   const birthdays = upcomingBirthdays((bdRows || []) as { id: string; full_name: string; birth_date: string | null }[], today, 30).slice(0, 6);
 
   return (
     <div className="space-y-5 animate-in">
       {/* Cadastro rápido de aluno */}
       <QuickSignup personalName={settings.display_name} savedMessage={settings.quick_signup_message ?? null} />
+
+      {renewals.length > 0 && (
+        <section className="card border-amber-400/40 p-4">
+          <p className="mb-2 flex items-center gap-2 text-sm font-semibold"><CircleAlert size={18} className="text-amber-300" /> Renovações pendentes</p>
+          <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {renewals.map(r => (
+              <li key={r.id}><Link href={`/admin/alunos/${r.student_id}`} className="block rounded-xl border border-amber-400/30 bg-amber-400/[.05] px-3 py-2 text-sm">{r.title}</Link></li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {birthdays.length > 0 && (
         <section className="card p-4">

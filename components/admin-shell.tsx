@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Bell, CalendarDays, LogOut } from "lucide-react";
 import { requireAdmin, getSettings } from "@/lib/auth";
 import BirthdayPopup from "@/components/birthday-popup";
+import AlertPopup, { type PopupAlert } from "@/components/alert-popup";
 import { upcomingBirthdays } from "@/lib/birthdays";
 import { todayISO } from "@/lib/format";
 import { DesktopNav, MobileNav } from "@/components/admin-nav";
@@ -17,6 +18,7 @@ export default async function AdminShell({ children }: { children: React.ReactNo
     .eq("admin_id", user.id).eq("sender", "student").is("read_at", null);
   const { count: alerts } = await supabase.from("admin_alerts").select("id", { count: "exact", head: true }).eq("admin_id", user.id).is("read_at", null);
   const bell = (unread || 0) + (alerts || 0);
+  const { data: renewRows } = await supabase.from("admin_alerts").select("id, title, body, url").eq("admin_id", user.id).eq("kind", "renovacao").is("read_at", null).gte("created_at", new Date(Date.now() - 5 * 86_400_000).toISOString()).order("created_at", { ascending: false }).limit(5);
   const todayStr = todayISO();
   const { data: bdRows } = await supabase.from("students").select("id, full_name, birth_date").eq("status", "active").not("birth_date", "is", null).limit(2000);
   const bdays = upcomingBirthdays((bdRows || []) as { id: string; full_name: string; birth_date: string | null }[], todayStr, 7).filter(b => b.daysUntil === 7 || b.daysUntil === 1 || b.daysUntil === 0);
@@ -55,7 +57,7 @@ export default async function AdminShell({ children }: { children: React.ReactNo
           </div>
         </header>
         <Suspense fallback={null}><Flash /></Suspense>
-        <main className="relative z-10 mx-auto max-w-[1600px] px-4 pb-10 pt-4 sm:px-6 lg:px-8"><AdminInstallBanner /><BirthdayPopup items={bdays} year={Number(todayStr.slice(0, 4))} />{children}</main>
+        <main className="relative z-10 mx-auto max-w-[1600px] px-4 pb-10 pt-4 sm:px-6 lg:px-8"><AdminInstallBanner /><AlertPopup items={(renewRows || []) as PopupAlert[]} /><BirthdayPopup items={bdays} year={Number(todayStr.slice(0, 4))} />{children}</main>
       </div>
     </div>
   );
