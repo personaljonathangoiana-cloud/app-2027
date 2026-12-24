@@ -132,6 +132,9 @@ function ItemFields({ item }: { item?: PlanItem }) {
       <label className="block"><span className="label">Carga</span><input name="suggested_load" defaultValue={item?.suggested_load ?? ""} className="input" placeholder="20 kg" /></label>
       <label className="block"><span className="label">Descanso (s)</span><input name="rest_seconds" type="number" min={0} max={600} step={5} defaultValue={item?.rest_seconds ?? 60} className="input" /></label>
       <label className="block"><span className="label">HTZ</span><input name="hz" defaultValue={item?.hz ?? ""} className="input" placeholder="Ex.: 85 Hz" /></label>
+      <label className="block"><span className="label">Tempo ON (s)</span><input name="on_sec" type="number" min={0} max={600} defaultValue={item?.on_sec ?? ""} className="input" placeholder="Ex.: 4" /></label>
+      <label className="block"><span className="label">Tempo OFF (s)</span><input name="off_sec" type="number" min={0} max={600} defaultValue={item?.off_sec ?? ""} className="input" placeholder="Ex.: 2" /></label>
+      <label className="block"><span className="label">Tempo isometria (s)</span><input name="iso_sec" type="number" min={0} max={3600} defaultValue={item?.iso_sec ?? ""} className="input" placeholder="Ex.: 20" /></label>
       <label className="block"><span className="label">Contração</span>
         <select name="contraction_type" defaultValue={item?.contraction_type ?? ""} className="input">
           <option value="">—</option>

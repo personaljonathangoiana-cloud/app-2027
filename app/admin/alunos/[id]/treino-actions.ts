@@ -16,6 +16,7 @@ export type SaveInput = {
     planItemId: string | null; exerciseId: string; name: string; setsPlanned: number;
     sets: number | null; loadKg: number | null; reps: number | null; isTime: boolean;
     hr: number | null; speed: string | null; rpe: number | null; notes: string | null; contraction?: string | null;
+    onSec?: number | null; offSec?: number | null; isoSec?: number | null;
   }[];
 };
 export type SaveResult = { ok: true; report: Report; retro?: RetroData | null } | { ok: false; error: string };
@@ -45,9 +46,9 @@ export async function saveTrainerWorkout(studentId: string, input: SaveInput): P
     const { data: planItems } = await supabase.from("workout_plan_items").select("*, exercises(name)").eq("plan_id", input.planId);
     const allowed = new Map<string, string>();
     const prescribed = new Map<string, Planned>(); // prescrição lida da ficha no servidor (não vem do navegador)
-    for (const pi of (planItems || []) as unknown as { exercise_id: string; sets: number | null; reps: string | null; suggested_load: string | null; rest_seconds: number | null; hz?: string | null; exercises: { name: string } | null }[]) {
+    for (const pi of (planItems || []) as unknown as { exercise_id: string; sets: number | null; reps: string | null; suggested_load: string | null; rest_seconds: number | null; hz?: string | null; on_sec?: number | null; off_sec?: number | null; iso_sec?: number | null; exercises: { name: string } | null }[]) {
       allowed.set(pi.exercise_id, pi.exercises?.name || "Exercício");
-      prescribed.set(pi.exercise_id, { sets: pi.sets ?? null, reps: pi.reps ?? null, load: pi.suggested_load ?? null, rest: pi.rest_seconds ?? null, hz: pi.hz ?? null });
+      prescribed.set(pi.exercise_id, { sets: pi.sets ?? null, reps: pi.reps ?? null, load: pi.suggested_load ?? null, rest: pi.rest_seconds ?? null, hz: pi.hz ?? null, onSec: pi.on_sec ?? null, offSec: pi.off_sec ?? null, isoSec: pi.iso_sec ?? null });
     }
 
     const items: SaveItem[] = [];
@@ -58,6 +59,7 @@ export async function saveTrainerWorkout(studentId: string, input: SaveInput): P
         setsPlanned: clampNum(raw.setsPlanned, 0, 50) ?? 0, sets: clampNum(raw.sets, 0, 50),
         loadKg: clampNum(raw.loadKg, 0, 2000, 2), reps: clampNum(raw.reps, 0, 3600), isTime: !!raw.isTime || raw.contraction === "iso",
         contraction: typeof raw.contraction === "string" && CONTRACTION_VALUES.includes(raw.contraction) ? raw.contraction : null,
+        onSec: clampNum(raw.onSec, 0, 600), offSec: clampNum(raw.offSec, 0, 600), isoSec: clampNum(raw.isoSec, 0, 3600),
         hr: clampNum(raw.hr, 1, 400), speed: typeof raw.speed === "string" && SPEEDS.includes(raw.speed) ? raw.speed : null,
         rpe: clampNum(raw.rpe, 1, 10), notes: text(raw.notes, 500), planned: prescribed.get(raw.exerciseId)
       };
@@ -93,6 +95,7 @@ export async function saveTrainerWorkout(studentId: string, input: SaveInput): P
       actual_load: i.loadKg !== null ? `${i.loadKg} kg` : null,
       actual_reps: i.reps !== null ? `${i.reps}${i.isTime ? "s" : ""}` : null,
       sets_done: i.sets, load_kg: i.loadKg, reps_done: i.reps, is_time: i.isTime, hr_bpm: i.hr, speed: i.speed, rpe: i.rpe, contraction_type: i.contraction ?? null,
+      on_sec: i.onSec ?? null, off_sec: i.offSec ?? null, iso_sec: i.isoSec ?? null,
       notes: i.notes,
       planned_sets: i.planned?.sets ?? null, planned_reps: i.planned?.reps ?? null, planned_load: i.planned?.load ?? null,
       planned_rest: i.planned?.rest ?? null, planned_hz: i.planned?.hz ?? null

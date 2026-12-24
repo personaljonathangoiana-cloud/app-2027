@@ -11,12 +11,14 @@ export function plannedLines(l: Report["exercises"][number]): string[] {
   const p = l.planned; if (!p) return [];
   const a = [p.sets != null ? `${p.sets} séries` : null, p.reps ? (l.isTime ? p.reps : `${p.reps} repetições`) : null].filter(Boolean).join(" • ");
   const b = [p.load ? `Carga: ${p.load}` : null, p.rest ? `Descanso: ${p.rest}s` : null].filter(Boolean).join(" • ");
-  return [a, b, p.hz ? `HTZ: ${p.hz}` : ""].filter(Boolean);
+  const c = [p.onSec != null || p.offSec != null ? `ON/OFF: ${p.onSec ?? "—"}s / ${p.offSec ?? "—"}s` : null, p.isoSec != null ? `Isometria: ${p.isoSec}s` : null].filter(Boolean).join(" • ");
+  return [a, b, p.hz ? `HTZ: ${p.hz}` : "", c].filter(Boolean);
 }
 export function doneLines(l: Report["exercises"][number]): string[] {
   const a = [l.sets != null ? `${l.sets} séries` : null, l.reps != null ? (l.isTime ? `${l.reps} segundos` : `${l.reps} repetições`) : null].filter(Boolean).join(" • ");
   const b = l.loadKg != null ? `Carga: ${n(l.loadKg)} kg` : "";
-  return [a, b, l.hr != null ? `HTZ: ${l.hr} Hz` : ""].filter(Boolean);
+  const c = [l.onSec != null || l.offSec != null ? `ON/OFF: ${l.onSec ?? "—"}s / ${l.offSec ?? "—"}s` : null, l.isoSec != null ? `Isometria: ${l.isoSec}s` : null].filter(Boolean).join(" • ");
+  return [a, b, l.hr != null ? `HTZ: ${l.hr} Hz` : "", c].filter(Boolean);
 }
 
 /** Abre uma página A4 preto e dourado com o relatório e chama a impressão (o usuário escolhe "Salvar como PDF"). */

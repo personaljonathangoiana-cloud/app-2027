@@ -149,8 +149,13 @@ function itemPayload(fd: FormData) {
     rest_seconds: intOrNull(fd, "rest_seconds"),
     instructions: sOrNull(fd, "instructions", 1000),
     ...(sOrNull(fd, "hz", 40) ? { hz: sOrNull(fd, "hz", 40) } : {}), // só envia se preenchido (não exige a coluna para o resto)
-    ...(contractionOrNull(fd) ? { contraction_type: contractionOrNull(fd) } : {})
+    ...(contractionOrNull(fd) ? { contraction_type: contractionOrNull(fd) } : {}),
+    on_sec: secOrNull(fd, "on_sec", 600), off_sec: secOrNull(fd, "off_sec", 600), iso_sec: secOrNull(fd, "iso_sec", 3600)
   };
+}
+function secOrNull(fd: FormData, key: string, max: number): number | null {
+  const n = intOrNull(fd, key);
+  return n !== null && n >= 0 && n <= max ? n : null;
 }
 function contractionOrNull(fd: FormData): string | null {
   const v = String(fd.get("contraction_type") ?? "");

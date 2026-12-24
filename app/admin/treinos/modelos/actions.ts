@@ -12,11 +12,16 @@ function contractionOrNull(fd: FormData): string | null {
   const v = String(fd.get("contraction_type") ?? "");
   return CONTRACTION_VALUES.includes(v) ? v : null;
 }
+function secOrNull(fd: FormData, key: string, max: number): number | null {
+  const n = intOrNull(fd, key);
+  return n !== null && n >= 0 && n <= max ? n : null;
+}
 function itemPayload(fd: FormData) {
   return {
     sets: intOrNull(fd, "sets"), reps: sOrNull(fd, "reps", 40), suggested_load: sOrNull(fd, "suggested_load", 40),
     rest_seconds: intOrNull(fd, "rest_seconds"), instructions: sOrNull(fd, "instructions", 1000),
-    hz: sOrNull(fd, "hz", 40), contraction_type: contractionOrNull(fd)
+    hz: sOrNull(fd, "hz", 40), contraction_type: contractionOrNull(fd),
+    on_sec: secOrNull(fd, "on_sec", 600), off_sec: secOrNull(fd, "off_sec", 600), iso_sec: secOrNull(fd, "iso_sec", 3600)
   };
 }
 
@@ -108,11 +113,11 @@ export async function launchTemplate(templateId: string, fd: FormData) {
   const { data: items } = await supabase.from("workout_template_items").select("*").eq("template_id", templateId).order("sort_order").order("created_at");
   const { data: plan, error } = await supabase.from("workout_plans").insert({ admin_id: user.id, student_id: studentId, name: t!.name, notes: t!.description, active: true }).select("id").single();
   if (error || !plan) flash(edit(templateId), "Erro: " + (error?.message || "não foi possível criar a ficha."), "erro");
-  const list = (items || []) as { exercise_id: string; sets: number | null; reps: string | null; suggested_load: string | null; rest_seconds: number | null; instructions: string | null; hz: string | null; contraction_type: string | null }[];
+  const list = (items || []) as { exercise_id: string; sets: number | null; reps: string | null; suggested_load: string | null; rest_seconds: number | null; instructions: string | null; hz: string | null; contraction_type: string | null; on_sec: number | null; off_sec: number | null; iso_sec: number | null }[];
   if (list.length) {
     const { error: e2 } = await supabase.from("workout_plan_items").insert(list.map((i, n) => ({
       plan_id: plan!.id, exercise_id: i.exercise_id, sort_order: n, sets: i.sets, reps: i.reps, suggested_load: i.suggested_load,
-      rest_seconds: i.rest_seconds, instructions: i.instructions, hz: i.hz, contraction_type: i.contraction_type
+      rest_seconds: i.rest_seconds, instructions: i.instructions, hz: i.hz, contraction_type: i.contraction_type, on_sec: i.on_sec, off_sec: i.off_sec, iso_sec: i.iso_sec
     })));
     if (e2) flash(`/admin/treinos/fichas/${plan!.id}`, "Ficha criada, mas houve erro ao copiar os exercícios: " + e2.message, "erro");
   }

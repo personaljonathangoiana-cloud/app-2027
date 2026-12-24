@@ -14,7 +14,7 @@ import type { Report } from "@/lib/workout-report";
 import { CONTRACTION_OPTIONS } from "@/lib/contraction";
 import type { SheetExercise, SheetPlan } from "@/lib/start-workout-data";
 
-type Entry = { sets: string; load: string; reps: string; hr: string; speed: string; rpe: string; notes: string; done: boolean; skipped: boolean; contraction?: string };
+type Entry = { sets: string; load: string; reps: string; hr: string; on: string; off: string; iso: string; speed: string; rpe: string; notes: string; done: boolean; skipped: boolean; contraction?: string };
 type Stage = "pick" | "run" | "summary";
 type Draft = { planId: string; idx: number; step: "show" | "ready" | "log"; startedAt: number; entries: Record<string, Entry>; savedAt: number; checkinId?: string | null };
 
@@ -62,7 +62,7 @@ function defaults(ex: SheetExercise): Entry {
     sets: String(ex.sets || 3),
     load: ex.last?.loadKg != null ? String(ex.last.loadKg).replace(".", ",") : firstDec(ex.load),
     reps: ex.isTime ? firstInt(ex.reps) : (ex.last?.reps != null ? String(ex.last.reps) : firstInt(ex.reps)),
-    hr: firstInt(ex.hz), speed: "", rpe: "", notes: "", done: false, skipped: false,
+    hr: firstInt(ex.hz), on: ex.onSec != null ? String(ex.onSec) : "", off: ex.offSec != null ? String(ex.offSec) : "", iso: ex.isoSec != null ? String(ex.isoSec) : "", speed: "", rpe: "", notes: "", done: false, skipped: false,
     contraction: ex.contraction || (ex.isTime ? "iso" : "conc_exc")
   };
 }
@@ -245,7 +245,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
       return {
         planItemId: i.itemId, exerciseId: i.exerciseId, name: i.name, setsPlanned: i.sets,
         sets: toNum(e.sets), loadKg: toNum(e.load), reps: toNum(e.reps), isTime: i.isTime, contraction: e.contraction || (i.isTime ? "iso" : "conc_exc"),
-        hr: toNum(e.hr), speed: e.speed || null, rpe: toNum(e.rpe), notes: e.notes.trim() || null
+        onSec: toNum(e.on), offSec: toNum(e.off), isoSec: toNum(e.iso), hr: toNum(e.hr), speed: e.speed || null, rpe: toNum(e.rpe), notes: e.notes.trim() || null
       };
     });
     if (items.length === 0) { setSaving(false); setError("Todos os exercícios estão marcados como não realizados. Volte e ajuste a lista."); return; }
@@ -421,7 +421,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
         const e = entries[it.itemId] || defaults(it);
         const cont = e.contraction || (it.isTime ? "iso" : "conc_exc");
         const iso = cont === "iso";
-        const prevLine = [`${it.sets} séries`, it.reps ? (it.isTime ? `${it.reps}` : `${it.reps} reps`) : null, it.load, it.hz ? `HTZ ${it.hz}` : null, it.rest ? `${it.rest}s descanso` : null].filter(Boolean).join(" · ");
+        const prevLine = [`${it.sets} séries`, it.reps ? (it.isTime ? `${it.reps}` : `${it.reps} reps`) : null, it.load, it.hz ? `HTZ ${it.hz}` : null, it.onSec != null || it.offSec != null ? `ON/OFF ${it.onSec ?? "—"}s/${it.offSec ?? "—"}s` : null, it.isoSec != null ? `Isometria ${it.isoSec}s` : null, it.rest ? `${it.rest}s descanso` : null].filter(Boolean).join(" · ");
         return (
           <div key={it.itemId} className={`rounded-2xl border border-gold/20 bg-white/[.025] p-4 transition ${e.skipped ? "opacity-50" : ""}`}>
             <div className="flex items-start justify-between gap-3">
@@ -440,6 +440,9 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
                   <Stepper label="Carga" suffix="kg" value={e.load} onChange={v => setField(it.itemId, e, { load: v })} step={2.5} max={2000} decimals />
                   <Stepper label={iso ? "Tempo / isometria" : "Repetições"} suffix={iso ? "segundos" : "por série"} value={e.reps} onChange={v => setField(it.itemId, e, { reps: v })} step={iso ? 5 : 1} max={3600} />
                   <Stepper label="HTZ" suffix="Hz" value={e.hr} onChange={v => setField(it.itemId, e, { hr: v })} step={5} min={1} max={400} />
+                  <Stepper label="Tempo ON" suffix="segundos" value={e.on} onChange={v => setField(it.itemId, e, { on: v })} step={1} max={600} />
+                  <Stepper label="Tempo OFF" suffix="segundos" value={e.off} onChange={v => setField(it.itemId, e, { off: v })} step={1} max={600} />
+                  <Stepper label="Tempo isometria" suffix="segundos" value={e.iso} onChange={v => setField(it.itemId, e, { iso: v })} step={5} max={3600} />
                 </div>
                 <label className="block"><span className="label">Contração realizada</span>
                   <select className="input" value={cont} onChange={ev => setField(it.itemId, e, { contraction: ev.target.value })} aria-label={`Contração de ${it.name}`}>

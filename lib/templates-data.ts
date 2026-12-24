@@ -7,7 +7,7 @@ import type { SheetExercise, SheetPlan } from "@/lib/start-workout-data";
 export type TemplateRow = { id: string; admin_id: string; name: string; category: string; description: string | null; active: boolean; sort_order: number; created_at: string };
 export type TemplateItemRow = {
   id: string; template_id: string; exercise_id: string; sort_order: number; sets: number | null; reps: string | null; suggested_load: string | null;
-  rest_seconds: number | null; instructions: string | null; hz: string | null; contraction_type: string | null; exercises: Exercise | null;
+  rest_seconds: number | null; instructions: string | null; hz: string | null; on_sec?: number | null; off_sec?: number | null; iso_sec?: number | null; contraction_type: string | null; exercises: Exercise | null;
 };
 export type TemplateCardData = { id: string; name: string; category: string; description: string | null; count: number; minutes: number; primary: string[]; secondary: string[] };
 
@@ -54,7 +54,7 @@ export async function buildTemplateSheet(db: SupabaseClient, templateId: string,
     const ex = i.exercises as Exercise;
     return {
       itemId: i.id, exerciseId: ex.id, name: ex.name, description: ex.description, equipment: ex.equipment, category: ex.category,
-      sets: i.sets && i.sets > 0 ? i.sets : 3, reps: i.reps, isTime: isTimeReps(i.reps), load: i.suggested_load, rest: i.rest_seconds, hz: i.hz ?? null, contraction: (i as { contraction_type?: string | null }).contraction_type ?? null,
+      sets: i.sets && i.sets > 0 ? i.sets : 3, reps: i.reps, isTime: isTimeReps(i.reps), load: i.suggested_load, rest: i.rest_seconds, hz: i.hz ?? null, onSec: i.on_sec ?? null, offSec: i.off_sec ?? null, isoSec: i.iso_sec ?? null, contraction: (i as { contraction_type?: string | null }).contraction_type ?? null,
       instructions: i.instructions, videoUrl: ex.video_path ? signedMap.get(ex.video_path) || null : null, externalUrl: ex.video_url,
       primary: ex.primary_muscles || [], secondary: ex.secondary_muscles || [], stabilizer: ex.stabilizer_muscles || [], last: null
     };

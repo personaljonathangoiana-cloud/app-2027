@@ -6,9 +6,10 @@ export type SaveItem = {
   planItemId: string | null; exerciseId: string; name: string; setsPlanned: number;
   sets: number | null; loadKg: number | null; reps: number | null; isTime: boolean;
   hr: number | null; speed: string | null; rpe: number | null; notes: string | null; contraction?: string | null;
+  onSec?: number | null; offSec?: number | null; isoSec?: number | null;
   planned?: Planned | null;
 };
-export type Planned = { sets: number | null; reps: string | null; load: string | null; rest: number | null; hz: string | null };
+export type Planned = { sets: number | null; reps: string | null; load: string | null; rest: number | null; hz: string | null; onSec?: number | null; offSec?: number | null; isoSec?: number | null };
 
 /** Linha de item de sessão como vem do banco (inclui sessões antigas, feitas pelo app do aluno). */
 export type HistItem = {
@@ -31,6 +32,7 @@ export type MetricKey = Exclude<keyof Metrics, "exercises">;
 export type ExerciseLine = {
   exerciseId: string; name: string; loadKg: number | null; sets: number | null; reps: number | null; isTime: boolean;
   hr: number | null; speed: string | null; rpe: number | null; notes: string | null;
+  onSec?: number | null; offSec?: number | null; isoSec?: number | null;
   prevLoadKg: number | null; prevReps: number | null; prevSets: number | null; prevDate: string | null;
   planned: Planned | null;
 };
@@ -149,7 +151,7 @@ export function buildReport(args: {
       if (it) { found = { it, date: s.completed_at }; break; }
     }
     return {
-      exerciseId: i.exerciseId, name: i.name, loadKg: i.loadKg, sets: i.sets, reps: i.reps, isTime: i.isTime, hr: i.hr, speed: i.speed, rpe: i.rpe, notes: i.notes,
+      exerciseId: i.exerciseId, name: i.name, loadKg: i.loadKg, sets: i.sets, reps: i.reps, isTime: i.isTime, hr: i.hr, speed: i.speed, rpe: i.rpe, notes: i.notes, onSec: i.onSec ?? null, offSec: i.offSec ?? null, isoSec: i.isoSec ?? null,
       prevLoadKg: found ? itemLoad(found.it) : null, prevReps: found ? itemReps(found.it) : null,
       prevSets: found ? num(found.it.sets_done) : null, prevDate: found ? found.date : null,
       planned: i.planned ?? null
