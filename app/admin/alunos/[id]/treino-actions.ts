@@ -169,7 +169,7 @@ async function feeNotices(supabase: Db, adminId: string, studentId: string) {
       const list = (late || []) as { id: string; due_at: string }[];
       if (list.length) {
         const [y, m, d] = list[0].due_at.split("-");
-        await notifyStudents(adminId, [studentId], { title: "Mensalidade em aberto", body: `Há uma mensalidade com vencimento em ${d}/${m} sem pagamento registrado. Fale com seu personal.`, kind: "vencimento", url: "/aluno/inicio" });
+        await notifyStudents(adminId, [studentId], { title: "Mensalidade em aberto", body: `Há uma mensalidade com vencimento em ${d}/${m} sem pagamento registrado.`, kind: "vencimento", url: "/aluno/inicio" });
         await supabase.from("payments").update({ overdue_notified_at: new Date().toISOString() }).in("id", list.map(p => p.id));
         void y;
       }

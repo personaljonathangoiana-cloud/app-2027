@@ -37,6 +37,10 @@ export function downloadReportPdf(r: Report): boolean {
   const comp = r.prev ? `<div class="cmp"><div>Volume total ${dv(c.volume, r.prev.metrics.volume, "", true) || "—"}</div><div>Séries ${dv(c.sets, r.prev.metrics.sets, "", false) || "—"}</div><div>Repetições ${dv(c.reps, r.prev.metrics.reps, "", false) || "—"}</div></div>` : "";
   const mm = r.month?.metrics ?? null;
   const compMonth = mm ? `<div class="sub" style="margin-top:8px">Comparado à média do mês (${r.month!.sessions} ${r.month!.sessions === 1 ? "treino" : "treinos"})</div><div class="cmp"><div>Volume total ${dv(c.volume, mm.volume, "", true) || "—"}</div><div>Séries ${dv(c.sets, mm.sets, "", false) || "—"}</div><div>Repetições ${dv(c.reps, mm.reps, "", false) || "—"}</div></div>` : "";
+  const sc = r.score;
+  const scoreHtml = sc ? `<h2>Pontuação JG</h2><div class="prog"><div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap"><b style="font-size:34px;color:#F3D48B">${n(sc.total, 0)}</b><span>pontos neste treino</span>${sc.prev ? `<span>vs último treino ${dv(sc.total, sc.prev.total, "", true) || "—"}</span>` : ""}</div>
+${sc.lines.map(l => `<div style="display:flex;justify-content:space-between;gap:10px;margin-top:4px;font-size:11.5px"><span>${esc(l.name)}${l.bonus ? ' <span class="up">+10% evolução</span>' : ""}</span><b>${n(l.points, 0)}</b></div>`).join("")}
+<div class="cmp" style="margin-top:8px"><div>Total em 30 dias <b>${n(sc.month.total, 0)}</b></div><div>Média por treino <b>${n(sc.month.avg, 0)}</b></div><div>Melhor treino <b>${n(sc.month.best, 0)}</b></div></div></div>` : "";
   const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Relatório de treino - ${esc(r.studentName)} - ${esc(reportDate(r.date))}</title>
 <style>
 @page{size:A4;margin:10mm}*{box-sizing:border-box}html,body{background:#070707;color:#f2ece0;margin:0;font-family:Inter,Segoe UI,Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -55,6 +59,7 @@ h2{color:#D6A84F;font-size:15px;margin:14px 0 6px}
 <div class="stats"><div>Duração total<b>${c.duration != null ? c.duration + " min" : "—"}</b></div><div>Exercícios realizados<b>${c.exercises} de ${r.plannedCount}</b></div><div>Total de séries<b>${n(c.sets, 0)}</b></div><div>Total de repetições<b>${n(c.reps, 0)}</b></div><div>Volume total<b>${c.volume != null ? n(c.volume, 0) + " kg" : "—"}</b></div></div>
 <h2>Detalhamento dos Exercícios (${r.exercises.length})</h2>${rows}
 <h2>Seu Progresso</h2><div class="prog">${esc(prevTxt)}${comp}${compMonth}</div>
+${scoreHtml}
 <div class="foot">Gerado em ${esc(reportDate(new Date().toISOString()))} · JG PERFORMANCE</div></div></body></html>`;
 
   const w = window.open("", "_blank");
