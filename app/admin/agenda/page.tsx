@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Plus, Check, X, Trash2, MapPin, CalendarDays, Clock } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Check, X, Trash2, MapPin, CalendarDays, Clock, Bell } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { Avatar, PageHeader, StatusBadge } from "@/components/ui";
 import { ConfirmButton, SubmitButton } from "@/components/confirm-button";
@@ -26,6 +26,8 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
     supabase.from("appointments").select("*, students(full_name)").gte("starts_at", spMidnight(monday)).lt("starts_at", spMidnight(sunday)).order("starts_at"),
     supabase.from("students").select("id, full_name").eq("status", "active").order("full_name")
   ]);
+  const { data: waitData } = await supabase.from("waitlist_entries").select("id, slot_at, students(full_name)").eq("status", "waiting").gte("slot_at", new Date().toISOString()).order("slot_at").limit(40);
+  const waiting = (waitData || []) as unknown as { id: string; slot_at: string; students: { full_name: string } | null }[];
   const appts = rows<Appointment>(apRes.data);
   const students = rows<{ id: string; full_name: string }>(stRes.data);
   const back = `/admin/agenda?semana=${monday}`;
@@ -98,6 +100,20 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
         })}
       </div>
 
+      {waiting.length > 0 && (
+        <div className="card mt-6 p-5">
+          <h2 className="mb-3 flex items-center gap-2 font-semibold"><Bell size={17} className="text-gold" /> Lista de espera <span className="badge badge-gold">{waiting.length}</span></h2>
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {waiting.map(w => (
+              <li key={w.id} className="flex items-center justify-between gap-3 rounded-xl border border-neutral-800 bg-black/40 px-3 py-2 text-sm">
+                <span className="font-semibold">{w.students?.full_name?.split(" ")[0] || "Aluno"}</span>
+                <span className="text-xs text-neutral-400">{new Date(w.slot_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-xs text-neutral-500">Se alguém desmarcar um desses horários, estes alunos são avisados e o primeiro a tocar em "Quero" fica com a vaga.</p>
+        </div>
+      )}
       <form id="nova" action={createAppointment} className="card card-glow mt-6 scroll-mt-24 space-y-4 p-5 sm:p-6">
         <h3 className="card-title"><CalendarDays size={19} className="text-gold" /> Agendar aula</h3>
         {students.length === 0 ? <p className="text-sm text-neutral-400">Cadastre alunos ativos para agendar aulas.</p> : (

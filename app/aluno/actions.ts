@@ -7,6 +7,9 @@ import { CANCEL_LIMIT_HOURS } from "@/lib/class-balance";
 import { pushToStudents } from "@/lib/push";
 import { todayISO } from "@/lib/format";
 import { checkPlanPenultimate } from "@/lib/plan-alerts";
+import { notifyWaitlist, slotBusy, waitWhen, WAIT_MIN_LEAD_MIN } from "@/lib/waitlist";
+import { localInputToISO as toLocalISO } from "@/lib/format";
+import { notifyStudents } from "@/lib/notify";
 
 type ItemIn = { exercise_id: string; completed: boolean; actual_load?: string; actual_reps?: string };
 
@@ -65,8 +68,8 @@ export async function cancelMyAppointment(id: string) {
   const ctx = await requireStudent();
   if (!isUuid(id)) flash("/aluno/agenda", "Aula inválida.", "erro");
   const db = createServiceClient();
-  const { data } = await db.from("appointments").select("id, starts_at, status, notes").eq("id", id).eq("student_id", ctx.student.id).maybeSingle();
-  const a = data as { id: string; starts_at: string; status: string; notes: string | null } | null;
+  const { data } = await db.from("appointments").select("id, starts_at, ends_at, status, notes").eq("id", id).eq("student_id", ctx.student.id).maybeSingle();
+  const a = data as { id: string; starts_at: string; ends_at: string | null; status: string; notes: string | null } | null;
   if (!a || a.status !== "confirmed") flash("/aluno/agenda", "Aula não encontrada.", "erro");
   const msLeft = new Date(a!.starts_at).getTime() - Date.now();
   if (msLeft < CANCEL_LIMIT_HOURS * 3_600_000)
@@ -75,6 +78,7 @@ export async function cancelMyAppointment(id: string) {
   const stamp = new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   await db.from("appointments").update({ status: "cancelled", notes: [a!.notes, `Desmarcada pelo aluno em ${stamp}`].filter(Boolean).join(" · ") }).eq("id", id);
   await db.from("messages").insert({ admin_id: ctx.adminId, student_id: ctx.student.id, sender: "student", body: `Desmarquei minha aula de ${when}.` });
+  await notifyWaitlist(db, ctx.adminId, a!.starts_at, a!.ends_at, ctx.student.id);
   revalidatePath("/aluno/agenda"); revalidatePath("/aluno/inicio"); revalidatePath("/admin/agenda"); revalidatePath("/admin");
   flash("/aluno/agenda", "Aula desmarcada. Seu personal foi avisado.");
 }
@@ -99,6 +103,67 @@ export async function respondToClass(id: string, answer: "confirmed" | "reschedu
   }
   revalidatePath("/aluno/agenda"); revalidatePath("/admin/agenda"); revalidatePath("/admin");
   flash("/aluno/agenda", answer === "confirmed" ? "Presença confirmada. Até lá! 💪" : "Pedido enviado. Seu personal vai combinar um novo horário.");
+}
+
+/** Entra na lista de espera de um horário que está cheio. */
+export async function joinWaitlist(date: string, time: string) {
+  const ctx = await requireStudent();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) flash("/aluno/agenda", "Horário inválido.", "erro");
+  const slot = new Date(toLocalISO(`${date}T${time}`));
+  const now = Date.now();
+  if (isNaN(slot.getTime()) || slot.getTime() < now + WAIT_MIN_LEAD_MIN * 60_000 || slot.getTime() > now + 15 * 86_400_000) flash("/aluno/agenda", "Escolha um horário dos próximos 14 dias.", "erro");
+  const db = createServiceClient();
+  const iso = slot.toISOString();
+  const { count } = await db.from("waitlist_entries").select("id", { count: "exact", head: true }).eq("student_id", ctx.student.id).eq("status", "waiting").gte("slot_at", new Date().toISOString());
+  if ((count || 0) >= 5) flash("/aluno/agenda", "Você já está em 5 listas de espera. Saia de uma para entrar em outra.", "erro");
+  if (!(await slotBusy(db, ctx.adminId, iso, 60))) flash("/aluno/agenda", "Esse horário está livre. Fale com seu personal para marcar.", "erro");
+  const { data: own } = await db.from("appointments").select("id").eq("student_id", ctx.student.id).neq("status", "cancelled")
+    .gte("starts_at", new Date(slot.getTime() - 59 * 60_000).toISOString()).lt("starts_at", new Date(slot.getTime() + 60 * 60_000).toISOString()).limit(1);
+  if (own && own.length) flash("/aluno/agenda", "Você já tem aula nesse horário.", "erro");
+  const { error } = await db.from("waitlist_entries").upsert({ admin_id: ctx.adminId, student_id: ctx.student.id, slot_at: iso, status: "waiting" }, { onConflict: "student_id,slot_at" });
+  if (error) flash("/aluno/agenda", "Não foi possível entrar na lista agora. Tente novamente.", "erro");
+  revalidatePath("/aluno/agenda"); revalidatePath("/admin/agenda");
+  flash("/aluno/agenda", `Você está na lista de espera de ${waitWhen(iso)}. Avisamos se abrir vaga.`);
+}
+
+export async function leaveWaitlist(entryId: string) {
+  const ctx = await requireStudent();
+  if (!isUuid(entryId)) flash("/aluno/agenda", "Pedido inválido.", "erro");
+  await createServiceClient().from("waitlist_entries").update({ status: "closed" }).eq("id", entryId).eq("student_id", ctx.student.id);
+  revalidatePath("/aluno/agenda"); revalidatePath("/admin/agenda");
+  flash("/aluno/agenda", "Você saiu da lista de espera.");
+}
+
+/** "Quero": o primeiro aluno a tocar fica com a vaga. A troca de "aberta" para "ocupada" é uma só operação no banco, então dois alunos nunca levam a mesma vaga. */
+export async function claimWaitlistOffer(offerId: string) {
+  const ctx = await requireStudent();
+  if (!isUuid(offerId)) flash("/aluno/agenda", "Vaga inválida.", "erro");
+  const db = createServiceClient();
+  const { data: o } = await db.from("waitlist_offers").select("id, slot_at, duration_min, status").eq("id", offerId).eq("admin_id", ctx.adminId).maybeSingle();
+  const offer = o as { id: string; slot_at: string; duration_min: number; status: string } | null;
+  if (!offer || offer.status !== "open" || new Date(offer.slot_at).getTime() < Date.now()) flash("/aluno/agenda", "Essa vaga já foi preenchida.", "erro");
+  const { data: mine } = await db.from("waitlist_entries").select("id").eq("student_id", ctx.student.id).eq("slot_at", offer!.slot_at).eq("status", "waiting").maybeSingle();
+  if (!mine) flash("/aluno/agenda", "Você não está na lista desse horário.", "erro");
+  if (await slotBusy(db, ctx.adminId, offer!.slot_at, offer!.duration_min)) flash("/aluno/agenda", "Essa vaga já foi preenchida.", "erro");
+  const { data: taken } = await db.from("waitlist_offers").update({ status: "taken", taken_by: ctx.student.id }).eq("id", offerId).eq("status", "open").select("id");
+  if (!taken || taken.length === 0) flash("/aluno/agenda", "Essa vaga já foi preenchida.", "erro");
+  const start = new Date(offer!.slot_at);
+  const { data: appt, error } = await db.from("appointments").insert({
+    admin_id: ctx.adminId, student_id: ctx.student.id, starts_at: start.toISOString(), ends_at: new Date(start.getTime() + offer!.duration_min * 60_000).toISOString(),
+    category: "Personal", status: "confirmed", confirmation: "confirmed", confirmation_at: new Date().toISOString(), notes: "Vaga ocupada pela lista de espera"
+  }).select("id").single();
+  if (error || !appt) {
+    await db.from("waitlist_offers").update({ status: "open", taken_by: null }).eq("id", offerId);
+    flash("/aluno/agenda", "Não foi possível ocupar a vaga agora. Tente novamente.", "erro");
+  }
+  const when = waitWhen(offer!.slot_at);
+  const { data: others } = await db.from("waitlist_entries").select("student_id").eq("admin_id", ctx.adminId).eq("slot_at", offer!.slot_at).eq("status", "waiting");
+  await db.from("waitlist_entries").update({ status: "closed" }).eq("admin_id", ctx.adminId).eq("slot_at", offer!.slot_at).eq("status", "waiting");
+  const lost = ((others || []) as { student_id: string }[]).map(r => r.student_id).filter(id => id !== ctx.student.id);
+  if (lost.length) await notifyStudents(ctx.adminId, lost, { title: "Vaga preenchida", body: `A vaga de ${when} já foi ocupada por outro aluno. Fique de olho nos próximos avisos.`, kind: "aviso", url: "/aluno/agenda", ref: `vaga-fim-${offerId}` });
+  await db.from("admin_alerts").insert({ admin_id: ctx.adminId, student_id: ctx.student.id, kind: "vaga_ocupada", title: `${ctx.student.full_name} ocupou uma vaga`, body: `Aula ${when}, pela lista de espera.`, url: "/admin/agenda", ref: `vaga-ocupada-${offerId}` });
+  revalidatePath("/aluno/agenda"); revalidatePath("/aluno/inicio"); revalidatePath("/admin/agenda"); revalidatePath("/admin");
+  flash("/aluno/agenda", `Vaga sua! Aula marcada para ${when}. 💪`);
 }
 
 /** Marca avisos como vistos (usado ao fechar o pop-up). */

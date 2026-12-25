@@ -4,6 +4,7 @@ import { requireAdmin } from "@/lib/auth";
 import { flash, intOrNull, isUuid, s, sOrNull } from "@/lib/forms";
 import { localInputToISO, spDateOf, spParts } from "@/lib/format";
 import { pushToStudents } from "@/lib/push";
+import { notifyWaitlist } from "@/lib/waitlist";
 
 export async function createAppointment(fd: FormData) {
   const { supabase, user } = await requireAdmin();
@@ -37,19 +38,19 @@ export async function createAppointment(fd: FormData) {
 const whenText = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 export async function setAppointmentStatus(id: string, status: "confirmed" | "completed" | "cancelled", back: string) {
-  const { supabase } = await requireAdmin();
+  const { supabase, user } = await requireAdmin();
   if (!isUuid(id)) return;
-  const { data: before } = await supabase.from("appointments").select("student_id, starts_at, status").eq("id", id).maybeSingle();
+  const { data: before } = await supabase.from("appointments").select("student_id, starts_at, ends_at, status").eq("id", id).maybeSingle();
   await supabase.from("appointments").update({ status }).eq("id", id);
-  const b = before as { student_id: string; starts_at: string; status: string } | null;
+  const b = before as { student_id: string; starts_at: string; ends_at: string | null; status: string } | null;
   if (status === "cancelled" && b && b.status === "confirmed" && new Date(b.starts_at).getTime() > Date.now())
-    await pushToStudents([b.student_id], { title: "Aula cancelada", body: `Sua aula de ${whenText(b.starts_at)} foi cancelada.`, url: "/aluno/inicio", tag: `aula-${id}` });
+    { await pushToStudents([b.student_id], { title: "Aula cancelada", body: `Sua aula de ${whenText(b.starts_at)} foi cancelada.`, url: "/aluno/inicio", tag: `aula-${id}` }); await notifyWaitlist(supabase, user.id, b.starts_at, b.ends_at, b.student_id); }
   revalidatePath("/admin/agenda"); revalidatePath("/admin");
   flash(back, status === "completed" ? "Aula marcada como concluída." : status === "cancelled" ? "Aula cancelada." : "Aula confirmada.");
 }
 
 export async function rescheduleAppointment(id: string, back: string, fd: FormData) {
-  const { supabase } = await requireAdmin();
+  const { supabase, user } = await requireAdmin();
   const when = s(fd, "starts_at");
   if (!isUuid(id) || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(when)) flash(back, "Informe a nova data e horário.", "erro");
   const { data: before } = await supabase.from("appointments").select("student_id, starts_at, ends_at, status").eq("id", id).maybeSingle();
@@ -60,20 +61,22 @@ export async function rescheduleAppointment(id: string, back: string, fd: FormDa
   const changed = start.getTime() !== new Date(b!.starts_at).getTime();
   if (changed) {
     await supabase.from("appointments").update({ starts_at: start.toISOString(), ends_at: new Date(start.getTime() + dur).toISOString(), reminder_sent_at: null, confirmation: null, confirmation_at: null }).eq("id", id);
-    if (b!.status === "confirmed") await pushToStudents([b!.student_id], { title: "Aula alterada", body: `Novo horário: ${whenText(start.toISOString())}.`, url: "/aluno/inicio", tag: `aula-${id}` });
+    if (b!.status === "confirmed") { await pushToStudents([b!.student_id], { title: "Aula alterada", body: `Novo horário: ${whenText(start.toISOString())}.`, url: "/aluno/inicio", tag: `aula-${id}` }); await notifyWaitlist(supabase, user.id, b!.starts_at, b!.ends_at, b!.student_id); }
   }
   revalidatePath("/admin/agenda"); revalidatePath("/admin");
   flash(back, changed ? "Horário alterado e aluno avisado." : "O horário continua o mesmo.");
 }
 
 export async function deleteAppointment(id: string, back: string) {
-  const { supabase } = await requireAdmin();
+  const { supabase, user } = await requireAdmin();
   if (!isUuid(id)) return;
-  const { data: before } = await supabase.from("appointments").select("student_id, starts_at, status").eq("id", id).maybeSingle();
+  const { data: before } = await supabase.from("appointments").select("student_id, starts_at, ends_at, status").eq("id", id).maybeSingle();
   await supabase.from("appointments").delete().eq("id", id);
-  const b = before as { student_id: string; starts_at: string; status: string } | null;
-  if (b && b.status === "confirmed" && new Date(b.starts_at).getTime() > Date.now())
+  const b = before as { student_id: string; starts_at: string; ends_at: string | null; status: string } | null;
+  if (b && b.status === "confirmed" && new Date(b.starts_at).getTime() > Date.now()) {
     await pushToStudents([b.student_id], { title: "Aula cancelada", body: `Sua aula de ${whenText(b.starts_at)} foi cancelada.`, url: "/aluno/inicio", tag: `aula-${id}` });
+    await notifyWaitlist(supabase, user.id, b.starts_at, b.ends_at, b.student_id);
+  }
   revalidatePath("/admin/agenda"); revalidatePath("/admin");
   flash(back, "Agendamento excluído.");
 }
