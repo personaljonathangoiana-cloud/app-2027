@@ -24,7 +24,6 @@ function OrderCard({ o }: { o: StoreOrder }) {
         <div className="mt-3 space-y-2">
           {o.pix && <button type="button" onClick={() => void copy()} className="btn-gold btn-sm w-full">{copied ? <><Check size={15} /> Copiado!</> : <><Copy size={15} /> Copiar Pix copia e cola</>}</button>}
           {o.payUrl && <a href={o.payUrl} target="_blank" rel="noreferrer" className="btn-outline btn-sm w-full"><ExternalLink size={14} /> Pagar pelo link</a>}
-          <p className="text-center text-xs text-neutral-500">Depois de pagar, seu personal confirma o pagamento.</p>
         </div>
       )}
     </li>
