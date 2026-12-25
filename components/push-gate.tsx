@@ -51,7 +51,7 @@ export default function PushGate() {
     } finally { setBusy(false); }
   };
 
-  const skip = () => { try { localStorage.setItem("jg-push-skip", String(Date.now())); } catch { /* ignore */ } setSkipped(true); };
+  const skip = () => { try { localStorage.setItem("jg-push-skip", String(Date.now() + (state === "install" ? 29 * 86_400_000 : 0))); } catch { /* ignore */ } setSkipped(true); };
 
   if (state === "ok" || state === "checking") return null;
   if (skipped) return null;
@@ -93,7 +93,7 @@ export default function PushGate() {
             <button type="button" className="btn-gold w-full justify-center" onClick={() => void evaluate()}>Tentar novamente</button>
           </>
         )}
-        <button type="button" onClick={skip} className="mx-auto text-sm text-neutral-400 underline">Agora não</button>
+        <button type="button" onClick={skip} className={state === "install" ? "btn-outline mx-auto w-full justify-center" : "mx-auto text-sm text-neutral-400 underline"}>{state === "install" ? "Pular: usar pelo navegador" : "Agora não"}</button>
         <form action="/api/student/logout" method="post"><button className="btn-ghost mx-auto text-xs"><LogOut size={14} /> Sair</button></form>
       </div>
     </div>

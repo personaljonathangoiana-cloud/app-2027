@@ -26,16 +26,8 @@ export default function Welcome({ name, phone }: { name: string; phone: string |
       <div>
         <CheckCircle2 className="mx-auto text-emerald-400" size={44} />
         <h1 className="mt-3 font-display text-2xl font-bold">Conta criada, {name}!</h1>
-        <p className="mt-2 text-sm text-neutral-300">{standalone ? "Tudo certo: você já está usando o app." : "Agora instale o app para usar tudo pela tela inicial do seu celular."}</p>
+        <p className="mt-2 text-sm text-neutral-300">{standalone ? "Tudo certo: você já está usando o app." : "Guarde seu código e já pode entrar. Instalar o app na tela inicial é opcional."}</p>
       </div>
-
-      {ready && !standalone && <InstallGuide />}
-
-      {ready && !standalone && (
-        <p className="text-xs text-neutral-400">
-          {ios ? "No iPhone, o app instalado pede o código abaixo na primeira vez que você abrir." : "No Android, ao abrir o app pelo ícone você já entra direto. Se pedir o código, use o abaixo."}
-        </p>
-      )}
 
       {code && (
         <div className="rounded-xl border border-gold/40 bg-gold/5 p-4">
@@ -49,7 +41,17 @@ export default function Welcome({ name, phone }: { name: string; phone: string |
         </div>
       )}
 
-      <a href="/aluno/inicio" className="btn-outline w-full justify-center">{standalone ? "Entrar" : "Continuar no navegador"}</a>
+      <a href="/aluno/inicio" className="btn-gold w-full justify-center py-3.5 text-base">{standalone ? "Entrar" : "Continuar no navegador"}</a>
+
+      {ready && !standalone && <p className="text-xs text-neutral-400">Instalar o app é opcional. Se quiser, é só tocar abaixo.</p>}
+      {ready && !standalone && <InstallGuide />}
+
+      {ready && !standalone && (
+        <p className="text-xs text-neutral-400">
+          {ios ? "No iPhone, o app instalado pede o código acima na primeira vez que você abrir." : "No Android, ao abrir o app pelo ícone você já entra direto. Se pedir o código, use o de cima."}
+        </p>
+      )}
+
     </div>
   );
 }

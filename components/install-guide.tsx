@@ -59,7 +59,7 @@ export default function InstallGuide({ compact = false }: { compact?: boolean })
             <p className="text-sm text-neutral-200">Toque no botão e siga as 3 telas com setas. Leva 10 segundos.</p>
             <button type="button" onClick={() => setSheet(true)} className="btn-gold w-full justify-center py-3.5 text-base"><Download size={18} /> Instalar app</button>
             {sheet && (
-              <div className="fixed inset-0 z-[100] flex flex-col bg-black/95 px-5 pb-6 pt-10" role="dialog" aria-modal="true">
+              <div className="fixed inset-0 z-[110] flex flex-col overflow-y-auto bg-[#070707] px-5 pb-6 pt-10" role="dialog" aria-modal="true">
                 <div className="font-display text-xl font-bold text-gold-light">Instalar no iPhone</div>
                 <p className="mt-1 text-sm text-neutral-300">Faça isso agora, na barra do Safari:</p>
                 <ol className="mt-5 space-y-3">
@@ -79,7 +79,7 @@ export default function InstallGuide({ compact = false }: { compact?: boolean })
                 <div className="mt-auto flex flex-col items-center gap-3">
                   <p className="text-center text-sm font-semibold text-gold-light">O botão Compartilhar fica aqui embaixo, na barra do Safari</p>
                   <ArrowDown size={44} className="animate-bounce text-gold" />
-                  <button type="button" onClick={() => setSheet(false)} className="btn-outline w-full justify-center">Fechar</button>
+                  <button type="button" onClick={() => setSheet(false)} className="btn-outline w-full justify-center">Pular: continuar no navegador</button>
                 </div>
               </div>
             )}
