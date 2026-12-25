@@ -4,8 +4,8 @@ import "./globals.css";
 import ServiceWorkerRegister from "@/components/sw-register";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
-const montserrat = Montserrat({ subsets: ["latin"], weight: ["300", "600", "700", "800", "900"], variable: "--font-montserrat", display: "swap" });
-const lora = Lora({ subsets: ["latin"], weight: ["700"], variable: "--font-serif", display: "swap" });
+const montserrat = Montserrat({ subsets: ["latin"], variable: "--font-montserrat", display: "swap" });
+const lora = Lora({ subsets: ["latin"], variable: "--font-serif", display: "swap" });
 const script = Great_Vibes({ subsets: ["latin"], weight: "400", variable: "--font-script", display: "swap" });
 
 export const metadata: Metadata = {
