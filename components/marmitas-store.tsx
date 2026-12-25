@@ -2,10 +2,11 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { ArrowRight, Check, Copy, ExternalLink, X } from "lucide-react";
 import { orderPack } from "@/app/aluno/nutricao/actions";
+import { orderPublic } from "@/app/marmitas/actions";
 import { ORDER_BADGE, ORDER_LABEL, type OrderStatus } from "@/lib/marmitas";
 
-export type StorePack = { id: string; name: string; quantity: number; priceLabel: string; unitLabel: string; description: string | null; photoUrl: string | null; kcal: number | null; protein: number | null; menu: string | null; badge: string | null; featured: boolean; savePct: number; saveLabel: string | null };
-export type StoreOrder = { id: string; packName: string; quantity: number; priceLabel: string; status: OrderStatus; paid: boolean; pix: string | null; payUrl: string | null };
+export type StorePack = { id: string; name: string; quantity: number; price: number; priceLabel: string; unitLabel: string; description: string | null; photoUrl: string | null; kcal: number | null; protein: number | null; menu: string | null; badge: string | null; featured: boolean; savePct: number; saveLabel: string | null };
+export type StoreOrder = { id: string; packName: string; quantity: number; priceLabel: string; status: OrderStatus; paid: boolean; pix: string | null; payUrl: string | null; deliveryLabel: string };
 
 function OrderCard({ o }: { o: StoreOrder }) {
   const [copied, setCopied] = useState(false);
@@ -17,13 +18,13 @@ function OrderCard({ o }: { o: StoreOrder }) {
   return (
     <li className="rounded-xl border border-neutral-800 bg-black/40 p-3">
       <div className="flex items-start justify-between gap-2">
-        <div><p className="text-sm font-semibold">{o.packName}</p><p className="text-xs text-neutral-400">{o.quantity} marmitas · {o.priceLabel}</p></div>
+        <div><p className="text-sm font-semibold">{o.packName}</p><p className="text-xs text-neutral-400">{o.quantity} marmitas · {o.priceLabel} · {o.deliveryLabel}</p></div>
         <span className={ORDER_BADGE[o.status]}>{ORDER_LABEL[o.status]}</span>
       </div>
       {o.status === "aguardando" && (
         <div className="mt-3 space-y-2">
-          {o.pix && <button type="button" onClick={() => void copy()} className="btn-gold btn-sm w-full">{copied ? <><Check size={15} /> Copiado!</> : <><Copy size={15} /> Copiar Pix copia e cola</>}</button>}
-          {o.payUrl && <a href={o.payUrl} target="_blank" rel="noreferrer" className="btn-outline btn-sm w-full"><ExternalLink size={14} /> Pagar pelo link</a>}
+          {o.payUrl && <a href={o.payUrl} className="btn-gold btn-sm jg-shine w-full"><ExternalLink size={14} /> Pagar agora (Pix ou cartão)</a>}
+          {o.pix && <button type="button" onClick={() => void copy()} className={`${o.payUrl ? "btn-outline" : "btn-gold"} btn-sm w-full`}>{copied ? <><Check size={15} /> Copiado!</> : <><Copy size={15} /> Copiar Pix copia e cola</>}</button>}
         </div>
       )}
     </li>
@@ -64,19 +65,47 @@ function Price({ label, className = "" }: { label: string; className?: string })
   return <span className={`gold-text font-display font-light leading-none tracking-tight ${className}`}>{label}</span>;
 }
 
-function Sheet({ p, pending, error, onClose, onOrder }: { p: StorePack; pending: boolean; error: string; onClose: () => void; onOrder: () => void }) {
+const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+type OrderInput = { delivery: "entrega" | "retirada"; name: string; phone: string; address: string; website: string };
+
+function Sheet({ p, fee, publicMode, pending, error, onClose, onOrder }: { p: StorePack; fee: number; publicMode: boolean; pending: boolean; error: string; onClose: () => void; onOrder: (d: OrderInput) => void }) {
   const [shown, setShown] = useState(false);
+  const [delivery, setDelivery] = useState<"entrega" | "retirada">("entrega");
+  const [name, setName] = useState(""), [phone, setPhone] = useState(""), [address, setAddress] = useState(""), [website, setWebsite] = useState("");
+  const [localErr, setLocalErr] = useState("");
   const menu = (p.menu || "").split("\n").map(x => x.trim()).filter(Boolean);
+  const total = p.price + (delivery === "entrega" ? fee : 0);
   useEffect(() => {
     const id = requestAnimationFrame(() => setShown(true));
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", key);
     return () => { cancelAnimationFrame(id); window.removeEventListener("keydown", key); };
   }, [onClose]);
+  function submit() {
+    setLocalErr("");
+    if (publicMode) {
+      const ph = phone.replace(/\D/g, "").replace(/^55/, "");
+      if (name.trim().length < 2) return setLocalErr("Digite seu nome.");
+      if (ph.length < 10 || ph.length > 11) return setLocalErr("Digite seu WhatsApp com DDD.");
+      if (delivery === "entrega" && address.trim().length < 8) return setLocalErr("Digite o endereço para a entrega.");
+    }
+    onOrder({ delivery, name, phone, address, website });
+  }
+  const opt = (v: "entrega" | "retirada", title: string, sub: string) => {
+    const sel = delivery === v;
+    return (
+      <button type="button" onClick={() => setDelivery(v)} aria-pressed={sel}
+        className={`relative rounded-[18px] border-2 p-3.5 text-left transition ${sel ? "border-gold bg-gold/10" : "border-white/10 bg-[#141414]"}`}>
+        <span className={`absolute right-3 top-3 grid h-4 w-4 place-items-center rounded-full border ${sel ? "border-gold" : "border-neutral-600"}`}>{sel && <span className="h-2 w-2 rounded-full bg-gold" />}</span>
+        <span className={`block font-display text-base font-bold ${sel ? "text-white" : "text-neutral-300"}`}>{title}</span>
+        <span className={`mt-0.5 block text-xs ${sel ? "text-gold-light" : "text-neutral-500"}`}>{sub}</span>
+      </button>
+    );
+  };
   return (
     <div role="dialog" aria-modal="true" aria-label={p.name} className="fixed inset-0 z-[100] flex items-end justify-center" onClick={onClose}
       style={{ background: shown ? "rgba(0,0,0,.72)" : "rgba(0,0,0,0)", transition: "background .35s ease" }}>
-      <div onClick={e => e.stopPropagation()} className="relative max-h-[92dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-[28px] border border-b-0 border-gold/40 bg-[#101010] px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-20px_60px_-20px_rgba(0,0,0,.9)]"
+      <div onClick={e => e.stopPropagation()} className="relative max-h-[94dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-[28px] border border-b-0 border-gold/40 bg-[#101010] px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-20px_60px_-20px_rgba(0,0,0,.9)]"
         style={{ transform: shown ? "none" : "translateY(100%)", transition: "transform .45s cubic-bezier(.2,.8,.2,1)" }}>
         <button type="button" aria-label="Fechar" onClick={onClose} className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full text-neutral-400 hover:text-white"><X size={18} /></button>
         <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-neutral-600" />
@@ -101,44 +130,69 @@ function Sheet({ p, pending, error, onClose, onOrder }: { p: StorePack; pending:
             </ul>
           </div>
         )}
-        <div className="mt-5">
+        <div className="mt-5 border-t border-white/10 pt-5">
           <Price label={p.priceLabel} className="text-[40px]" />
           {p.saveLabel && <p className="mt-2 text-sm text-gold-soft">Você economiza {p.saveLabel}</p>}
         </div>
-        {error && <p className="mt-3 text-sm text-red-300">{error}</p>}
-        <button type="button" disabled={pending} onClick={onOrder} className="btn-gold jg-shine mt-4 w-full !rounded-2xl !py-4 !text-base">
-          {pending ? "Enviando…" : <>Quero este pack <ArrowRight size={18} /></>}
+        <div className="mt-5">
+          <div className="text-[11px] font-bold uppercase tracking-[.25em] text-gold-soft">Receber o pedido</div>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            {opt("entrega", "Entrega", `+ ${brl(fee)}`)}
+            {opt("retirada", "Retirar", "Sem taxa")}
+          </div>
+          <p className="mt-3 text-xs text-neutral-500">{delivery === "entrega" ? "Entrega combinada pelo WhatsApp." : "Retirada combinada depois pelo WhatsApp."}</p>
+        </div>
+        {publicMode && (
+          <div className="mt-4 space-y-3">
+            <label className="block"><span className="label">Seu nome</span><input value={name} onChange={e => setName(e.target.value)} className="input" autoComplete="name" maxLength={80} /></label>
+            <label className="block"><span className="label">WhatsApp com DDD</span><input value={phone} onChange={e => setPhone(e.target.value)} className="input" inputMode="tel" autoComplete="tel" placeholder="(11) 99999-9999" maxLength={20} /></label>
+            {delivery === "entrega" && <label className="block"><span className="label">Endereço da entrega</span><textarea value={address} onChange={e => setAddress(e.target.value)} className="input min-h-[72px]" autoComplete="street-address" maxLength={240} placeholder="Rua, número, bairro e complemento" /></label>}
+            <input value={website} onChange={e => setWebsite(e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden className="absolute -left-[9999px] h-0 w-0 opacity-0" name="website" />
+          </div>
+        )}
+        <div className="mt-5 space-y-1.5 border-t border-white/10 pt-4 text-sm">
+          <div className="flex justify-between text-neutral-400"><span>Pack</span><span className="text-neutral-200">{brl(p.price)}</span></div>
+          <div className="flex justify-between text-neutral-400"><span>{delivery === "entrega" ? "Entrega" : "Retirada"}</span><span className="text-neutral-200">{delivery === "entrega" ? brl(fee) : "Sem taxa"}</span></div>
+          <div className="flex items-baseline justify-between pt-2"><span className="font-medium">Total</span><Price label={brl(total)} className="text-[34px]" /></div>
+        </div>
+        {(localErr || error) && <p className="mt-3 text-sm text-red-300">{localErr || error}</p>}
+        <button type="button" disabled={pending} onClick={submit} className="btn-gold jg-shine mt-4 w-full !rounded-2xl !py-4 !text-base">
+          {pending ? "Abrindo o pagamento…" : <>Quero este pack <ArrowRight size={18} /></>}
         </button>
       </div>
     </div>
   );
 }
 
-function Confirmed() {
+function Confirmed({ paid, text }: { paid?: boolean; text?: string }) {
   return (
     <div className="card flex items-center gap-4 p-4 animate-in">
       <svg viewBox="0 0 60 60" className="h-14 w-14 shrink-0" aria-hidden>
         <circle cx="30" cy="30" r="27" fill="none" stroke="#D6A84F" strokeWidth="2.5" strokeLinecap="round" className="jg-draw" style={{ "--len": 170 } as React.CSSProperties} />
         <path d="M18 31 L26 39 L42 22" fill="none" stroke="#F3D48B" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" className="jg-draw-2" />
       </svg>
-      <div><p className="gold-text font-serif text-xl font-bold leading-tight">Pedido confirmado</p><p className="mt-1 text-sm text-neutral-400">Falta só o pagamento. Escolha como pagar abaixo.</p></div>
+      <div><p className="gold-text font-serif text-xl font-bold leading-tight">{paid ? "Pagamento confirmado" : "Pedido confirmado"}</p><p className="mt-1 text-sm text-neutral-400">{text || (paid ? "Recebemos seu pagamento. Combinamos a entrega ou retirada pelo WhatsApp." : "Falta só o pagamento. Escolha como pagar abaixo.")}</p></div>
     </div>
   );
 }
 
-export default function MarmitasStore({ packs, orders }: { packs: StorePack[]; orders: StoreOrder[] }) {
-  const [open, setOpen] = useState<StorePack | null>(null), [error, setError] = useState(""), [done, setDone] = useState(false), [pending, start] = useTransition();
+export default function MarmitasStore({ packs, orders, deliveryFee, publicMode = false, paidNow = false }: { packs: StorePack[]; orders: StoreOrder[]; deliveryFee: number; publicMode?: boolean; paidNow?: boolean }) {
+  const [open, setOpen] = useState<StorePack | null>(null), [error, setError] = useState(""), [done, setDone] = useState(false), [redirecting, setRedirecting] = useState(false), [pending, start] = useTransition();
   const ordersRef = useRef<HTMLDivElement>(null);
-  const close = () => { if (!pending) { setOpen(null); setError(""); } };
-  function order(p: StorePack) {
+  const busy = pending || redirecting;
+  const close = () => { if (!busy) { setOpen(null); setError(""); } };
+  function order(p: StorePack, d: OrderInput) {
     start(async () => {
-      const r = await orderPack(p.id).catch(() => ({ ok: false }));
+      const r = publicMode ? await orderPublic({ packId: p.id, delivery: d.delivery, name: d.name, phone: d.phone, address: d.address, website: d.website }).catch(() => ({ ok: false, url: null, error: "" }))
+        : await orderPack(p.id, d.delivery).catch(() => ({ ok: false, url: null }));
+      if (r.ok && r.url) { setRedirecting(true); window.location.href = r.url; return; }
       if (r.ok) { setOpen(null); setError(""); setDone(true); setTimeout(() => ordersRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 450); }
-      else setError("Não foi possível pedir agora. Tente de novo.");
+      else setError(("error" in r && r.error) || "Não foi possível pedir agora. Tente de novo.");
     });
   }
   return (
     <section className="space-y-3">
+      {paidNow && <Confirmed paid />}
       {packs.length > 0 && <h2 className="text-xs font-semibold uppercase tracking-[.2em] text-gold-soft">Escolha seu pack</h2>}
       <ul className="space-y-3">
         {packs.map((p, i) => (
@@ -163,11 +217,11 @@ export default function MarmitasStore({ packs, orders }: { packs: StorePack[]; o
           </li>
         ))}
       </ul>
-      {packs.length > 0 && <p className="text-xs text-neutral-500">Entrega a combinar com seu personal.</p>}
-      {(done || orders.length > 0) && (
+      {packs.length > 0 && <p className="text-xs text-neutral-500">{publicMode ? "Pagamento por Pix ou cartão. Entrega ou retirada combinada pelo WhatsApp." : "Entrega a combinar com seu personal."}</p>}
+      {(done || (!publicMode && orders.length > 0)) && (
         <div ref={ordersRef} className="scroll-mt-4 space-y-3 pt-1">
-          {done && <Confirmed />}
-          {orders.length > 0 && (
+          {done && <Confirmed text={publicMode ? "Recebemos o seu pedido. Vamos te chamar no WhatsApp para combinar o pagamento." : undefined} />}
+          {!publicMode && orders.length > 0 && (
             <div>
               <h2 className="mb-2 text-xs font-semibold uppercase tracking-[.2em] text-gold-soft">Meus pedidos</h2>
               <ul className="space-y-2">{orders.map(o => <OrderCard key={o.id} o={o} />)}</ul>
@@ -175,7 +229,7 @@ export default function MarmitasStore({ packs, orders }: { packs: StorePack[]; o
           )}
         </div>
       )}
-      {open && <Sheet p={open} pending={pending} error={error} onClose={close} onOrder={() => order(open)} />}
+      {open && <Sheet p={open} fee={deliveryFee} publicMode={publicMode} pending={busy} error={error} onClose={close} onOrder={d => order(open, d)} />}
     </section>
   );
 }

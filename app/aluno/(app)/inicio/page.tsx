@@ -19,6 +19,7 @@ import ConquestCelebration from "@/components/conquest-celebration";
 import StudentPromotions from "@/components/student-promotions";
 import { benefitLabel, type Promotion } from "@/lib/promotions";
 import { pixPayload } from "@/lib/pix";
+import { getHandle, settleByNsu } from "@/lib/infinitepay";
 import { firstName, fmtDate, money, fmtTime, spDateOf, spParts, todayISO } from "@/lib/format";
 import { rows, type Announcement, type Appointment } from "@/lib/types";
 
@@ -26,10 +27,13 @@ export const metadata = { title: "Início" };
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-export default async function StudentHome({ searchParams }: { searchParams: Promise<{ retro?: string }> }) {
-  const { retro: retroParam } = await searchParams;
+export default async function StudentHome({ searchParams }: { searchParams: Promise<{ retro?: string; pago?: string; order_nsu?: string; slug?: string; transaction_nsu?: string }> }) {
+  const { retro: retroParam, order_nsu, slug, transaction_nsu } = await searchParams;
   const ctx = await requireStudent();
   const db = createServiceClient();
+  // volta do pagamento da renovação: confirma na InfinitePay (caso o aviso automático ainda não tenha chegado)
+  let paidRenewal = false;
+  if (order_nsu && slug && transaction_nsu) paidRenewal = (await settleByNsu({ orderNsu: order_nsu, slug, transactionNsu: transaction_nsu }).catch(() => ({ ok: false }))).ok;
   const [trainer, balance, apptRes, annRes, msgRes, retro, report, ckRes, bdRes] = await Promise.all([
     getTrainerForStudent(ctx.adminId),
     getClassBalance(db as never, ctx.student.id).catch(() => null),
@@ -67,17 +71,22 @@ export default async function StudentHome({ searchParams }: { searchParams: Prom
   const hdr = await headers();
   const refOrigin = `${hdr.get("x-forwarded-proto") || "https"}://${hdr.get("x-forwarded-host") || hdr.get("host")}`;
   // renovação por Pix: só depois do check-in da última aula do pacote; some quando o personal lança o novo pagamento
-  let renew: { code: string; amountLabel: string; classes: number | null; qrUrl: string | null } | null = null;
+  let renew: { code: string; amountLabel: string; classes: number | null; qrUrl: string | null; ip: boolean; payUrl: string | null } | null = null;
   if (has && total > 0 && used >= total) {
-    const [{ data: stg }, { data: lastPay }, { count: launched }] = await Promise.all([
+    const [{ data: stg }, { data: lastPay }, { data: pend }, handle] = await Promise.all([
       db.from("trainer_settings").select("pix_key, pix_name, pix_city, pix_qr_url").eq("admin_id", ctx.adminId).maybeSingle(),
       db.from("payments").select("amount, classes").eq("student_id", ctx.student.id).gt("classes", 0).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-      db.from("payments").select("id", { count: "exact", head: true }).eq("student_id", ctx.student.id).gt("classes", 0).in("status", ["pending", "overdue"])
+      db.from("payments").select("id, ip_link").eq("student_id", ctx.student.id).gt("classes", 0).in("status", ["pending", "overdue"]),
+      getHandle(ctx.adminId)
     ]);
     const cfg = stg as { pix_key: string | null; pix_name: string | null; pix_city: string | null; pix_qr_url: string | null } | null;
     const lp = lastPay as { amount: number | string; classes: number | null } | null;
+    const open = (pend || []) as { id: string; ip_link: string | null }[];
+    const withLink = open.find(x => x.ip_link)?.ip_link || null;
+    const manual = open.filter(x => !x.ip_link).length;
     const amount = Number(lp?.amount || 0);
-    if (!launched && cfg?.pix_key && amount > 0) renew = { code: pixPayload({ key: cfg.pix_key, name: cfg.pix_name || trainer.display_name || "Personal", city: cfg.pix_city || "Sao Paulo", amount }), amountLabel: money(amount, true), classes: lp?.classes ?? null, qrUrl: cfg.pix_qr_url };
+    const code = cfg?.pix_key && amount > 0 ? pixPayload({ key: cfg.pix_key, name: cfg.pix_name || trainer.display_name || "Personal", city: cfg.pix_city || "Sao Paulo", amount }) : "";
+    if (withLink || (!manual && amount > 0 && (code || handle))) renew = { code, amountLabel: money(amount, true), classes: lp?.classes ?? null, qrUrl: cfg?.pix_qr_url ?? null, ip: !!handle, payUrl: withLink };
   }
   // promoções vigentes para este aluno
   const today0 = todayISO();
@@ -120,7 +129,8 @@ export default async function StudentHome({ searchParams }: { searchParams: Prom
         {retro && retroParam === "1" && <RetrospectiveOnce data={retro} studentId={ctx.student.id} />}
         <ConquestCelebration studentId={ctx.student.id} count={classCount} />
 
-        {renew && <RenewPackage code={renew.code} amountLabel={renew.amountLabel} classes={renew.classes} qrUrl={renew.qrUrl} left={left} report={report} />}
+        {paidRenewal && <section className="rounded-2xl border border-gold/40 bg-gold/10 p-4 text-sm"><p className="font-semibold text-gold-light">Pagamento confirmado!</p><p className="mt-1 text-neutral-300">Obrigado! Suas aulas já estão liberadas.</p></section>}
+        {renew && <RenewPackage code={renew.code} amountLabel={renew.amountLabel} classes={renew.classes} qrUrl={renew.qrUrl} ip={renew.ip} payUrl={renew.payUrl} left={left} report={report} />}
 
         {/* plano de aulas: anel + números */}
         <Link href="/aluno/agenda" className="card flex items-center gap-4 p-4">

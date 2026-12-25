@@ -3,7 +3,8 @@ import { revalidatePath } from "next/cache";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { requireStudent } from "@/lib/student-session";
 import { flash, intOrNull, isUuid, s } from "@/lib/forms";
-import { CANCEL_LIMIT_HOURS } from "@/lib/class-balance";
+import { CANCEL_LIMIT_HOURS, getClassBalance } from "@/lib/class-balance";
+import { cents, createCheckoutLink, getHandle, siteOrigin } from "@/lib/infinitepay";
 import { pushToStudents } from "@/lib/push";
 import { todayISO } from "@/lib/format";
 import { checkPlanPenultimate } from "@/lib/plan-alerts";
@@ -184,6 +185,33 @@ export async function sendTestPush(): Promise<{ ok: boolean; devices: number; se
   if (!devices) return { ok: false, devices: 0, sent: 0 };
   const sent = await pushToStudents([ctx.student.id], { title: "🔔 Teste de notificação", body: "Se você está lendo isto, as notificações do app estão funcionando.", url: "/aluno/perfil", tag: `teste-${Date.now()}` });
   return { ok: sent > 0, devices, sent };
+}
+
+/** Renovação do pacote pelo app: cria a cobrança e a página de pagamento (Pix ou cartão). A baixa é automática quando o pagamento cai. */
+export async function startRenewalPayment(): Promise<{ ok: boolean; url?: string | null }> {
+  const ctx = await requireStudent();
+  const db = createServiceClient();
+  const bal = await getClassBalance(db as never, ctx.student.id).catch(() => null);
+  if (!bal?.hasPackages || bal.credits <= 0 || bal.used < bal.credits) return { ok: false };
+  const { data: pend } = await db.from("payments").select("id, ip_link").eq("student_id", ctx.student.id).gt("classes", 0).in("status", ["pending", "overdue"]).order("created_at", { ascending: false }).limit(5);
+  const open = (pend || []) as { id: string; ip_link: string | null }[];
+  const withLink = open.find(x => x.ip_link);
+  if (withLink) return { ok: true, url: withLink.ip_link };
+  if (open.length) return { ok: false }; // o personal já lançou uma cobrança manual
+  const { data: last } = await db.from("payments").select("amount, classes").eq("student_id", ctx.student.id).gt("classes", 0).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const lp = last as { amount: number | string; classes: number | null } | null;
+  const amount = Number(lp?.amount || 0);
+  const handle = await getHandle(ctx.adminId);
+  if (!handle || amount <= 0) return { ok: false };
+  const { data: ins } = await db.from("payments").insert({ admin_id: ctx.adminId, student_id: ctx.student.id, amount, classes: lp?.classes ?? null, due_at: todayISO(), status: "pending", notes: "Renovação pelo app" }).select("id").maybeSingle();
+  const id = (ins as { id: string } | null)?.id;
+  if (!id) return { ok: false };
+  const origin = await siteOrigin();
+  const url = await createCheckoutLink({ handle, orderNsu: `pay-${id}`, items: [{ description: `Renovação do pacote${lp?.classes ? ` (${lp.classes} aulas)` : ""}`, price: cents(amount), quantity: 1 }], redirectUrl: `${origin}/aluno/inicio?pago=1`, webhookUrl: `${origin}/api/webhooks/infinitepay`, customerName: ctx.student.full_name });
+  if (!url) { await db.from("payments").delete().eq("id", id); return { ok: false }; }
+  await db.from("payments").update({ ip_link: url }).eq("id", id);
+  revalidatePath("/aluno/inicio"); revalidatePath("/admin");
+  return { ok: true, url };
 }
 
 /** O aluno avisa o personal que fez o Pix da renovação (a confirmação do pagamento continua sendo do personal). */
