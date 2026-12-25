@@ -26,7 +26,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ student
         <Link href={`/admin/alunos/${studentId}`} className="btn-ghost">Ver perfil</Link>
         {st.phone && <a href={waLink(st.phone, "")} target="_blank" rel="noreferrer" className="btn-ghost"><MessageCircle size={16} /> WhatsApp</a>}
       </>} />
-      <div className="card flex h-[calc(100vh-260px)] min-h-[420px] flex-col">
+      <div className="card flex h-[calc(100dvh-260px)] min-h-[420px] flex-col">
         <div className="flex items-center gap-3 border-b border-neutral-800 px-5 py-3"><Avatar name={st.full_name} size={36} /><p className="text-sm text-neutral-400">As mensagens aparecem na área do aluno no app.</p></div>
         <div className="flex flex-1 flex-col-reverse overflow-y-auto p-5"><div><ChatThread messages={rows<Message>(data)} me="trainer" /></div></div>
         <div className="border-t border-neutral-800 p-4"><ChatComposer action={sendTrainerMessage.bind(null, studentId)} /></div>

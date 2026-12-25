@@ -55,7 +55,7 @@ export default function QuickSignup({ personalName, savedMessage, compact = fals
       {open && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Cadastro rápido"
           onMouseDown={e => { if (e.target === e.currentTarget) setOpen(false); }}>
-          <div className="card card-glow relative max-h-[92vh] w-full max-w-lg overflow-y-auto p-6">
+          <div className="card card-glow relative max-h-[92dvh] w-full max-w-lg overflow-y-auto p-6">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h3 className="flex items-center gap-2 text-[17px] font-semibold text-white"><Zap size={18} className="text-gold" /> Cadastro rápido</h3>
