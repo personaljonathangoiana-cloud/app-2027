@@ -23,8 +23,8 @@ export default function RenewPackage({ code, amountLabel, classes, qrUrl, ip, pa
       {ip && (
         <div className="mt-3">
           {payUrl
-            ? <a href={payUrl} className="btn-gold jg-shine w-full"><CreditCard size={16} /> Pagar renovação (Pix ou cartão)</a>
-            : <button type="button" disabled={pending} className="btn-gold jg-shine w-full" onClick={() => start(async () => { setErr(""); const r = await startRenewalPayment().catch(() => ({ ok: false, url: null as string | null })); if (r.ok && r.url) window.location.href = r.url; else setErr("Não foi possível abrir o pagamento agora. Use o Pix copia e cola abaixo."); })}><CreditCard size={16} /> {pending ? "Abrindo o pagamento…" : "Pagar renovação (Pix ou cartão)"}</button>}
+            ? <a href={payUrl} className="btn-gold jg-shine w-full"><CreditCard size={16} /> Renovar pacote novamente</a>
+            : <button type="button" disabled={pending} className="btn-gold jg-shine w-full" onClick={() => start(async () => { setErr(""); const r = await startRenewalPayment().catch(() => ({ ok: false, url: null as string | null })); if (r.ok && r.url) window.location.href = r.url; else setErr("Não foi possível abrir o pagamento agora. Use o Pix copia e cola abaixo."); })}><CreditCard size={16} /> {pending ? "Abrindo o pagamento…" : "Renovar pacote novamente"}</button>}
           {err && <p className="mt-2 text-xs text-red-300">{err}</p>}
         </div>
       )}
