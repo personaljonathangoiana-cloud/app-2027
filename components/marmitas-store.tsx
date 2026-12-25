@@ -183,11 +183,11 @@ export default function MarmitasStore({ packs, orders, deliveryFee, publicMode =
   const close = () => { if (!busy) { setOpen(null); setError(""); } };
   function order(p: StorePack, d: OrderInput) {
     start(async () => {
-      const r = publicMode ? await orderPublic({ packId: p.id, delivery: d.delivery, name: d.name, phone: d.phone, address: d.address, website: d.website }).catch(() => ({ ok: false, url: null, error: "" }))
+      const r: { ok: boolean; url?: string | null; error?: string } = publicMode ? await orderPublic({ packId: p.id, delivery: d.delivery, name: d.name, phone: d.phone, address: d.address, website: d.website }).catch(() => ({ ok: false, url: null, error: "" }))
         : await orderPack(p.id, d.delivery).catch(() => ({ ok: false, url: null }));
       if (r.ok && r.url) { setRedirecting(true); window.location.href = r.url; return; }
       if (r.ok) { setOpen(null); setError(""); setDone(true); setTimeout(() => ordersRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 450); }
-      else setError(("error" in r && r.error) || "Não foi possível pedir agora. Tente de novo.");
+      else setError(r.error || "Não foi possível pedir agora. Tente de novo.");
     });
   }
   return (
