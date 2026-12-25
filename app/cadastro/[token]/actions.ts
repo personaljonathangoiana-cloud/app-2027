@@ -35,9 +35,9 @@ export async function completeSignup(token: string, fd: FormData) {
   if (health.length < 2) back("Preencha as observações de saúde. Se não tiver nada, escreva “Nenhuma”.");
 
   const db = createServiceClient();
-  const { data: inv } = await db.from("student_invites").select("id, admin_id, expires_at, used_at, trial")
+  const { data: inv } = await db.from("student_invites").select("id, admin_id, expires_at, used_at, trial, referred_by")
     .eq("token_hash", hashInviteToken(token)).maybeSingle();
-  const invite = inv as { id: string; admin_id: string; expires_at: string; used_at: string | null; trial: boolean } | null;
+  const invite = inv as { id: string; admin_id: string; expires_at: string; used_at: string | null; trial: boolean; referred_by: string | null } | null;
   if (!invite || invite.used_at || new Date(invite.expires_at) < new Date()) {
     await recordAttempt(ipHash, false);
     redirect(`/cadastro/${token}`);
@@ -59,6 +59,7 @@ export async function completeSignup(token: string, fd: FormData) {
     restrictions: health,
     start_date: new Date().toISOString().slice(0, 10),
     monthly_fee: 0,
+    referred_by: invite.referred_by,
     status: "active"
   }).select("id").single();
   if (error || !student) {

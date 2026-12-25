@@ -15,6 +15,7 @@ export async function saveSettings(fd: FormData) {
     motto: s(fd, "motto", 140) || "Disciplina é o que conecta você aos seus objetivos.",
     monthly_goal: Math.max(0, nOrNull(fd, "monthly_goal") ?? 0),
     whatsapp: s(fd, "whatsapp", 30) || null,
+    referral_benefit: s(fd, "referral_benefit", 140) || null,
     // só aceita imagens do bucket público "branding" do próprio projeto
     hero_image_url: hero && hero.startsWith(`${supaUrl}/storage/v1/object/public/branding/${user.id}/`) ? hero : null,
     updated_at: new Date().toISOString()

@@ -5,6 +5,8 @@ import { getTrainerForStudent } from "@/lib/student-data";
 import { getClassBalance } from "@/lib/class-balance";
 import { createServiceClient } from "@/lib/supabase/admin";
 import InstallPrompt from "@/components/install-prompt";
+import ReferralCard from "@/components/referral-card";
+import { headers } from "next/headers";
 import RenewPackage from "@/components/renew-package";
 import RetrospectiveOnce from "@/components/retrospective";
 import { getRetrospective } from "@/lib/retrospective";
@@ -55,6 +57,15 @@ export default async function StudentHome({ searchParams }: { searchParams: Prom
   const left = Math.max(0, total - used);
   const pct = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
   const two = (n: number) => String(n).padStart(2, "0");
+  const [{ data: refMe }, { count: refCount }, { data: refCfg }] = await Promise.all([
+    db.from("students").select("referral_code").eq("id", ctx.student.id).maybeSingle(),
+    db.from("students").select("id", { count: "exact", head: true }).eq("referred_by", ctx.student.id),
+    db.from("trainer_settings").select("referral_benefit, brand_name").eq("admin_id", ctx.adminId).maybeSingle()
+  ]);
+  const refCode = (refMe as { referral_code: string | null } | null)?.referral_code || null;
+  const refCfgRow = refCfg as { referral_benefit: string | null; brand_name: string | null } | null;
+  const hdr = await headers();
+  const refOrigin = `${hdr.get("x-forwarded-proto") || "https"}://${hdr.get("x-forwarded-host") || hdr.get("host")}`;
   // renovação por Pix: só depois do check-in da última aula do pacote; some quando o personal lança o novo pagamento
   let renew: { code: string; amountLabel: string; classes: number | null; qrUrl: string | null } | null = null;
   if (has && total > 0 && used >= total) {
@@ -170,6 +181,8 @@ export default async function StudentHome({ searchParams }: { searchParams: Prom
         </Link>
 
         {promos.length > 0 && <StudentPromotions items={promos.map(p => ({ id: p.id, title: p.title, description: p.description, benefit: benefitLabel(p), until: p.ends_on, claimed: claimed.has(p.id) }))} />}
+
+        {refCode && <ReferralCard link={`${refOrigin}/indicar/${refCode}`} brand={refCfgRow?.brand_name || "JG PERFORMANCE"} benefit={refCfgRow?.referral_benefit || null} count={refCount || 0} />}
 
         <InstallPrompt />
 

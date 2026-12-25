@@ -94,6 +94,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   const todayList = appts.filter(a => spDateOf(a.starts_at) === today);
   const nextThree = upcoming.slice(0, 3);
+  const { data: dueRows } = await supabase.from("payments").select("amount").in("status", ["pending", "overdue"]).gte("due_at", thisMonth).lt("due_at", nextMonth);
+  const toReceive = rows<{ amount: number }>(dueRows).reduce((t, p) => t + Number(p.amount || 0), 0);
+  const paidCount = payments.filter(p => spDateOf(p.paid_at).slice(0, 7) === thisMonth.slice(0, 7)).length;
+  const ticket = paidCount ? revenue / paidCount : 0;
+  const forecast = revenue + toReceive;
   const goal = Number(settings.monthly_goal || 0);
   const goalPct = goal ? Math.min(100, Math.round((revenue / goal) * 100)) : 0;
   const { hour } = spParts();
@@ -272,6 +277,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           </div>
           <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-neutral-800"><div className="h-full rounded-full gold-gradient" style={{ width: `${goalPct}%` }} /></div>
           <p className="mt-2 text-xs text-neutral-400">{goal > revenue ? `Faltam ${money(goal - revenue)} para bater a meta.` : "Meta atingida! 🏆"}</p>
+          <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-white/10 pt-3 text-center">
+            <div><dt className="text-[10px] uppercase tracking-wider text-neutral-500">Ticket médio</dt><dd className="text-sm font-semibold">{paidCount ? money(ticket) : "–"}</dd></div>
+            <div><dt className="text-[10px] uppercase tracking-wider text-neutral-500">A receber</dt><dd className="text-sm font-semibold">{money(toReceive)}</dd></div>
+            <div><dt className="text-[10px] uppercase tracking-wider text-neutral-500">Previsão</dt><dd className={`text-sm font-semibold ${goal && forecast >= goal ? "text-emerald-300" : ""}`}>{money(forecast)}</dd></div>
+          </dl>
+          {goal > 0 && toReceive > 0 && <p className="mt-2 text-[11px] text-neutral-500">{forecast >= goal ? "Com o que está a receber, a meta fecha no mês." : `Mesmo recebendo tudo, faltam ${money(goal - forecast)}.`}</p>}
         </Link>
         <Link href="/admin/comunicacao" className="card flex items-center gap-4 p-5 transition hover:border-gold/35">
           <Bell className="shrink-0 fill-gold text-gold" size={32} />

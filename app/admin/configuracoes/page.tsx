@@ -30,6 +30,7 @@ export default async function SettingsPage() {
             <label className="block"><span className="label">Subtítulo</span><input name="brand_subtitle" defaultValue={st.brand_subtitle} className="input" /></label>
             <label className="block sm:col-span-2"><span className="label">Frase do banner (a 1ª palavra fica em destaque dourado)</span><input name="motto" defaultValue={st.motto} maxLength={140} className="input" /></label>
             <label className="block"><span className="label">Meta de faturamento mensal (R$)</span><input name="monthly_goal" inputMode="decimal" defaultValue={String(st.monthly_goal).replace(".", ",")} className="input" /></label>
+            <label className="block sm:col-span-2"><span className="label">Benefício de quem indica um amigo</span><input name="referral_benefit" maxLength={140} defaultValue={(st as { referral_benefit?: string | null }).referral_benefit || ""} className="input" placeholder="Ex.: 1 aula grátis" /></label>
           </div>
           <div><span className="label">Foto do banner do dashboard</span><HeroUpload adminId={user.id} initial={st.hero_image_url} /></div>
           <div className="flex justify-end"><SubmitButton>Salvar</SubmitButton></div>

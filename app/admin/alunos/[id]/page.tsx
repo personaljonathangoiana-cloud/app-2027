@@ -40,6 +40,12 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
     supabase.from("appointments").select("*").eq("student_id", id).gte("starts_at", new Date().toISOString()).order("starts_at").limit(3),
     supabase.from("messages").select("id", { count: "exact", head: true }).eq("student_id", id).eq("sender", "student").is("read_at", null)
   ]);
+  const refBy = (st as { referred_by?: string | null }).referred_by || null;
+  const [{ data: refRow }, { count: refCount }] = await Promise.all([
+    refBy ? supabase.from("students").select("full_name").eq("id", refBy).maybeSingle() : Promise.resolve({ data: null }),
+    supabase.from("students").select("id", { count: "exact", head: true }).eq("referred_by", id)
+  ]);
+  const referrerName = (refRow as { full_name: string } | null)?.full_name || null;
   const code = row<{ code_hint: string | null; last_used_at: string | null }>(codeRes.data);
   const devices = rows<{ id: string; user_agent: string | null; last_seen_at: string }>(sessRes.data);
   const plans = rows<WorkoutPlan>(plansRes.data);
@@ -80,6 +86,8 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
               {(() => { const ig = (st as { instagram?: string | null }).instagram; if (!ig) return null; return /^[a-z0-9._]+$/.test(ig) ? <a href={`https://instagram.com/${ig}`} target="_blank" rel="noreferrer" className="text-sm text-gold-light hover:underline">@{ig}</a> : <p className="text-xs text-neutral-500">Sem Instagram</p>; })()}
               {((st as { height_m?: number | null }).height_m || (st as { weight_kg?: number | null }).weight_kg) && <p className="text-xs text-neutral-500">{(st as { height_m?: number | null }).height_m ? `Altura: ${String((st as { height_m?: number }).height_m).replace(".", ",")} m` : ""}{(st as { height_m?: number | null }).height_m && (st as { weight_kg?: number | null }).weight_kg ? " · " : ""}{(st as { weight_kg?: number | null }).weight_kg ? `Peso: ${String((st as { weight_kg?: number }).weight_kg).replace(".", ",")} kg` : ""}</p>}
               {st.birth_date && <p className="text-xs text-neutral-500">Nascimento: {fmtDate(st.birth_date)}</p>}
+              {referrerName && refBy && <p className="text-xs text-neutral-500">Indicado por <a href={`/admin/alunos/${refBy}`} className="text-gold-light hover:underline">{referrerName}</a></p>}
+              {(refCount || 0) > 0 && <p className="text-xs text-neutral-500">Indicou {refCount} {refCount === 1 ? "aluno" : "alunos"}</p>}
             </div>
             <div className="text-right"><p className="text-xs text-neutral-500">Mensalidade</p><p className="font-display text-2xl font-bold">{money(st.monthly_fee, true)}</p>{st.due_day && <p className="text-xs text-neutral-500">vence dia {st.due_day}</p>}</div>
           </div>

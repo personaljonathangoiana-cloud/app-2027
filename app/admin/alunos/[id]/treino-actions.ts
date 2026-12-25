@@ -145,6 +145,7 @@ export async function checkInStudent(studentId: string, isTrial = false, extra =
     if (error || !created) return { ok: false, error: "Não foi possível registrar o check-in agora. Tente novamente." };
     if ((await getAutoSettings(user.id)).checkin)
       await notifyStudents(user.id, [studentId], { title: "✅ Check-in confirmado!", body: isTrial ? "Sua aula experimental foi registrada. Bom treino!" : extra ? "Sua segunda aula de hoje foi registrada. Bom treino!" : "Sua aula de hoje foi registrada. Bom treino!", kind: "checkin", url: "/aluno/inicio" });
+    await referralNotice(supabase, user.id, studentId); // indicação: primeira aula do amigo
     if (!isTrial) await retroNotice(supabase, user.id, studentId); // 1º: retrospectiva (aula 10, 20, 30…)
     if (!isTrial) await feeNotices(supabase, user.id, studentId); // 2º: avisos de renovação
     revalidatePath(`/admin/alunos/${studentId}`);
@@ -156,6 +157,32 @@ export async function checkInStudent(studentId: string, isTrial = false, extra =
 }
 
 type Db = Awaited<ReturnType<typeof requireAdmin>>["supabase"];
+
+/** Primeira aula de um aluno que veio por indicação: avisa o personal para liberar o benefício e agradece a quem indicou. */
+async function referralNotice(supabase: Db, adminId: string, studentId: string) {
+  try {
+    const { data: st } = await supabase.from("students").select("full_name, referred_by, referral_first_class_at").eq("id", studentId).maybeSingle();
+    const s = st as { full_name: string; referred_by: string | null; referral_first_class_at: string | null } | null;
+    if (!s?.referred_by || s.referral_first_class_at) return;
+    const { data: claimed } = await supabase.from("students").update({ referral_first_class_at: new Date().toISOString() }).eq("id", studentId).is("referral_first_class_at", null).select("id");
+    if (!claimed || claimed.length === 0) return;
+    const [{ data: ref }, { data: cfg }] = await Promise.all([
+      supabase.from("students").select("full_name").eq("id", s.referred_by).maybeSingle(),
+      supabase.from("trainer_settings").select("referral_benefit").eq("admin_id", adminId).maybeSingle()
+    ]);
+    const who = (ref as { full_name: string } | null)?.full_name || "um aluno";
+    const benefit = (cfg as { referral_benefit: string | null } | null)?.referral_benefit || null;
+    await supabase.from("admin_alerts").insert({
+      admin_id: adminId, student_id: s.referred_by, kind: "indicacao", title: `Indicação virou aula: ${s.full_name}`,
+      body: `${s.full_name} fez a primeira aula, indicado por ${who}.${benefit ? ` Libere o benefício: ${benefit}.` : " Libere o benefício combinado."}`,
+      url: `/admin/alunos/${s.referred_by}`, ref: `indicacao-${studentId}`
+    });
+    await notifyStudents(adminId, [s.referred_by], {
+      title: "Seu amigo fez a primeira aula! 🎉", body: benefit ? `Obrigado pela indicação! Seu benefício: ${benefit}. Combine com seu personal.` : "Obrigado pela indicação!",
+      kind: "aviso", url: "/aluno/inicio", ref: `indicacao-${studentId}`
+    });
+  } catch { /* opcional */ }
+}
 
 /** Na aula 10, 20, 30…: aviso com a retrospectiva pronta (aparece logo depois do "Check-in confirmado" e antes dos avisos de renovação). */
 async function retroNotice(supabase: Db, adminId: string, studentId: string) {
