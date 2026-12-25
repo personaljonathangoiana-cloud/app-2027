@@ -7,6 +7,20 @@ import { money } from "@/lib/format";
 const API = "https://api.checkout.infinitepay.io";
 
 export const cents = (v: number | string) => Math.round(Number(v) * 100);
+/** Taxa do cartão (% que o InfinitePay cobra do personal), repassada ao cliente quando ele escolhe cartão. */
+export async function getCardFeePct(adminId: string): Promise<number> {
+  const { data } = await createServiceClient().from("trainer_settings").select("card_fee_pct").eq("admin_id", adminId).maybeSingle();
+  const v = Number((data as { card_fee_pct: number | string | null } | null)?.card_fee_pct);
+  return Number.isFinite(v) && v >= 0 && v < 30 ? v : 4.2;
+}
+/** Valor extra para que o personal receba o valor cheio depois da taxa do cartão (em reais, 2 casas). */
+export function cardSurcharge(base: number, pct: number): number {
+  if (!(base > 0) || !(pct > 0)) return 0;
+  return Math.round((base / (1 - pct / 100) - base) * 100) / 100;
+}
+export type PayMethod = "pix" | "cartao";
+export const asPayMethod = (v: unknown): PayMethod => (v === "cartao" ? "cartao" : "pix");
+
 export type IpItem = { description: string; price: number; quantity: number };
 
 /** Endereço público do app (usado para o retorno do cliente e para o aviso automático de pagamento). */
@@ -72,7 +86,7 @@ const METHOD: Record<string, string> = { pix: "Pix", credit_card: "Cartão de cr
 
 /** Confirma um pagamento (pedido de marmitas ou renovação) junto à InfinitePay e dá baixa sozinho. Pode ser chamado várias vezes. */
 export async function settleByNsu(p: { orderNsu: string; slug: string; transactionNsu: string }): Promise<{ ok: boolean; kind?: "pedido" | "renovacao"; studentId?: string | null }> {
-  const m = new RegExp(`^(nm|pay)-(${UUID})$`, "i").exec(p.orderNsu);
+  const m = new RegExp(`^(nm|pay)-(${UUID})(?:-[pc])?$`, "i").exec(p.orderNsu);
   if (!m || !p.slug || !p.transactionNsu) return { ok: false };
   const kind = m[1].toLowerCase() === "nm" ? "pedido" : "renovacao";
   const id = m[2].toLowerCase();

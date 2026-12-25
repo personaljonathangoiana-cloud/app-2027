@@ -1,6 +1,6 @@
 import "server-only";
 import { createServiceClient } from "@/lib/supabase/admin";
-import { cents, createCheckoutLink, getHandle, siteOrigin } from "@/lib/infinitepay";
+import { asPayMethod, cardSurcharge, cents, createCheckoutLink, getCardFeePct, getHandle, siteOrigin } from "@/lib/infinitepay";
 
 export type Delivery = "entrega" | "retirada";
 export const asDelivery = (v: unknown): Delivery => (v === "entrega" ? "entrega" : "retirada");
@@ -13,12 +13,16 @@ export async function deliveryFee(adminId: string): Promise<number> {
 }
 
 /** Cria a página de pagamento do pedido e guarda o endereço dela. Devolve null se a InfinitePay não estiver disponível. */
-export async function attachCheckout(o: { orderId: string; adminId: string; packName: string; price: number; fee: number; name?: string | null; phone?: string | null; returnPath: string }): Promise<string | null> {
+export async function attachCheckout(o: { orderId: string; adminId: string; packName: string; price: number; fee: number; method?: string; name?: string | null; phone?: string | null; returnPath: string }): Promise<string | null> {
   const handle = await getHandle(o.adminId);
   if (!handle) return null;
   const origin = await siteOrigin();
-  const items = [{ description: o.packName.slice(0, 80), price: cents(o.price), quantity: 1 }, ...(o.fee > 0 ? [{ description: "Taxa de entrega", price: cents(o.fee), quantity: 1 }] : [])];
-  const url = await createCheckoutLink({ handle, orderNsu: `nm-${o.orderId}`, items, redirectUrl: `${origin}${o.returnPath}`, webhookUrl: `${origin}/api/webhooks/infinitepay`, customerName: o.name, customerPhone: o.phone });
+  const method = asPayMethod(o.method);
+  const card = method === "cartao" ? cardSurcharge(o.price + o.fee, await getCardFeePct(o.adminId)) : 0;
+  const items = [{ description: o.packName.slice(0, 80), price: cents(o.price), quantity: 1 }, ...(o.fee > 0 ? [{ description: "Taxa de entrega", price: cents(o.fee), quantity: 1 }] : []), ...(card > 0 ? [{ description: "Taxa do cartão", price: cents(card), quantity: 1 }] : [])];
+  const url = await createCheckoutLink({ handle, orderNsu: `nm-${o.orderId}-${method === "cartao" ? "c" : "p"}`, items, redirectUrl: `${origin}${o.returnPath}`, webhookUrl: `${origin}/api/webhooks/infinitepay`, customerName: o.name, customerPhone: o.phone });
   if (url) await createServiceClient().from("nutrition_orders").update({ ip_link: url }).eq("id", o.orderId);
   return url;
 }
+
+export { getCardFeePct };

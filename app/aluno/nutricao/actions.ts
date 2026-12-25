@@ -17,7 +17,7 @@ export async function showInterest(): Promise<{ ok: boolean }> {
 }
 
 /** O aluno pede um pack. O preço e a taxa vêm sempre do banco, nunca do navegador. */
-export async function orderPack(packId: string, deliveryChoice?: string): Promise<{ ok: boolean; url?: string | null }> {
+export async function orderPack(packId: string, deliveryChoice?: string, payMethod?: string): Promise<{ ok: boolean; url?: string | null }> {
   const ctx = await requireStudent();
   if (!isUuid(packId)) return { ok: false };
   const db = createServiceClient();
@@ -31,7 +31,7 @@ export async function orderPack(packId: string, deliveryChoice?: string): Promis
   const { data: ins, error } = await db.from("nutrition_orders").insert({ admin_id: ctx.adminId, student_id: ctx.student.id, pack_id: p.id, pack_name: p.name, quantity: p.quantity, price: p.price, delivery_method: delivery, delivery_fee: fee }).select("id").maybeSingle();
   const orderId = (ins as { id: string } | null)?.id;
   if (error || !orderId) return { ok: false };
-  const url = await attachCheckout({ orderId, adminId: ctx.adminId, packName: p.name, price: Number(p.price), fee, name: ctx.student.full_name, returnPath: "/aluno/nutricao?pago=1" });
+  const url = await attachCheckout({ orderId, adminId: ctx.adminId, packName: p.name, price: Number(p.price), fee, method: payMethod, name: ctx.student.full_name, returnPath: "/aluno/nutricao?pago=1" });
   await db.from("messages").insert({ admin_id: ctx.adminId, student_id: ctx.student.id, sender: "student", body: `Fiz um pedido de marmitas: ${p.name} (${p.quantity} marmitas, ${money(Number(p.price) + fee, true)}, ${delivery === "entrega" ? "entrega" : "retirada"}).` });
   revalidatePath("/aluno/nutricao"); revalidatePath("/admin/nutricao"); revalidatePath("/admin");
   return { ok: true, url };

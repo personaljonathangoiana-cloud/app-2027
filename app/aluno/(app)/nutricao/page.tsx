@@ -5,7 +5,7 @@ import MarmitasStore, { type StoreOrder, type StorePack } from "@/components/mar
 import { pixPayload } from "@/lib/pix";
 import { settleByNsu } from "@/lib/infinitepay";
 import { toStorePacks } from "@/lib/marmita-packs";
-import { deliveryFee } from "@/lib/marmita-order";
+import { deliveryFee, getCardFeePct } from "@/lib/marmita-order";
 import { money } from "@/lib/format";
 import type { Order, Pack } from "@/lib/marmitas";
 import ScienceList, { type ScienceCard } from "@/components/science-list";
@@ -59,6 +59,7 @@ export default async function StudentNutrition({ searchParams }: { searchParams:
   const trainerName = cfg?.display_name || "Personal";
   const storePacks: StorePack[] = toStorePacks(packRows);
   const fee = await deliveryFee(ctx.adminId);
+  const cardPct = await getCardFeePct(ctx.adminId);
   const storeOrders: StoreOrder[] = orderRows.map(o => ({
     id: o.id, packName: o.pack_name, quantity: o.quantity, priceLabel: money(Number(o.price) + Number(o.delivery_fee || 0), true), deliveryLabel: o.delivery_method === "entrega" ? `Entrega (+${money(o.delivery_fee, true)})` : "Retirada", status: o.status, paid: !!o.student_paid_at,
     pix: cfg?.pix_key && Number(o.price) > 0 ? pixPayload({ key: cfg.pix_key, name: cfg.pix_name || trainerName, city: cfg.pix_city || "Sao Paulo", amount: Number(o.price) + Number(o.delivery_fee || 0) }) : null,
@@ -78,7 +79,7 @@ export default async function StudentNutrition({ searchParams }: { searchParams:
     <div className="space-y-5 animate-in">
       <Header />
       {partner && <PartnerCard d={{ ...partner, store: storePacks.length > 0 }} />}
-      {storePacks.length > 0 || storeOrders.length > 0 ? <MarmitasStore packs={storePacks} orders={storeOrders} deliveryFee={fee} paidNow={paidNow || (pago === "1" && storeOrders.some(o => o.status === "pago" && o.paid))} /> : null}
+      {storePacks.length > 0 || storeOrders.length > 0 ? <MarmitasStore packs={storePacks} orders={storeOrders} deliveryFee={fee} cardFeePct={cardPct} paidNow={paidNow || (pago === "1" && storeOrders.some(o => o.status === "pago" && o.paid))} /> : null}
       {groups.length === 0 ? <div className="card p-6 text-center text-sm text-neutral-400">Em breve, conteúdos de nutrição do seu personal.</div> : <ScienceList groups={groups} />}
     </div>
   );

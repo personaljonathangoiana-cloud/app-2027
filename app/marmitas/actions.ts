@@ -3,7 +3,7 @@ import { createServiceClient } from "@/lib/supabase/admin";
 import { isUuid } from "@/lib/forms";
 import { asDelivery, attachCheckout, deliveryFee } from "@/lib/marmita-order";
 
-export type PublicOrderInput = { packId: string; delivery: string; name: string; phone: string; address: string; website?: string };
+export type PublicOrderInput = { packId: string; delivery: string; name: string; phone: string; address: string; website?: string; method?: string };
 
 /** Pedido de quem não é aluno (vem do Instagram). Sem login: valida tudo no servidor e limita abusos. */
 export async function orderPublic(input: PublicOrderInput): Promise<{ ok: boolean; url?: string | null; error?: string }> {
@@ -33,7 +33,7 @@ export async function orderPublic(input: PublicOrderInput): Promise<{ ok: boolea
   const { data: ins, error } = await db.from("nutrition_orders").insert({ admin_id: p.admin_id, student_id: null, pack_id: p.id, pack_name: p.name, quantity: p.quantity, price: p.price, delivery_method: delivery, delivery_fee: fee, customer_name: name, customer_phone: phone, customer_address: delivery === "entrega" ? address : null }).select("id").maybeSingle();
   const orderId = (ins as { id: string } | null)?.id;
   if (error || !orderId) return { ok: false, error: "Não foi possível criar o pedido agora. Tente de novo." };
-  const url = await attachCheckout({ orderId, adminId: p.admin_id, packName: p.name, price: Number(p.price), fee, name, phone, returnPath: "/marmitas/obrigado" });
+  const url = await attachCheckout({ orderId, adminId: p.admin_id, packName: p.name, price: Number(p.price), fee, method: input.method, name, phone, returnPath: "/marmitas/obrigado" });
   if (!url) await db.from("admin_alerts").insert({ admin_id: p.admin_id, student_id: null, kind: "pedido_externo", title: `Novo pedido de marmitas: ${name}`, body: `${p.name} · WhatsApp ${phone} · sem link de pagamento, combine direto`, url: "/admin/nutricao", ref: `mext-${orderId}` });
   return { ok: true, url };
 }

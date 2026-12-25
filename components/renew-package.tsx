@@ -6,8 +6,9 @@ import ClassReportButton from "@/components/class-report";
 import type { ClassReport } from "@/lib/class-report";
 
 /** Cartão "Renovar pacote": Pix copia e cola com o valor combinado. */
-export default function RenewPackage({ code, amountLabel, classes, qrUrl, ip, payUrl, report }: { code: string; amountLabel: string; classes: number | null; qrUrl: string | null; ip: boolean; payUrl: string | null; left?: number; report?: ClassReport | null }) {
-  const [pending, start] = useTransition(), [err, setErr] = useState("");
+export default function RenewPackage({ code, amountLabel, classes, qrUrl, ip, cardLabel, report }: { code: string; amountLabel: string; classes: number | null; qrUrl: string | null; ip: boolean; cardLabel: string; left?: number; report?: ClassReport | null }) {
+  const [pending, start] = useTransition(), [err, setErr] = useState(""), [busy, setBusy] = useState("");
+  function go(m: "pix" | "cartao") { setBusy(m); start(async () => { setErr(""); const r = await startRenewalPayment(m).catch(() => ({ ok: false, url: null as string | null })); if (r.ok && r.url) window.location.href = r.url; else setErr("Não foi possível abrir o pagamento agora. Use o Pix copia e cola abaixo."); }); }
   const [copied, setCopied] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
   async function copy() {
@@ -21,11 +22,10 @@ export default function RenewPackage({ code, amountLabel, classes, qrUrl, ip, pa
       <p className="mt-2 font-display text-2xl font-bold">{amountLabel}{classes ? <span className="ml-2 text-sm font-normal text-neutral-400">· {classes} aulas</span> : null}</p>
       {report && <div className="mt-3"><ClassReportButton report={report} /></div>}
       {ip && (
-        <div className="mt-3">
-          {payUrl
-            ? <a href={payUrl} className="btn-gold jg-shine w-full"><CreditCard size={16} /> Renovar pacote novamente</a>
-            : <button type="button" disabled={pending} className="btn-gold jg-shine w-full" onClick={() => start(async () => { setErr(""); const r = await startRenewalPayment().catch(() => ({ ok: false, url: null as string | null })); if (r.ok && r.url) window.location.href = r.url; else setErr("Não foi possível abrir o pagamento agora. Use o Pix copia e cola abaixo."); })}><CreditCard size={16} /> {pending ? "Abrindo o pagamento…" : "Renovar pacote novamente"}</button>}
-          {err && <p className="mt-2 text-xs text-red-300">{err}</p>}
+        <div className="mt-3 space-y-2">
+          <button type="button" disabled={pending} className="btn-gold jg-shine w-full" onClick={() => go("pix")}><QrCode size={16} /> {pending && busy === "pix" ? "Abrindo o pagamento…" : `Renovar pacote novamente no Pix · ${amountLabel}`}</button>
+          <button type="button" disabled={pending} className="btn-outline w-full" onClick={() => go("cartao")}><CreditCard size={16} /> {pending && busy === "cartao" ? "Abrindo o pagamento…" : cardLabel}</button>
+          {err && <p className="text-xs text-red-300">{err}</p>}
         </div>
       )}
       {code && <div className="mt-2 flex gap-2">

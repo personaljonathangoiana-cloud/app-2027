@@ -19,7 +19,7 @@ import ConquestCelebration from "@/components/conquest-celebration";
 import StudentPromotions from "@/components/student-promotions";
 import { benefitLabel, type Promotion } from "@/lib/promotions";
 import { pixPayload } from "@/lib/pix";
-import { getHandle, settleByNsu } from "@/lib/infinitepay";
+import { cardSurcharge, getCardFeePct, getHandle, settleByNsu } from "@/lib/infinitepay";
 import { firstName, fmtDate, money, fmtTime, spDateOf, spParts, todayISO } from "@/lib/format";
 import { rows, type Announcement, type Appointment } from "@/lib/types";
 
@@ -71,7 +71,7 @@ export default async function StudentHome({ searchParams }: { searchParams: Prom
   const hdr = await headers();
   const refOrigin = `${hdr.get("x-forwarded-proto") || "https"}://${hdr.get("x-forwarded-host") || hdr.get("host")}`;
   // renovação por Pix: só depois do check-in da última aula do pacote; some quando o personal lança o novo pagamento
-  let renew: { code: string; amountLabel: string; classes: number | null; qrUrl: string | null; ip: boolean; payUrl: string | null } | null = null;
+  let renew: { code: string; amountLabel: string; classes: number | null; qrUrl: string | null; ip: boolean; cardLabel: string } | null = null;
   if (has && total > 0 && used >= total) {
     const [{ data: stg }, { data: lastPay }, { data: pend }, handle] = await Promise.all([
       db.from("trainer_settings").select("pix_key, pix_name, pix_city, pix_qr_url").eq("admin_id", ctx.adminId).maybeSingle(),
@@ -85,8 +85,9 @@ export default async function StudentHome({ searchParams }: { searchParams: Prom
     const withLink = open.find(x => x.ip_link)?.ip_link || null;
     const manual = open.filter(x => !x.ip_link).length;
     const amount = Number(lp?.amount || 0);
+    const pct = await getCardFeePct(ctx.adminId);
     const code = cfg?.pix_key && amount > 0 ? pixPayload({ key: cfg.pix_key, name: cfg.pix_name || trainer.display_name || "Personal", city: cfg.pix_city || "Sao Paulo", amount }) : "";
-    if (withLink || (!manual && amount > 0 && (code || handle))) renew = { code, amountLabel: money(amount, true), classes: lp?.classes ?? null, qrUrl: cfg?.pix_qr_url ?? null, ip: !!handle, payUrl: withLink };
+    if (withLink || (!manual && amount > 0 && (code || handle))) renew = { code, amountLabel: money(amount, true), classes: lp?.classes ?? null, qrUrl: cfg?.pix_qr_url ?? null, ip: !!handle, cardLabel: `Renovar pacote novamente no cartão · ${money(amount + cardSurcharge(amount, pct), true)}` };
   }
   // promoções vigentes para este aluno
   const today0 = todayISO();
@@ -130,7 +131,7 @@ export default async function StudentHome({ searchParams }: { searchParams: Prom
         <ConquestCelebration studentId={ctx.student.id} count={classCount} />
 
         {paidRenewal && <section className="rounded-2xl border border-gold/40 bg-gold/10 p-4 text-sm"><p className="font-semibold text-gold-light">Pagamento confirmado!</p><p className="mt-1 text-neutral-300">Obrigado! Suas aulas já estão liberadas.</p></section>}
-        {renew && <RenewPackage code={renew.code} amountLabel={renew.amountLabel} classes={renew.classes} qrUrl={renew.qrUrl} ip={renew.ip} payUrl={renew.payUrl} left={left} report={report} />}
+        {renew && <RenewPackage code={renew.code} amountLabel={renew.amountLabel} classes={renew.classes} qrUrl={renew.qrUrl} ip={renew.ip} cardLabel={renew.cardLabel} left={left} report={report} />}
 
         {/* plano de aulas: anel + números */}
         <Link href="/aluno/agenda" className="card flex items-center gap-4 p-4">
