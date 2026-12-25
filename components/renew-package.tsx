@@ -6,9 +6,13 @@ import ClassReportButton from "@/components/class-report";
 import type { ClassReport } from "@/lib/class-report";
 
 /** Cartão "Renovar pacote": Pix copia e cola com o valor combinado. */
-export default function RenewPackage({ code, amountLabel, classes, qrUrl, ip, cardLabel, report }: { code: string; amountLabel: string; classes: number | null; qrUrl: string | null; ip: boolean; cardLabel: string; left?: number; report?: ClassReport | null }) {
+export default function RenewPackage({ code, amountLabel, classes, qrUrl, ip, amount, cardOptions, report }: { code: string; amountLabel: string; classes: number | null; qrUrl: string | null; ip: boolean; amount: number; cardOptions: { n: number; pct: number }[]; left?: number; report?: ClassReport | null }) {
   const [pending, start] = useTransition(), [err, setErr] = useState(""), [busy, setBusy] = useState("");
-  function go(m: "pix" | "cartao") { setBusy(m); start(async () => { setErr(""); const r = await startRenewalPayment(m).catch(() => ({ ok: false, url: null as string | null })); if (r.ok && r.url) window.location.href = r.url; else setErr("Não foi possível abrir o pagamento agora. Use o Pix copia e cola abaixo."); }); }
+  function go(m: "pix" | "cartao") { setBusy(m); start(async () => { setErr(""); const r = await startRenewalPayment(m, m === "cartao" ? inst : 1).catch(() => ({ ok: false, url: null as string | null })); if (r.ok && r.url) window.location.href = r.url; else setErr("Não foi possível abrir o pagamento agora. Use o Pix copia e cola abaixo."); }); }
+  const [inst, setInst] = useState(1);
+  const opt = cardOptions.find(o => o.n === inst) || cardOptions[0] || { n: 1, pct: 0 };
+  const cardTotal = opt.pct > 0 ? Math.round(amount / (1 - opt.pct / 100) * 100) / 100 : amount;
+  const cardLabel = `Renovar pacote novamente no cartão${opt.n > 1 ? ` em ${opt.n}x` : ""} · ${cardTotal.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`;
   const [copied, setCopied] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
   async function copy() {
@@ -24,6 +28,11 @@ export default function RenewPackage({ code, amountLabel, classes, qrUrl, ip, ca
       {ip && (
         <div className="mt-3 space-y-2">
           <button type="button" disabled={pending} className="btn-gold jg-shine w-full" onClick={() => go("pix")}><QrCode size={16} /> {pending && busy === "pix" ? "Abrindo o pagamento…" : `Renovar pacote novamente no Pix · ${amountLabel}`}</button>
+          {cardOptions.length > 1 && (
+            <select value={inst} onChange={e => setInst(Number(e.target.value))} aria-label="Parcelas no cartão" className="input w-full">
+              {cardOptions.map(o => <option key={o.n} value={o.n}>{o.n === 1 ? "Cartão à vista (1x)" : `Cartão em ${o.n}x`}</option>)}
+            </select>
+          )}
           <button type="button" disabled={pending} className="btn-outline w-full" onClick={() => go("cartao")}><CreditCard size={16} /> {pending && busy === "cartao" ? "Abrindo o pagamento…" : cardLabel}</button>
           {err && <p className="text-xs text-red-300">{err}</p>}
         </div>

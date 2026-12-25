@@ -66,13 +66,15 @@ function Price({ label, className = "" }: { label: string; className?: string })
 }
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-type OrderInput = { delivery: "entrega" | "retirada"; name: string; phone: string; address: string; website: string; method: "pix" | "cartao" };
+type OrderInput = { delivery: "entrega" | "retirada"; name: string; phone: string; address: string; website: string; method: "pix" | "cartao"; installments: number };
 
-function Sheet({ p, fee, cardPct, publicMode, pending, error, onClose, onOrder }: { p: StorePack; fee: number; cardPct: number; publicMode: boolean; pending: boolean; error: string; onClose: () => void; onOrder: (d: OrderInput) => void }) {
+function Sheet({ p, fee, cardOptions, publicMode, pending, error, onClose, onOrder }: { p: StorePack; fee: number; cardOptions: { n: number; pct: number }[]; publicMode: boolean; pending: boolean; error: string; onClose: () => void; onOrder: (d: OrderInput) => void }) {
   const [shown, setShown] = useState(false);
   const [delivery, setDelivery] = useState<"entrega" | "retirada">("entrega");
   const [name, setName] = useState(""), [phone, setPhone] = useState(""), [address, setAddress] = useState(""), [website, setWebsite] = useState("");
   const [method, setMethod] = useState<"pix" | "cartao">("pix");
+  const [inst, setInst] = useState(1);
+  const cardPct = (cardOptions.find(o => o.n === inst) || cardOptions[0] || { n: 1, pct: 0 }).pct;
   const [localErr, setLocalErr] = useState("");
   const menu = (p.menu || "").split("\n").map(x => x.trim()).filter(Boolean);
   const base = p.price + (delivery === "entrega" ? fee : 0);
@@ -92,7 +94,7 @@ function Sheet({ p, fee, cardPct, publicMode, pending, error, onClose, onOrder }
       if (ph.length < 10 || ph.length > 11) return setLocalErr("Digite seu WhatsApp com DDD.");
       if (delivery === "entrega" && address.trim().length < 8) return setLocalErr("Digite o endereço para a entrega.");
     }
-    onOrder({ delivery, name, phone, address, website, method });
+    onOrder({ delivery, name, phone, address, website, method, installments: method === "cartao" ? inst : 1 });
   }
   const opt = (v: "entrega" | "retirada", title: string, sub: string) => {
     const sel = delivery === v;
@@ -160,7 +162,14 @@ function Sheet({ p, fee, cardPct, publicMode, pending, error, onClose, onOrder }
               );
             })}
           </div>
-          {method === "cartao" && <p className="mt-3 text-xs text-neutral-500">Cartão à vista. Escolha 1x na página de pagamento.</p>}
+          {method === "cartao" && cardOptions.length > 1 && (
+            <label className="mt-3 block"><span className="label">Parcelas</span>
+              <select value={inst} onChange={e => setInst(Number(e.target.value))} className="input">
+                {cardOptions.map(o => <option key={o.n} value={o.n}>{o.n === 1 ? "À vista (1x)" : `${o.n}x`} · taxa de {String(o.pct).replace(".", ",")}%</option>)}
+              </select>
+            </label>
+          )}
+          {method === "cartao" && cardOptions.length <= 1 && <p className="mt-3 text-xs text-neutral-500">Cartão à vista. Escolha 1x na página de pagamento.</p>}
         </div>
         {publicMode && (
           <div className="mt-4 space-y-3">
@@ -197,15 +206,15 @@ function Confirmed({ paid, text }: { paid?: boolean; text?: string }) {
   );
 }
 
-export default function MarmitasStore({ packs, orders, deliveryFee, cardFeePct = 0, publicMode = false, paidNow = false }: { packs: StorePack[]; orders: StoreOrder[]; deliveryFee: number; cardFeePct?: number; publicMode?: boolean; paidNow?: boolean }) {
+export default function MarmitasStore({ packs, orders, deliveryFee, cardOptions = [], publicMode = false, paidNow = false }: { packs: StorePack[]; orders: StoreOrder[]; deliveryFee: number; cardOptions?: { n: number; pct: number }[]; publicMode?: boolean; paidNow?: boolean }) {
   const [open, setOpen] = useState<StorePack | null>(null), [error, setError] = useState(""), [done, setDone] = useState(false), [redirecting, setRedirecting] = useState(false), [pending, start] = useTransition();
   const ordersRef = useRef<HTMLDivElement>(null);
   const busy = pending || redirecting;
   const close = () => { if (!busy) { setOpen(null); setError(""); } };
   function order(p: StorePack, d: OrderInput) {
     start(async () => {
-      const r: { ok: boolean; url?: string | null; error?: string } = publicMode ? await orderPublic({ packId: p.id, delivery: d.delivery, name: d.name, phone: d.phone, address: d.address, website: d.website, method: d.method }).catch(() => ({ ok: false, url: null, error: "" }))
-        : await orderPack(p.id, d.delivery, d.method).catch(() => ({ ok: false, url: null }));
+      const r: { ok: boolean; url?: string | null; error?: string } = publicMode ? await orderPublic({ packId: p.id, delivery: d.delivery, name: d.name, phone: d.phone, address: d.address, website: d.website, method: d.method, installments: d.installments }).catch(() => ({ ok: false, url: null, error: "" }))
+        : await orderPack(p.id, d.delivery, d.method, d.installments).catch(() => ({ ok: false, url: null }));
       if (r.ok && r.url) { setRedirecting(true); window.location.href = r.url; return; }
       if (r.ok) { setOpen(null); setError(""); setDone(true); setTimeout(() => ordersRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 450); }
       else setError(r.error || "Não foi possível pedir agora. Tente de novo.");
@@ -250,7 +259,7 @@ export default function MarmitasStore({ packs, orders, deliveryFee, cardFeePct =
           )}
         </div>
       )}
-      {open && <Sheet p={open} fee={deliveryFee} cardPct={cardFeePct} publicMode={publicMode} pending={busy} error={error} onClose={close} onOrder={d => order(open, d)} />}
+      {open && <Sheet p={open} fee={deliveryFee} cardOptions={cardOptions} publicMode={publicMode} pending={busy} error={error} onClose={close} onOrder={d => order(open, d)} />}
     </section>
   );
 }

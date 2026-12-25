@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { createServiceClient } from "@/lib/supabase/admin";
 import MarmitasStore from "@/components/marmitas-store";
 import { toStorePacks } from "@/lib/marmita-packs";
-import { deliveryFee, getCardFeePct } from "@/lib/marmita-order";
+import { deliveryFee, getCardOptions } from "@/lib/marmita-order";
 import type { Pack } from "@/lib/marmitas";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +12,7 @@ export default async function PublicMarmitas() {
   const db = createServiceClient();
   const { data: part } = await db.from("nutrition_partner").select("admin_id, enabled, status, title, subtitle").eq("enabled", true).eq("status", "aberto").limit(1).maybeSingle();
   const pt = part as { admin_id: string; title: string; subtitle: string | null } | null;
-  let packs: Pack[] = [], fee = 10, cardPct = 0, whatsapp: string | null = null;
+  let packs: Pack[] = [], fee = 10, cardOpts: { n: number; pct: number }[] = [], whatsapp: string | null = null;
   if (pt) {
     const [{ data: pd }, { data: st }] = await Promise.all([
       db.from("nutrition_packs").select("*").eq("admin_id", pt.admin_id).eq("active", true).order("sort_order").order("quantity"),
@@ -21,7 +21,7 @@ export default async function PublicMarmitas() {
     packs = (pd || []) as Pack[];
     whatsapp = (st as { whatsapp: string | null } | null)?.whatsapp || null;
     fee = await deliveryFee(pt.admin_id);
-    cardPct = await getCardFeePct(pt.admin_id);
+    cardOpts = await getCardOptions(pt.admin_id);
   }
   const wa = whatsapp ? `https://wa.me/55${whatsapp.replace(/\D/g, "").replace(/^55/, "")}` : null;
   return (
@@ -33,7 +33,7 @@ export default async function PublicMarmitas() {
         <p className="mt-2 text-sm text-neutral-400">{pt?.subtitle || "Packs de marmitas saudáveis, prontas para a sua semana."}</p>
       </header>
       {packs.length > 0
-        ? <MarmitasStore packs={toStorePacks(packs)} orders={[]} deliveryFee={fee} cardFeePct={cardPct} publicMode />
+        ? <MarmitasStore packs={toStorePacks(packs)} orders={[]} deliveryFee={fee} cardOptions={cardOpts} publicMode />
         : <div className="card p-6 text-center text-sm text-neutral-400">Os pedidos estão fechados no momento. Volte em breve!</div>}
       {wa && <p className="text-center text-sm text-neutral-500">Dúvidas? <a href={wa} className="text-gold-light underline">Chame no WhatsApp</a></p>}
     </main>

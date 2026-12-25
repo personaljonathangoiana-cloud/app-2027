@@ -4,7 +4,7 @@ import { createServiceClient } from "@/lib/supabase/admin";
 import { requireStudent } from "@/lib/student-session";
 import { flash, intOrNull, isUuid, s } from "@/lib/forms";
 import { CANCEL_LIMIT_HOURS, getClassBalance } from "@/lib/class-balance";
-import { asPayMethod, cardSurcharge, cents, createCheckoutLink, getCardFeePct, getHandle, siteOrigin } from "@/lib/infinitepay";
+import { asPayMethod, cardSurcharge, cents, createCheckoutLink, getCardOptions, getHandle, optionFor, siteOrigin } from "@/lib/infinitepay";
 import { pushToStudents } from "@/lib/push";
 import { todayISO } from "@/lib/format";
 import { checkPlanPenultimate } from "@/lib/plan-alerts";
@@ -188,7 +188,7 @@ export async function sendTestPush(): Promise<{ ok: boolean; devices: number; se
 }
 
 /** Renovação do pacote pelo app: cria a cobrança e a página de pagamento (Pix ou cartão). A baixa é automática quando o pagamento cai. */
-export async function startRenewalPayment(method?: string): Promise<{ ok: boolean; url?: string | null }> {
+export async function startRenewalPayment(method?: string, installments?: number): Promise<{ ok: boolean; url?: string | null }> {
   const ctx = await requireStudent();
   const db = createServiceClient();
   const bal = await getClassBalance(db as never, ctx.student.id).catch(() => null);
@@ -213,10 +213,11 @@ export async function startRenewalPayment(method?: string): Promise<{ ok: boolea
     if (!id) return { ok: false };
   }
   const m = asPayMethod(method);
-  const extra = m === "cartao" ? cardSurcharge(amount, await getCardFeePct(ctx.adminId)) : 0;
+  const opt = optionFor(await getCardOptions(ctx.adminId), installments);
+  const extra = m === "cartao" ? cardSurcharge(amount, opt.pct) : 0;
   const origin = await siteOrigin();
-  const items = [{ description: `Renovação do pacote${lp?.classes ? ` (${lp.classes} aulas)` : ""}`, price: cents(amount), quantity: 1 }, ...(extra > 0 ? [{ description: "Taxa do cartão", price: cents(extra), quantity: 1 }] : [])];
-  const url = await createCheckoutLink({ handle, orderNsu: `pay-${id}-${m === "cartao" ? "c" : "p"}`, items, redirectUrl: `${origin}/aluno/inicio?pago=1`, webhookUrl: `${origin}/api/webhooks/infinitepay`, customerName: ctx.student.full_name });
+  const items = [{ description: `Renovação do pacote${lp?.classes ? ` (${lp.classes} aulas)` : ""}`, price: cents(amount), quantity: 1 }, ...(extra > 0 ? [{ description: opt.n > 1 ? `Taxa do cartão (${opt.n}x)` : "Taxa do cartão", price: cents(extra), quantity: 1 }] : [])];
+  const url = await createCheckoutLink({ handle, orderNsu: `pay-${id}-${m === "cartao" ? `c${opt.n}` : "p"}`, items, redirectUrl: `${origin}/aluno/inicio?pago=1`, webhookUrl: `${origin}/api/webhooks/infinitepay`, customerName: ctx.student.full_name });
   if (!url) { if (!mine) await db.from("payments").delete().eq("id", id); return { ok: false }; }
   await db.from("payments").update({ ip_link: url }).eq("id", id);
   revalidatePath("/aluno/inicio"); revalidatePath("/admin");

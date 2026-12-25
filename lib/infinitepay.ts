@@ -13,6 +13,20 @@ export async function getCardFeePct(adminId: string): Promise<number> {
   const v = Number((data as { card_fee_pct: number | string | null } | null)?.card_fee_pct);
   return Number.isFinite(v) && v >= 0 && v < 30 ? v : 4.2;
 }
+export type CardOption = { n: number; pct: number };
+/** Opções de cartão: sempre 1x; as parcelas só entram com o parcelamento ativado (trainer_settings.installments_enabled) e a taxa de cada parcela preenchida em card_fee_table, ex.: {"2":6.1,"3":7.3}. */
+export async function getCardOptions(adminId: string): Promise<CardOption[]> {
+  const { data } = await createServiceClient().from("trainer_settings").select("card_fee_pct, installments_enabled, card_fee_table").eq("admin_id", adminId).maybeSingle();
+  const d = data as { card_fee_pct: number | string | null; installments_enabled: boolean | null; card_fee_table: Record<string, number | string> | null } | null;
+  const p1 = Number(d?.card_fee_pct);
+  const out: CardOption[] = [{ n: 1, pct: Number.isFinite(p1) && p1 >= 0 && p1 < 30 ? p1 : 4.2 }];
+  if (d?.installments_enabled && d.card_fee_table && typeof d.card_fee_table === "object") {
+    for (let n = 2; n <= 12; n++) { const v = Number(d.card_fee_table[String(n)]); if (Number.isFinite(v) && v > 0 && v < 60) out.push({ n, pct: v }); }
+  }
+  return out;
+}
+export const optionFor = (opts: CardOption[], n: unknown): CardOption => opts.find(o => o.n === Number(n)) || opts[0];
+
 /** Valor extra para que o personal receba o valor cheio depois da taxa do cartão (em reais, 2 casas). */
 export function cardSurcharge(base: number, pct: number): number {
   if (!(base > 0) || !(pct > 0)) return 0;
@@ -86,7 +100,7 @@ const METHOD: Record<string, string> = { pix: "Pix", credit_card: "Cartão de cr
 
 /** Confirma um pagamento (pedido de marmitas ou renovação) junto à InfinitePay e dá baixa sozinho. Pode ser chamado várias vezes. */
 export async function settleByNsu(p: { orderNsu: string; slug: string; transactionNsu: string }): Promise<{ ok: boolean; kind?: "pedido" | "renovacao"; studentId?: string | null }> {
-  const m = new RegExp(`^(nm|pay)-(${UUID})(?:-[pc])?$`, "i").exec(p.orderNsu);
+  const m = new RegExp(`^(nm|pay)-(${UUID})(?:-(?:p|c\\d*))?$`, "i").exec(p.orderNsu);
   if (!m || !p.slug || !p.transactionNsu) return { ok: false };
   const kind = m[1].toLowerCase() === "nm" ? "pedido" : "renovacao";
   const id = m[2].toLowerCase();
