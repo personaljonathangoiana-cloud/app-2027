@@ -212,8 +212,9 @@ export async function startRenewalPayment(method?: string, installments?: number
     id = (ins as { id: string } | null)?.id || "";
     if (!id) return { ok: false };
   }
-  const m = asPayMethod(method);
-  const opt = optionFor(await getCardOptions(ctx.adminId), installments);
+  const opts = await getCardOptions(ctx.adminId);
+  const m = opts.length ? asPayMethod(method) : "pix";
+  const opt = optionFor(opts, installments);
   const extra = m === "cartao" ? cardSurcharge(amount, opt.pct) : 0;
   const origin = await siteOrigin();
   const items = [{ description: `Renovação do pacote${lp?.classes ? ` (${lp.classes} aulas)` : ""}`, price: cents(amount), quantity: 1 }, ...(extra > 0 ? [{ description: opt.n > 1 ? `Taxa do cartão (${opt.n}x)` : "Taxa do cartão", price: cents(extra), quantity: 1 }] : [])];

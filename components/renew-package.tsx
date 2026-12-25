@@ -33,7 +33,7 @@ export default function RenewPackage({ code, amountLabel, classes, qrUrl, ip, am
               {cardOptions.map(o => <option key={o.n} value={o.n}>{o.n === 1 ? "Cartão à vista (1x)" : `Cartão em ${o.n}x`}</option>)}
             </select>
           )}
-          <button type="button" disabled={pending} className="btn-outline w-full" onClick={() => go("cartao")}><CreditCard size={16} /> {pending && busy === "cartao" ? "Abrindo o pagamento…" : cardLabel}</button>
+          {cardOptions.length > 0 && <button type="button" disabled={pending} className="btn-outline w-full" onClick={() => go("cartao")}><CreditCard size={16} /> {pending && busy === "cartao" ? "Abrindo o pagamento…" : cardLabel}</button>}
           {err && <p className="text-xs text-red-300">{err}</p>}
         </div>
       )}

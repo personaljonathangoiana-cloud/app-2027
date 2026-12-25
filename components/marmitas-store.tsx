@@ -147,7 +147,7 @@ function Sheet({ p, fee, cardOptions, publicMode, pending, error, onClose, onOrd
           </div>
           <p className="mt-3 text-xs text-neutral-500">{delivery === "entrega" ? "Entrega combinada pelo WhatsApp." : "Retirada combinada depois pelo WhatsApp."}</p>
         </div>
-        <div className="mt-5">
+        {cardOptions.length > 0 && <div className="mt-5">
           <div className="text-[11px] font-bold uppercase tracking-[.25em] text-gold-soft">Forma de pagamento</div>
           <div className="mt-3 grid grid-cols-2 gap-3">
             {(["pix", "cartao"] as const).map(v => {
@@ -170,7 +170,7 @@ function Sheet({ p, fee, cardOptions, publicMode, pending, error, onClose, onOrd
             </label>
           )}
           {method === "cartao" && cardOptions.length <= 1 && <p className="mt-3 text-xs text-neutral-500">Cartão à vista. Escolha 1x na página de pagamento.</p>}
-        </div>
+        </div>}
         {publicMode && (
           <div className="mt-4 space-y-3">
             <label className="block"><span className="label">Seu nome</span><input value={name} onChange={e => setName(e.target.value)} className="input" autoComplete="name" maxLength={80} /></label>
@@ -247,7 +247,7 @@ export default function MarmitasStore({ packs, orders, deliveryFee, cardOptions 
           </li>
         ))}
       </ul>
-      {packs.length > 0 && <p className="text-xs text-neutral-500">{publicMode ? "Pagamento por Pix ou cartão. Entrega ou retirada combinada pelo WhatsApp." : "Entrega a combinar com seu personal."}</p>}
+      {packs.length > 0 && <p className="text-xs text-neutral-500">{publicMode ? "Pagamento por Pix. Entrega ou retirada combinada pelo WhatsApp." : "Entrega a combinar com seu personal."}</p>}
       {(done || (!publicMode && orders.length > 0)) && (
         <div ref={ordersRef} className="scroll-mt-4 space-y-3 pt-1">
           {done && <Confirmed text={publicMode ? "Recebemos o seu pedido. Vamos te chamar no WhatsApp para combinar o pagamento." : undefined} />}

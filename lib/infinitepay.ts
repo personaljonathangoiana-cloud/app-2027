@@ -16,8 +16,9 @@ export async function getCardFeePct(adminId: string): Promise<number> {
 export type CardOption = { n: number; pct: number };
 /** Opções de cartão: sempre 1x; as parcelas só entram com o parcelamento ativado (trainer_settings.installments_enabled) e a taxa de cada parcela preenchida em card_fee_table, ex.: {"2":6.1,"3":7.3}. */
 export async function getCardOptions(adminId: string): Promise<CardOption[]> {
-  const { data } = await createServiceClient().from("trainer_settings").select("card_fee_pct, installments_enabled, card_fee_table").eq("admin_id", adminId).maybeSingle();
-  const d = data as { card_fee_pct: number | string | null; installments_enabled: boolean | null; card_fee_table: Record<string, number | string> | null } | null;
+  const { data } = await createServiceClient().from("trainer_settings").select("card_fee_pct, installments_enabled, card_fee_table, card_enabled").eq("admin_id", adminId).maybeSingle();
+  const d = data as { card_fee_pct: number | string | null; installments_enabled: boolean | null; card_fee_table: Record<string, number | string> | null; card_enabled: boolean | null } | null;
+  if (!d?.card_enabled) return []; // só Pix por enquanto: ligue com trainer_settings.card_enabled = true
   const p1 = Number(d?.card_fee_pct);
   const out: CardOption[] = [{ n: 1, pct: Number.isFinite(p1) && p1 >= 0 && p1 < 30 ? p1 : 4.2 }];
   if (d?.installments_enabled && d.card_fee_table && typeof d.card_fee_table === "object") {
@@ -25,7 +26,7 @@ export async function getCardOptions(adminId: string): Promise<CardOption[]> {
   }
   return out;
 }
-export const optionFor = (opts: CardOption[], n: unknown): CardOption => opts.find(o => o.n === Number(n)) || opts[0];
+export const optionFor = (opts: CardOption[], n: unknown): CardOption => opts.find(o => o.n === Number(n)) || opts[0] || { n: 1, pct: 0 };
 
 /** Valor extra para que o personal receba o valor cheio depois da taxa do cartão (em reais, 2 casas). */
 export function cardSurcharge(base: number, pct: number): number {

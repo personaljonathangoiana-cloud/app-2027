@@ -17,8 +17,9 @@ export async function attachCheckout(o: { orderId: string; adminId: string; pack
   const handle = await getHandle(o.adminId);
   if (!handle) return null;
   const origin = await siteOrigin();
-  const method = asPayMethod(o.method);
-  const opt = optionFor(await getCardOptions(o.adminId), o.installments);
+  const opts = await getCardOptions(o.adminId);
+  const method = opts.length ? asPayMethod(o.method) : "pix";
+  const opt = optionFor(opts, o.installments);
   const card = method === "cartao" ? cardSurcharge(o.price + o.fee, opt.pct) : 0;
   const items = [{ description: o.packName.slice(0, 80), price: cents(o.price), quantity: 1 }, ...(o.fee > 0 ? [{ description: "Taxa de entrega", price: cents(o.fee), quantity: 1 }] : []), ...(card > 0 ? [{ description: opt.n > 1 ? `Taxa do cartão (${opt.n}x)` : "Taxa do cartão", price: cents(card), quantity: 1 }] : [])];
   const url = await createCheckoutLink({ handle, orderNsu: `nm-${o.orderId}-${method === "cartao" ? `c${opt.n}` : "p"}`, items, redirectUrl: `${origin}${o.returnPath}`, webhookUrl: `${origin}/api/webhooks/infinitepay`, customerName: o.name, customerPhone: o.phone });
