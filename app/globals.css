@@ -130,3 +130,15 @@ body:has([role="dialog"].fixed.inset-0) { overflow: hidden; }
 }
 /* tabelas e blocos largos rolam na horizontal em vez de estourar a tela */
 img, video, canvas, svg { max-width: 100%; }
+
+/* ===== Loja de marmitas (lista + ficha que sobe de baixo) ===== */
+.gold-text { background: linear-gradient(180deg, #FAE1A0, #C4923C); -webkit-background-clip: text; background-clip: text; color: transparent; }
+@keyframes jg-rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+.jg-rise { animation: jg-rise .55s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes jg-draw { from { stroke-dashoffset: var(--len, 300); } to { stroke-dashoffset: 0; } }
+.jg-draw { stroke-dasharray: var(--len, 300); animation: jg-draw .8s ease-out .15s both; }
+.jg-draw-2 { stroke-dasharray: 60; animation: jg-draw .45s ease-out .85s both; --len: 60; }
+@keyframes jg-shine { 0%, 55% { transform: translateX(-130%) skewX(-20deg); } 100% { transform: translateX(300%) skewX(-20deg); } }
+.jg-shine { position: relative; overflow: hidden; }
+.jg-shine::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 28%; background: rgba(255,255,255,.35); animation: jg-shine 3.2s ease-in-out infinite; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .jg-rise, .jg-draw, .jg-draw-2, .jg-shine::after { animation: none; } }

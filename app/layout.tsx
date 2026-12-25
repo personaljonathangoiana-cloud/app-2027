@@ -1,10 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Montserrat, Great_Vibes } from "next/font/google";
+import { Inter, Montserrat, Great_Vibes, Lora } from "next/font/google";
 import "./globals.css";
 import ServiceWorkerRegister from "@/components/sw-register";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
-const montserrat = Montserrat({ subsets: ["latin"], weight: ["600", "700", "800", "900"], variable: "--font-montserrat", display: "swap" });
+const montserrat = Montserrat({ subsets: ["latin"], weight: ["300", "600", "700", "800", "900"], variable: "--font-montserrat", display: "swap" });
+const lora = Lora({ subsets: ["latin"], weight: ["700"], variable: "--font-serif", display: "swap" });
 const script = Great_Vibes({ subsets: ["latin"], weight: "400", variable: "--font-script", display: "swap" });
 
 export const metadata: Metadata = {
@@ -24,7 +25,7 @@ export const viewport: Viewport = { themeColor: "#070707", width: "device-width"
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="pt-BR" className={`${inter.variable} ${montserrat.variable} ${script.variable}`}>
+    <html lang="pt-BR" className={`${inter.variable} ${montserrat.variable} ${script.variable} ${lora.variable}`}>
       <body className="font-sans antialiased">
         {children}
         <ServiceWorkerRegister />

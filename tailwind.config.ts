@@ -12,6 +12,7 @@ const config: Config = {
       fontFamily: {
         sans: ["var(--font-inter)", "system-ui", "sans-serif"],
         display: ["var(--font-montserrat)", "var(--font-inter)", "sans-serif"],
+        serif: ["var(--font-serif)", "Georgia", "serif"],
         script: ["var(--font-script)", "cursive"]
       },
       boxShadow: {

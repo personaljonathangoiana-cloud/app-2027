@@ -55,7 +55,7 @@ export default async function StudentNutrition({ searchParams }: { searchParams:
   const maxUnit = Math.max(0, ...packRows.map(unit));
   const storePacks: StorePack[] = packRows.map(p => {
     const save = maxUnit > 0 ? Math.round((1 - unit(p) / maxUnit) * 100) : 0;
-    return { id: p.id, name: p.name, quantity: p.quantity, priceLabel: money(p.price, true), unitLabel: money(unit(p), true), description: p.description, photoUrl: p.photo_url, kcal: p.kcal, protein: p.protein_g, menu: p.menu, badge: p.badge || (p.featured ? "Destaque" : null), featured: p.featured, savePct: save >= 3 ? save : 0 };
+    return { id: p.id, name: p.name, quantity: p.quantity, priceLabel: money(p.price, true), unitLabel: money(unit(p), true), description: p.description, photoUrl: p.photo_url, kcal: p.kcal, protein: p.protein_g, menu: p.menu, badge: p.badge || (p.featured ? "Destaque" : null), featured: p.featured, savePct: save >= 3 ? save : 0, saveLabel: save >= 3 && maxUnit * p.quantity - Number(p.price) > 0.005 ? money(maxUnit * p.quantity - Number(p.price), true) : null };
   });
   const storeOrders: StoreOrder[] = orderRows.map(o => ({
     id: o.id, packName: o.pack_name, quantity: o.quantity, priceLabel: money(o.price, true), status: o.status, paid: !!o.student_paid_at,
