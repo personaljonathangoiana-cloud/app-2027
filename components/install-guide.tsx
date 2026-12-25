@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Copy, Download, MoreVertical, PlusSquare, Share } from "lucide-react";
+import { ArrowDown, Copy, Download, MoreHorizontal, MoreVertical, PlusSquare, Share } from "lucide-react";
 
 type BIPEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 
@@ -21,20 +21,14 @@ export default function InstallGuide({ compact = false }: { compact?: boolean })
   const { ios, android, standalone, ready } = usePlatform();
   const [evt, setEvt] = useState<BIPEvent | null>(null);
   const [done, setDone] = useState(false);
-  const [hint, setHint] = useState(false);
+  const [sheet, setSheet] = useState(false);
   const [copied, setCopied] = useState(false);
   const [inApp, setInApp] = useState(false);
-  const [canShare, setCanShare] = useState(false);
   useEffect(() => {
     const ua = navigator.userAgent;
-    // navegadores dentro de outros apps (Instagram, Facebook, TikTok…) não instalam: precisa do Safari
-    setInApp(/FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|TikTok|Snapchat|GSA\/|Twitter/i.test(ua));
-    setCanShare(typeof navigator.share === "function");
+    // só o Safari instala no iPhone: navegadores dentro de apps (Instagram, WhatsApp…) e outros navegadores (Chrome, Firefox…) precisam abrir no Safari
+    setInApp(/FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|TikTok|Snapchat|GSA\/|Twitter|CriOS|FxiOS|EdgiOS|OPiOS|WhatsApp/i.test(ua));
   }, []);
-  async function iosInstall() {
-    setHint(true);
-    try { if (navigator.share) await navigator.share({ title: document.title || "JG Performance", url: window.location.origin + "/aluno" }); } catch { /* o aluno fechou a lista */ }
-  }
   async function copyLink() {
     try { await navigator.clipboard.writeText(window.location.origin + "/aluno"); setCopied(true); } catch { setCopied(false); }
   }
@@ -57,18 +51,36 @@ export default function InstallGuide({ compact = false }: { compact?: boolean })
       ) : ios ? (
         inApp ? (
           <div className="mt-3 space-y-2.5">
-            <p className="text-sm text-neutral-200">Você abriu o link dentro de outro aplicativo. Para instalar, abra no <b>Safari</b>.</p>
+            <p className="text-sm text-neutral-200">No iPhone, só o <b>Safari</b> instala o app. Você está em outro navegador ou dentro de outro aplicativo.</p>
             <button type="button" onClick={() => void copyLink()} className="btn-gold w-full justify-center"><Copy size={16} /> {copied ? "Link copiado! Cole no Safari" : "Copiar link e abrir no Safari"}</button>
           </div>
         ) : (
           <div className="mt-3 space-y-2.5">
-            <p className="text-sm text-neutral-200">Toque no botão e escolha <b>Adicionar à Tela de Início</b> na lista que abrir.</p>
-            <button type="button" onClick={() => void iosInstall()} className="btn-gold w-full justify-center py-3.5 text-base"><Download size={18} /> Instalar app</button>
-            {hint && (
-              <div className="rounded-xl border border-gold/40 bg-black/40 p-3 text-sm text-neutral-200">
-                <p className="flex items-start gap-2"><Share size={16} className="mt-0.5 shrink-0 text-gold-light" /><span>Na lista, role e toque em <b>Adicionar à Tela de Início</b> <PlusSquare size={14} className="mx-0.5 inline text-gold-light" />, depois em <b>Adicionar</b>.</span></p>
-                {!canShare && <p className="mt-2 text-xs text-neutral-400">Se a lista não abriu, toque em <Share size={12} className="inline" /> <b>Compartilhar</b> na barra do Safari (embaixo ou em cima da tela).</p>}
-                <p className="mt-2 text-xs text-neutral-400">Depois, abra o app pelo ícone na tela inicial e digite seu código lá.</p>
+            <p className="text-sm text-neutral-200">Toque no botão e siga as 3 telas com setas. Leva 10 segundos.</p>
+            <button type="button" onClick={() => setSheet(true)} className="btn-gold w-full justify-center py-3.5 text-base"><Download size={18} /> Instalar app</button>
+            {sheet && (
+              <div className="fixed inset-0 z-[100] flex flex-col bg-black/95 px-5 pb-6 pt-10" role="dialog" aria-modal="true">
+                <div className="font-display text-xl font-bold text-gold-light">Instalar no iPhone</div>
+                <p className="mt-1 text-sm text-neutral-300">Faça isso agora, na barra do Safari:</p>
+                <ol className="mt-5 space-y-3">
+                  <li className="flex items-center gap-3 rounded-2xl border border-gold/40 bg-white/5 p-4">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gold font-bold text-black">1</span>
+                    <span className="text-sm text-neutral-100">Toque no botão <b>Compartilhar</b> <Share size={16} className="mx-0.5 inline text-gold-light" /> (quadrado com seta para cima). Se não achar, toque nos <b>três pontinhos</b> <MoreHorizontal size={16} className="mx-0.5 inline text-gold-light" /> e depois em <b>Compartilhar</b>.</span>
+                  </li>
+                  <li className="flex items-center gap-3 rounded-2xl border border-gold/40 bg-white/5 p-4">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gold font-bold text-black">2</span>
+                    <span className="text-sm text-neutral-100"><b>Deslize a lista para cima</b> e toque em <b>Adicionar à Tela de Início</b> <PlusSquare size={16} className="mx-0.5 inline text-gold-light" />. Se não aparecer, vá ao fim e toque em <b>Editar Ações</b>.</span>
+                  </li>
+                  <li className="flex items-center gap-3 rounded-2xl border border-gold/40 bg-white/5 p-4">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gold font-bold text-black">3</span>
+                    <span className="text-sm text-neutral-100">Toque em <b>Adicionar</b>. Depois abra o app pelo ícone na tela inicial e digite seu código lá.</span>
+                  </li>
+                </ol>
+                <div className="mt-auto flex flex-col items-center gap-3">
+                  <p className="text-center text-sm font-semibold text-gold-light">O botão Compartilhar fica aqui embaixo, na barra do Safari</p>
+                  <ArrowDown size={44} className="animate-bounce text-gold" />
+                  <button type="button" onClick={() => setSheet(false)} className="btn-outline w-full justify-center">Fechar</button>
+                </div>
               </div>
             )}
           </div>
