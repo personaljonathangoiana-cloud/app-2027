@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Download, MoreVertical, PlusSquare, Share } from "lucide-react";
+import { Copy, Download, MoreVertical, PlusSquare, Share } from "lucide-react";
 
 type BIPEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 
@@ -21,6 +21,23 @@ export default function InstallGuide({ compact = false }: { compact?: boolean })
   const { ios, android, standalone, ready } = usePlatform();
   const [evt, setEvt] = useState<BIPEvent | null>(null);
   const [done, setDone] = useState(false);
+  const [hint, setHint] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [inApp, setInApp] = useState(false);
+  const [canShare, setCanShare] = useState(false);
+  useEffect(() => {
+    const ua = navigator.userAgent;
+    // navegadores dentro de outros apps (Instagram, Facebook, TikTok…) não instalam: precisa do Safari
+    setInApp(/FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|TikTok|Snapchat|GSA\/|Twitter/i.test(ua));
+    setCanShare(typeof navigator.share === "function");
+  }, []);
+  async function iosInstall() {
+    setHint(true);
+    try { if (navigator.share) await navigator.share({ title: document.title || "JG Performance", url: window.location.origin + "/aluno" }); } catch { /* o aluno fechou a lista */ }
+  }
+  async function copyLink() {
+    try { await navigator.clipboard.writeText(window.location.origin + "/aluno"); setCopied(true); } catch { setCopied(false); }
+  }
   useEffect(() => {
     const on = (e: Event) => { e.preventDefault(); setEvt(e as BIPEvent); };
     const installed = () => setDone(true);
@@ -38,12 +55,24 @@ export default function InstallGuide({ compact = false }: { compact?: boolean })
       {done ? (
         <p className="mt-2 text-sm text-neutral-200">Pronto! Abra o app <b>pela tela inicial</b> do celular e digite seu código de acesso lá.</p>
       ) : ios ? (
-        <ol className="mt-3 space-y-2.5 text-sm text-neutral-200">
-          <li className="flex gap-2"><span className="font-bold text-gold-soft">1.</span><span>Abra este endereço no <b>Safari</b>.</span></li>
-          <li className="flex gap-2"><span className="font-bold text-gold-soft">2.</span><span>Toque em <Share size={14} className="mx-0.5 inline text-gold-light" /> <b>Compartilhar</b> (barra de baixo).</span></li>
-          <li className="flex gap-2"><span className="font-bold text-gold-soft">3.</span><span>Escolha <PlusSquare size={14} className="mx-0.5 inline text-gold-light" /> <b>Adicionar à Tela de Início</b> e toque em <b>Adicionar</b>.</span></li>
-          <li className="flex gap-2"><span className="font-bold text-gold-soft">4.</span><span>Abra o app <b>pelo ícone na tela inicial</b> e digite seu código lá.</span></li>
-        </ol>
+        inApp ? (
+          <div className="mt-3 space-y-2.5">
+            <p className="text-sm text-neutral-200">Você abriu o link dentro de outro aplicativo. Para instalar, abra no <b>Safari</b>.</p>
+            <button type="button" onClick={() => void copyLink()} className="btn-gold w-full justify-center"><Copy size={16} /> {copied ? "Link copiado! Cole no Safari" : "Copiar link e abrir no Safari"}</button>
+          </div>
+        ) : (
+          <div className="mt-3 space-y-2.5">
+            <p className="text-sm text-neutral-200">Toque no botão e escolha <b>Adicionar à Tela de Início</b> na lista que abrir.</p>
+            <button type="button" onClick={() => void iosInstall()} className="btn-gold w-full justify-center py-3.5 text-base"><Download size={18} /> Instalar app</button>
+            {hint && (
+              <div className="rounded-xl border border-gold/40 bg-black/40 p-3 text-sm text-neutral-200">
+                <p className="flex items-start gap-2"><Share size={16} className="mt-0.5 shrink-0 text-gold-light" /><span>Na lista, role e toque em <b>Adicionar à Tela de Início</b> <PlusSquare size={14} className="mx-0.5 inline text-gold-light" />, depois em <b>Adicionar</b>.</span></p>
+                {!canShare && <p className="mt-2 text-xs text-neutral-400">Se a lista não abriu, toque em <Share size={12} className="inline" /> <b>Compartilhar</b> na barra do Safari (embaixo ou em cima da tela).</p>}
+                <p className="mt-2 text-xs text-neutral-400">Depois, abra o app pelo ícone na tela inicial e digite seu código lá.</p>
+              </div>
+            )}
+          </div>
+        )
       ) : evt ? (
         <div className="mt-3 space-y-2">
           <p className="text-sm text-neutral-200">Um toque e o app fica na sua tela inicial, como qualquer outro aplicativo.</p>
