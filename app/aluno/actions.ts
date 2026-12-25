@@ -79,6 +79,28 @@ export async function cancelMyAppointment(id: string) {
   flash("/aluno/agenda", "Aula desmarcada. Seu personal foi avisado.");
 }
 
+/** O aluno responde ao lembrete: "Confirmo" ou "Preciso remarcar". Só vale para aulas futuras dele. */
+export async function respondToClass(id: string, answer: "confirmed" | "reschedule") {
+  const ctx = await requireStudent();
+  if (!isUuid(id) || (answer !== "confirmed" && answer !== "reschedule")) flash("/aluno/agenda", "Aula inválida.", "erro");
+  const db = createServiceClient();
+  const { data } = await db.from("appointments").select("id, starts_at, status, confirmation").eq("id", id).eq("student_id", ctx.student.id).maybeSingle();
+  const a = data as { id: string; starts_at: string; status: string; confirmation: string | null } | null;
+  if (!a || a.status !== "confirmed" || new Date(a.starts_at).getTime() < Date.now()) flash("/aluno/agenda", "Aula não encontrada.", "erro");
+  if (a!.confirmation === answer) flash("/aluno/agenda", answer === "confirmed" ? "Presença já confirmada." : "Seu pedido já foi enviado ao personal.");
+  await db.from("appointments").update({ confirmation: answer, confirmation_at: new Date().toISOString() }).eq("id", id).eq("student_id", ctx.student.id);
+  if (answer === "reschedule") {
+    const when = new Date(a!.starts_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+    await db.from("messages").insert({ admin_id: ctx.adminId, student_id: ctx.student.id, sender: "student", body: `Preciso remarcar minha aula de ${when}.` });
+    await db.from("admin_alerts").insert({
+      admin_id: ctx.adminId, student_id: ctx.student.id, kind: "remarcar", title: `${ctx.student.full_name} precisa remarcar`,
+      body: `Aula de ${when}. Combine um novo horário com o aluno.`, url: "/admin/agenda", ref: `remarcar-${id}-${a!.starts_at}`
+    });
+  }
+  revalidatePath("/aluno/agenda"); revalidatePath("/admin/agenda"); revalidatePath("/admin");
+  flash("/aluno/agenda", answer === "confirmed" ? "Presença confirmada. Até lá! 💪" : "Pedido enviado. Seu personal vai combinar um novo horário.");
+}
+
 /** Marca avisos como vistos (usado ao fechar o pop-up). */
 export async function markNotificationsSeen(ids: string[]) {
   const ctx = await requireStudent();

@@ -27,6 +27,7 @@ export type Payment = {
 export type Appointment = {
   id: string; student_id: string; starts_at: string; ends_at: string | null; category: string | null;
   status: "confirmed" | "cancelled" | "completed"; notes: string | null; location: string | null;
+  confirmation?: "confirmed" | "reschedule" | null; confirmation_at?: string | null;
   students?: { full_name: string } | null;
 };
 export type Assessment = {

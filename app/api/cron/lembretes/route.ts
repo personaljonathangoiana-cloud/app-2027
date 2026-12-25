@@ -54,7 +54,7 @@ export async function GET(request: Request) {
       const startMs = new Date(a.starts_at).getTime();
       const createdMs = a.created_at ? new Date(a.created_at).getTime() : 0;
       if ((await cfgOf(a.admin_id)).remind12 && createdMs <= startMs - 12 * 60 * 60_000)
-        sent += await notifyStudents(a.admin_id, [a.student_id], { title: "📅 Aula em breve", body: `Você tem aula ${brDay(a.starts_at)} às ${hhmm(a.starts_at)}${a.location ? ` · ${a.location}` : ""}.`, kind: "lembrete", url: "/aluno/inicio", ref: `r12-${a.id}-${a.starts_at}` });
+        sent += await notifyStudents(a.admin_id, [a.student_id], { title: "📅 Aula em breve", body: `Você tem aula ${brDay(a.starts_at)} às ${hhmm(a.starts_at)}${a.location ? ` · ${a.location}` : ""}. Toque para confirmar sua presença.`, kind: "lembrete", url: "/aluno/agenda", ref: `r12-${a.id}-${a.starts_at}` });
       await db.from("appointments").update({ reminder12_sent_at: now.toISOString() }).eq("id", a.id);
     }
   }

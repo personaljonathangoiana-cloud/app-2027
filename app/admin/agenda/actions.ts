@@ -59,7 +59,7 @@ export async function rescheduleAppointment(id: string, back: string, fd: FormDa
   const dur = b!.ends_at ? new Date(b!.ends_at).getTime() - new Date(b!.starts_at).getTime() : 60 * 60_000;
   const changed = start.getTime() !== new Date(b!.starts_at).getTime();
   if (changed) {
-    await supabase.from("appointments").update({ starts_at: start.toISOString(), ends_at: new Date(start.getTime() + dur).toISOString(), reminder_sent_at: null }).eq("id", id);
+    await supabase.from("appointments").update({ starts_at: start.toISOString(), ends_at: new Date(start.getTime() + dur).toISOString(), reminder_sent_at: null, confirmation: null, confirmation_at: null }).eq("id", id);
     if (b!.status === "confirmed") await pushToStudents([b!.student_id], { title: "Aula alterada", body: `Novo horário: ${whenText(start.toISOString())}.`, url: "/aluno/inicio", tag: `aula-${id}` });
   }
   revalidatePath("/admin/agenda"); revalidatePath("/admin");

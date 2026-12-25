@@ -70,7 +70,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
                       </div>
                       {a.location && <p className="mt-1 flex items-center gap-1 truncate text-[11px] text-neutral-500"><MapPin size={11} /> {a.location}</p>}
                       <div className="mt-2 flex items-center justify-between gap-1">
-                        <StatusBadge status={a.status} />
+                        <span className="flex flex-wrap items-center gap-1"><StatusBadge status={a.status} />{a.status === "confirmed" && a.confirmation === "confirmed" && <span className="badge badge-green">Presença confirmada</span>}{a.status === "confirmed" && a.confirmation === "reschedule" && <span className="badge badge-gold">Quer remarcar</span>}</span>
                         <div className="flex gap-1">
                           {a.status === "confirmed" && <form action={setAppointmentStatus.bind(null, a.id, "completed", back)}><button title="Concluir" className="btn-ghost !p-1.5"><Check size={13} /></button></form>}
                           {a.status === "confirmed" && <form action={setAppointmentStatus.bind(null, a.id, "cancelled", back)}><ConfirmButton className="btn-ghost !p-1.5" message="Cancelar esta aula?"><X size={13} /></ConfirmButton></form>}
