@@ -1,14 +1,14 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { ArrowRight, Check, Copy, ExternalLink, X } from "lucide-react";
-import { orderPack, orderPaid } from "@/app/aluno/nutricao/actions";
+import { orderPack } from "@/app/aluno/nutricao/actions";
 import { ORDER_BADGE, ORDER_LABEL, type OrderStatus } from "@/lib/marmitas";
 
 export type StorePack = { id: string; name: string; quantity: number; priceLabel: string; unitLabel: string; description: string | null; photoUrl: string | null; kcal: number | null; protein: number | null; menu: string | null; badge: string | null; featured: boolean; savePct: number; saveLabel: string | null };
 export type StoreOrder = { id: string; packName: string; quantity: number; priceLabel: string; status: OrderStatus; paid: boolean; pix: string | null; payUrl: string | null };
 
 function OrderCard({ o }: { o: StoreOrder }) {
-  const [copied, setCopied] = useState(false), [paid, setPaid] = useState(o.paid), [pending, start] = useTransition();
+  const [copied, setCopied] = useState(false);
   async function copy() {
     if (!o.pix) return;
     try { await navigator.clipboard.writeText(o.pix); } catch { const t = document.createElement("textarea"); t.value = o.pix; document.body.appendChild(t); t.select(); try { document.execCommand("copy"); } catch { /* ignore */ } t.remove(); }
@@ -24,9 +24,7 @@ function OrderCard({ o }: { o: StoreOrder }) {
         <div className="mt-3 space-y-2">
           {o.pix && <button type="button" onClick={() => void copy()} className="btn-gold btn-sm w-full">{copied ? <><Check size={15} /> Copiado!</> : <><Copy size={15} /> Copiar Pix copia e cola</>}</button>}
           {o.payUrl && <a href={o.payUrl} target="_blank" rel="noreferrer" className="btn-outline btn-sm w-full"><ExternalLink size={14} /> Pagar pelo link</a>}
-          <button type="button" disabled={paid || pending} className="btn-outline btn-sm w-full" onClick={() => start(async () => { const r = await orderPaid(o.id).catch(() => ({ ok: false })); if (r.ok) setPaid(true); })}>
-            {paid ? "Seu personal foi avisado ✅" : pending ? "Enviando…" : "Já paguei, avisar meu personal"}
-          </button>
+          <p className="text-center text-xs text-neutral-500">Depois de pagar, seu personal confirma o pagamento.</p>
         </div>
       )}
     </li>
