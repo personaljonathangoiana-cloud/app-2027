@@ -63,7 +63,8 @@ export default async function StudentNutrition({ searchParams }: { searchParams:
   const storeOrders: StoreOrder[] = orderRows.map(o => ({
     id: o.id, packName: o.pack_name, quantity: o.quantity, priceLabel: money(Number(o.price) + Number(o.delivery_fee || 0), true), deliveryLabel: o.delivery_method === "entrega" ? `Entrega (+${money(o.delivery_fee, true)})` : "Retirada", status: o.status, paid: !!o.student_paid_at,
     pix: cfg?.pix_key && Number(o.price) > 0 ? pixPayload({ key: cfg.pix_key, name: cfg.pix_name || trainerName, city: cfg.pix_city || "Sao Paulo", amount: Number(o.price) + Number(o.delivery_fee || 0) }) : null,
-    payUrl: o.ip_link || (o.pack_id && packUrl.get(o.pack_id)) || null
+    payUrl: null,
+    mpQr: o.mp_qr && (!o.mp_expires_at || new Date(o.mp_expires_at).getTime() > Date.now()) ? o.mp_qr : null, mpQrB64: o.mp_qr_b64 || null
   }));
   const { data } = await db.from("nutrition_items").select("id, category, title, summary, body, video_path, video_url, source_url")
     .eq("admin_id", ctx.adminId).eq("published", true).order("sort_order").order("created_at");

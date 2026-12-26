@@ -1,12 +1,13 @@
 "use server";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { isUuid } from "@/lib/forms";
-import { asDelivery, attachCheckout, deliveryFee } from "@/lib/marmita-order";
+import type { PixData } from "@/lib/mercadopago";
+import { asDelivery, attachPix, deliveryFee } from "@/lib/marmita-order";
 
 export type PublicOrderInput = { packId: string; delivery: string; name: string; phone: string; address: string; website?: string; method?: string; installments?: number };
 
 /** Pedido de quem não é aluno (vem do Instagram). Sem login: valida tudo no servidor e limita abusos. */
-export async function orderPublic(input: PublicOrderInput): Promise<{ ok: boolean; url?: string | null; error?: string }> {
+export async function orderPublic(input: PublicOrderInput): Promise<{ ok: boolean; url?: string | null; error?: string; pix?: PixData & { total: number } }> {
   if (input.website) return { ok: true, url: null }; // campo-isca preenchido: robô
   if (!isUuid(input.packId)) return { ok: false, error: "Pack inválido." };
   const name = String(input.name || "").trim().slice(0, 80);
@@ -33,7 +34,7 @@ export async function orderPublic(input: PublicOrderInput): Promise<{ ok: boolea
   const { data: ins, error } = await db.from("nutrition_orders").insert({ admin_id: p.admin_id, student_id: null, pack_id: p.id, pack_name: p.name, quantity: p.quantity, price: p.price, delivery_method: delivery, delivery_fee: fee, customer_name: name, customer_phone: phone, customer_address: delivery === "entrega" ? address : null }).select("id").maybeSingle();
   const orderId = (ins as { id: string } | null)?.id;
   if (error || !orderId) return { ok: false, error: "Não foi possível criar o pedido agora. Tente de novo." };
-  const url = await attachCheckout({ orderId, adminId: p.admin_id, packName: p.name, price: Number(p.price), fee, method: input.method, installments: input.installments, name, phone, returnPath: "/marmitas/obrigado" });
-  if (!url) await db.from("admin_alerts").insert({ admin_id: p.admin_id, student_id: null, kind: "pedido_externo", title: `Novo pedido de marmitas: ${name}`, body: `${p.name} · WhatsApp ${phone} · sem link de pagamento, combine direto`, url: "/admin/nutricao", ref: `mext-${orderId}` });
-  return { ok: true, url };
+  const pix = await attachPix({ orderId, packName: p.name, price: Number(p.price), fee, name });
+  if (!pix) await db.from("admin_alerts").insert({ admin_id: p.admin_id, student_id: null, kind: "pedido_externo", title: `Novo pedido de marmitas: ${name}`, body: `${p.name} · WhatsApp ${phone} · sem Pix automático, combine direto`, url: "/admin/nutricao", ref: `mext-${orderId}` });
+  return { ok: true, pix: pix ? { ...pix, total: Number(p.price) + fee } : undefined };
 }

@@ -19,7 +19,7 @@ import ConquestCelebration from "@/components/conquest-celebration";
 import StudentPromotions from "@/components/student-promotions";
 import { benefitLabel, type Promotion } from "@/lib/promotions";
 import { pixPayload } from "@/lib/pix";
-import { getCardOptions, getHandle, settleByNsu } from "@/lib/infinitepay";
+import { mpEnabled } from "@/lib/mercadopago";
 import { firstName, fmtDate, money, fmtTime, spDateOf, spParts, todayISO } from "@/lib/format";
 import { rows, type Announcement, type Appointment } from "@/lib/types";
 
@@ -27,13 +27,11 @@ export const metadata = { title: "Início" };
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-export default async function StudentHome({ searchParams }: { searchParams: Promise<{ retro?: string; pago?: string; order_nsu?: string; slug?: string; transaction_nsu?: string }> }) {
-  const { retro: retroParam, order_nsu, slug, transaction_nsu } = await searchParams;
+export default async function StudentHome({ searchParams }: { searchParams: Promise<{ retro?: string; pago?: string }> }) {
+  const { retro: retroParam, pago } = await searchParams;
   const ctx = await requireStudent();
   const db = createServiceClient();
-  // volta do pagamento da renovação: confirma na InfinitePay (caso o aviso automático ainda não tenha chegado)
-  let paidRenewal = false;
-  if (order_nsu && slug && transaction_nsu) paidRenewal = (await settleByNsu({ orderNsu: order_nsu, slug, transactionNsu: transaction_nsu }).catch(() => ({ ok: false }))).ok;
+  const paidRenewal = pago === "1";
   const [trainer, balance, apptRes, annRes, msgRes, retro, report, ckRes, bdRes] = await Promise.all([
     getTrainerForStudent(ctx.adminId),
     getClassBalance(db as never, ctx.student.id).catch(() => null),
@@ -71,23 +69,22 @@ export default async function StudentHome({ searchParams }: { searchParams: Prom
   const hdr = await headers();
   const refOrigin = `${hdr.get("x-forwarded-proto") || "https"}://${hdr.get("x-forwarded-host") || hdr.get("host")}`;
   // renovação por Pix: só depois do check-in da última aula do pacote; some quando o personal lança o novo pagamento
-  let renew: { code: string; amountLabel: string; classes: number | null; qrUrl: string | null; ip: boolean; amount: number; cardOptions: { n: number; pct: number }[] } | null = null;
+  let renew: { code: string; amountLabel: string; classes: number | null; qrUrl: string | null; auto: boolean; mp: { refId: string; qr: string; qrB64: string | null } | null } | null = null;
   if (has && total > 0 && used >= total) {
-    const [{ data: stg }, { data: lastPay }, { data: pend }, handle] = await Promise.all([
+    const [{ data: stg }, { data: lastPay }, { data: pend }] = await Promise.all([
       db.from("trainer_settings").select("pix_key, pix_name, pix_city, pix_qr_url").eq("admin_id", ctx.adminId).maybeSingle(),
       db.from("payments").select("amount, classes").eq("student_id", ctx.student.id).gt("classes", 0).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-      db.from("payments").select("id, ip_link").eq("student_id", ctx.student.id).gt("classes", 0).in("status", ["pending", "overdue"]),
-      getHandle(ctx.adminId)
+      db.from("payments").select("id, ip_link, mp_payment_id, mp_qr, mp_qr_b64, mp_expires_at").eq("student_id", ctx.student.id).gt("classes", 0).in("status", ["pending", "overdue"])
     ]);
     const cfg = stg as { pix_key: string | null; pix_name: string | null; pix_city: string | null; pix_qr_url: string | null } | null;
     const lp = lastPay as { amount: number | string; classes: number | null } | null;
-    const open = (pend || []) as { id: string; ip_link: string | null }[];
-    const withLink = open.find(x => x.ip_link)?.ip_link || null;
-    const manual = open.filter(x => !x.ip_link).length;
+    const open = (pend || []) as { id: string; ip_link: string | null; mp_payment_id: string | null; mp_qr: string | null; mp_qr_b64: string | null; mp_expires_at: string | null }[];
+    const auto = open.find(x => x.mp_payment_id || x.ip_link);
+    const manual = open.filter(x => !x.mp_payment_id && !x.ip_link).length;
+    const live = auto && auto.mp_qr && auto.mp_expires_at && new Date(auto.mp_expires_at).getTime() > Date.now() + 60_000 ? auto : null;
     const amount = Number(lp?.amount || 0);
-    const cardOptions = await getCardOptions(ctx.adminId);
     const code = cfg?.pix_key && amount > 0 ? pixPayload({ key: cfg.pix_key, name: cfg.pix_name || trainer.display_name || "Personal", city: cfg.pix_city || "Sao Paulo", amount }) : "";
-    if (withLink || (!manual && amount > 0 && (code || handle))) renew = { code, amountLabel: money(amount, true), classes: lp?.classes ?? null, qrUrl: cfg?.pix_qr_url ?? null, ip: !!handle, amount, cardOptions };
+    if (auto || (!manual && amount > 0)) renew = { code, amountLabel: money(amount, true), classes: lp?.classes ?? null, qrUrl: cfg?.pix_qr_url ?? null, auto: mpEnabled(), mp: live ? { refId: `pay-${live.id}`, qr: live.mp_qr as string, qrB64: live.mp_qr_b64 } : null };
   }
   // promoções vigentes para este aluno
   const today0 = todayISO();
@@ -131,7 +128,7 @@ export default async function StudentHome({ searchParams }: { searchParams: Prom
         <ConquestCelebration studentId={ctx.student.id} count={classCount} />
 
         {paidRenewal && <section className="rounded-2xl border border-gold/40 bg-gold/10 p-4 text-sm"><p className="font-semibold text-gold-light">Pagamento confirmado!</p><p className="mt-1 text-neutral-300">Obrigado! Suas aulas já estão liberadas.</p></section>}
-        {renew && <RenewPackage code={renew.code} amountLabel={renew.amountLabel} classes={renew.classes} qrUrl={renew.qrUrl} ip={renew.ip} amount={renew.amount} cardOptions={renew.cardOptions} left={left} report={report} />}
+        {renew && <RenewPackage code={renew.code} amountLabel={renew.amountLabel} classes={renew.classes} qrUrl={renew.qrUrl} auto={renew.auto} mp={renew.mp} left={left} report={report} />}
 
         {/* plano de aulas: anel + números */}
         <Link href="/aluno/agenda" className="card flex items-center gap-4 p-4">

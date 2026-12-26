@@ -28,3 +28,9 @@ export async function attachCheckout(o: { orderId: string; adminId: string; pack
 }
 
 export { getCardOptions };
+
+/** Cria o Pix (Mercado Pago) do pedido. Null se não foi possível: aí o aluno ainda tem o Pix copia e cola do personal. */
+export async function attachPix(o: { orderId: string; packName: string; price: number; fee: number; name?: string | null }) {
+  const { createPixFor } = await import("@/lib/mercadopago");
+  return createPixFor({ kind: "nm", id: o.orderId, amount: o.price + o.fee, description: `Marmitas: ${o.packName}`, name: o.name });
+}

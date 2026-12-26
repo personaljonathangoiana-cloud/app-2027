@@ -4,7 +4,8 @@ import { createServiceClient } from "@/lib/supabase/admin";
 import { requireStudent } from "@/lib/student-session";
 import { isUuid } from "@/lib/forms";
 import { money } from "@/lib/format";
-import { asDelivery, attachCheckout, deliveryFee } from "@/lib/marmita-order";
+import type { PixData } from "@/lib/mercadopago";
+import { asDelivery, attachPix, deliveryFee } from "@/lib/marmita-order";
 
 /** O aluno registra interesse nas marmitas fitness: o personal vê a lista e recebe uma mensagem. */
 export async function showInterest(): Promise<{ ok: boolean }> {
@@ -17,7 +18,7 @@ export async function showInterest(): Promise<{ ok: boolean }> {
 }
 
 /** O aluno pede um pack. O preço e a taxa vêm sempre do banco, nunca do navegador. */
-export async function orderPack(packId: string, deliveryChoice?: string, payMethod?: string, installments?: number): Promise<{ ok: boolean; url?: string | null }> {
+export async function orderPack(packId: string, deliveryChoice?: string, payMethod?: string, installments?: number): Promise<{ ok: boolean; url?: string | null; pix?: PixData & { total: number } }> {
   const ctx = await requireStudent();
   if (!isUuid(packId)) return { ok: false };
   const db = createServiceClient();
@@ -31,10 +32,10 @@ export async function orderPack(packId: string, deliveryChoice?: string, payMeth
   const { data: ins, error } = await db.from("nutrition_orders").insert({ admin_id: ctx.adminId, student_id: ctx.student.id, pack_id: p.id, pack_name: p.name, quantity: p.quantity, price: p.price, delivery_method: delivery, delivery_fee: fee }).select("id").maybeSingle();
   const orderId = (ins as { id: string } | null)?.id;
   if (error || !orderId) return { ok: false };
-  const url = await attachCheckout({ orderId, adminId: ctx.adminId, packName: p.name, price: Number(p.price), fee, method: payMethod, installments, name: ctx.student.full_name, returnPath: "/aluno/nutricao?pago=1" });
+  const pix = await attachPix({ orderId, packName: p.name, price: Number(p.price), fee, name: ctx.student.full_name });
   await db.from("messages").insert({ admin_id: ctx.adminId, student_id: ctx.student.id, sender: "student", body: `Fiz um pedido de marmitas: ${p.name} (${p.quantity} marmitas, ${money(Number(p.price) + fee, true)}, ${delivery === "entrega" ? "entrega" : "retirada"}).` });
   revalidatePath("/aluno/nutricao"); revalidatePath("/admin/nutricao"); revalidatePath("/admin");
-  return { ok: true, url };
+  return { ok: true, pix: pix ? { ...pix, total: Number(p.price) + fee } : undefined };
 }
 
 /** O aluno avisa que pagou; a confirmação do pagamento continua sendo do personal. */

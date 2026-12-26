@@ -1,14 +1,17 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { ArrowRight, Check, Copy, ExternalLink, X } from "lucide-react";
 import { orderPack } from "@/app/aluno/nutricao/actions";
 import { orderPublic } from "@/app/marmitas/actions";
+import PixPanel from "@/components/pix-panel";
 import { ORDER_BADGE, ORDER_LABEL, type OrderStatus } from "@/lib/marmitas";
 
 export type StorePack = { id: string; name: string; quantity: number; price: number; priceLabel: string; unitLabel: string; description: string | null; photoUrl: string | null; kcal: number | null; protein: number | null; menu: string | null; badge: string | null; featured: boolean; savePct: number; saveLabel: string | null };
-export type StoreOrder = { id: string; packName: string; quantity: number; priceLabel: string; status: OrderStatus; paid: boolean; pix: string | null; payUrl: string | null; deliveryLabel: string };
+export type StoreOrder = { id: string; packName: string; quantity: number; priceLabel: string; status: OrderStatus; paid: boolean; pix: string | null; payUrl: string | null; deliveryLabel: string; mpQr?: string | null; mpQrB64?: string | null };
 
 function OrderCard({ o }: { o: StoreOrder }) {
+  const router = useRouter();
   const [copied, setCopied] = useState(false);
   async function copy() {
     if (!o.pix) return;
@@ -21,7 +24,8 @@ function OrderCard({ o }: { o: StoreOrder }) {
         <div><p className="text-sm font-semibold">{o.packName}</p><p className="text-xs text-neutral-400">{o.quantity} marmitas · {o.priceLabel} · {o.deliveryLabel}</p></div>
         <span className={ORDER_BADGE[o.status]}>{ORDER_LABEL[o.status]}</span>
       </div>
-      {o.status === "aguardando" && (
+      {o.status === "aguardando" && o.mpQr && <div className="mt-3"><PixPanel refId={`nm-${o.id}`} qr={o.mpQr} qrB64={o.mpQrB64 ?? null} amountLabel={o.priceLabel} onPaid={() => router.refresh()} /></div>}
+      {o.status === "aguardando" && !o.mpQr && (
         <div className="mt-3 space-y-2">
           {o.payUrl && <a href={o.payUrl} className="btn-gold btn-sm jg-shine w-full"><ExternalLink size={14} /> Pagar agora (Pix ou cartão)</a>}
           {o.pix && <button type="button" onClick={() => void copy()} className={`${o.payUrl ? "btn-outline" : "btn-gold"} btn-sm w-full`}>{copied ? <><Check size={15} /> Copiado!</> : <><Copy size={15} /> Copiar Pix copia e cola</>}</button>}
@@ -208,21 +212,24 @@ function Confirmed({ paid, text }: { paid?: boolean; text?: string }) {
 
 export default function MarmitasStore({ packs, orders, deliveryFee, cardOptions = [], publicMode = false, paidNow = false }: { packs: StorePack[]; orders: StoreOrder[]; deliveryFee: number; cardOptions?: { n: number; pct: number }[]; publicMode?: boolean; paidNow?: boolean }) {
   const [open, setOpen] = useState<StorePack | null>(null), [error, setError] = useState(""), [done, setDone] = useState(false), [redirecting, setRedirecting] = useState(false), [pending, start] = useTransition();
+  const router = useRouter();
+  const [pixNow, setPixNow] = useState<{ refId: string; qr: string; qrB64: string | null; total: number } | null>(null), [paidLocal, setPaidLocal] = useState(false);
   const ordersRef = useRef<HTMLDivElement>(null);
   const busy = pending || redirecting;
   const close = () => { if (!busy) { setOpen(null); setError(""); } };
   function order(p: StorePack, d: OrderInput) {
     start(async () => {
-      const r: { ok: boolean; url?: string | null; error?: string } = publicMode ? await orderPublic({ packId: p.id, delivery: d.delivery, name: d.name, phone: d.phone, address: d.address, website: d.website, method: d.method, installments: d.installments }).catch(() => ({ ok: false, url: null, error: "" }))
+      const r: { ok: boolean; url?: string | null; error?: string; pix?: { refId: string; qr: string; qrB64: string | null; total: number } } = publicMode ? await orderPublic({ packId: p.id, delivery: d.delivery, name: d.name, phone: d.phone, address: d.address, website: d.website, method: d.method, installments: d.installments }).catch(() => ({ ok: false, url: null, error: "" }))
         : await orderPack(p.id, d.delivery, d.method, d.installments).catch(() => ({ ok: false, url: null }));
       if (r.ok && r.url) { setRedirecting(true); window.location.href = r.url; return; }
+      if (r.ok && r.pix) { setOpen(null); setError(""); setPixNow(r.pix); setPaidLocal(false); setTimeout(() => ordersRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 450); return; }
       if (r.ok) { setOpen(null); setError(""); setDone(true); setTimeout(() => ordersRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 450); }
       else setError(r.error || "Não foi possível pedir agora. Tente de novo.");
     });
   }
   return (
     <section className="space-y-3">
-      {paidNow && <Confirmed paid />}
+      {(paidNow || paidLocal) && <Confirmed paid />}
       {packs.length > 0 && <h2 className="text-xs font-semibold uppercase tracking-[.2em] text-gold-soft">Escolha seu pack</h2>}
       <ul className="space-y-3">
         {packs.map((p, i) => (
@@ -248,8 +255,14 @@ export default function MarmitasStore({ packs, orders, deliveryFee, cardOptions 
         ))}
       </ul>
       {packs.length > 0 && <p className="text-xs text-neutral-500">{publicMode ? "Pagamento por Pix. Entrega ou retirada combinada pelo WhatsApp." : "Entrega a combinar com seu personal."}</p>}
+      {pixNow && !paidLocal && (
+        <div ref={ordersRef} className="scroll-mt-4 space-y-2">
+          <p className="text-sm text-neutral-300">Pedido feito! Falta só pagar com Pix.</p>
+          <PixPanel refId={pixNow.refId} qr={pixNow.qr} qrB64={pixNow.qrB64} amountLabel={brl(pixNow.total)} onPaid={() => { setPaidLocal(true); setPixNow(null); router.refresh(); }} />
+        </div>
+      )}
       {(done || (!publicMode && orders.length > 0)) && (
-        <div ref={ordersRef} className="scroll-mt-4 space-y-3 pt-1">
+        <div ref={pixNow ? undefined : ordersRef} className="scroll-mt-4 space-y-3 pt-1">
           {done && <Confirmed text={publicMode ? "Recebemos o seu pedido. Vamos te chamar no WhatsApp para combinar o pagamento." : undefined} />}
           {!publicMode && orders.length > 0 && (
             <div>
