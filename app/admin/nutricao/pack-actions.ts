@@ -37,9 +37,9 @@ export async function setOrderStatus(id: string, status: string) {
   if (!isUuid(id) || !(ORDER_STATUS as readonly string[]).includes(status)) flash(BACK, "Pedido inválido.", "erro");
   const st = status as OrderStatus;
   const { data } = await supabase.from("nutrition_orders").update({ status: st, updated_at: new Date().toISOString() }).eq("id", id).select("student_id, pack_name").maybeSingle();
-  const o = data as { student_id: string; pack_name: string } | null;
+  const o = data as { student_id: string | null; pack_name: string } | null;
   const msg: Partial<Record<OrderStatus, string>> = { pago: "Pagamento confirmado!", preparo: "Suas marmitas estão em preparo.", entregue: "Suas marmitas foram entregues. Bom apetite!", cancelado: "Seu pedido foi cancelado." };
-  if (o && msg[st]) await notifyStudents(user.id, [o.student_id], { title: `🥗 ${o.pack_name}`, body: msg[st]!, kind: "aviso", url: "/aluno/nutricao", ref: `marmita-${id}-${st}` });
+  if (o?.student_id && msg[st]) await notifyStudents(user.id, [o.student_id], { title: `🥗 ${o.pack_name}`, body: msg[st]!, kind: "aviso", url: "/aluno/nutricao", ref: `marmita-${id}-${st}` });
   refresh();
   flash(BACK, "Pedido atualizado.");
 }

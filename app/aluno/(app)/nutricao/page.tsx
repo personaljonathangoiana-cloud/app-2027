@@ -3,6 +3,9 @@ import { createServiceClient } from "@/lib/supabase/admin";
 import PartnerCard, { type PartnerData } from "@/components/partner-card";
 import MarmitasStore, { type StoreOrder, type StorePack } from "@/components/marmitas-store";
 import { pixPayload } from "@/lib/pix";
+import { settleByNsu } from "@/lib/infinitepay";
+import { toStorePacks } from "@/lib/marmita-packs";
+import { deliveryFee, getCardOptions } from "@/lib/marmita-order";
 import { money } from "@/lib/format";
 import type { Order, Pack } from "@/lib/marmitas";
 import ScienceList, { type ScienceCard } from "@/components/science-list";
@@ -16,11 +19,14 @@ export const dynamic = "force-dynamic";
 
 type Row = { id: string; category: string; title: string; summary: string | null; body: string | null; video_path: string | null; video_url: string | null; source_url: string | null };
 
-export default async function StudentNutrition({ searchParams }: { searchParams: Promise<{ aba?: string }> }) {
-  const { aba } = await searchParams;
+export default async function StudentNutrition({ searchParams }: { searchParams: Promise<{ aba?: string; pago?: string; order_nsu?: string; slug?: string; transaction_nsu?: string }> }) {
+  const { aba, pago, order_nsu, slug, transaction_nsu } = await searchParams;
   const receitas = aba === "receitas";
   const ctx = await requireStudent();
   const db = createServiceClient();
+  // volta do pagamento: confirma na InfinitePay (caso o aviso automático ainda não tenha chegado)
+  let paidNow = false;
+  if (order_nsu && slug && transaction_nsu) paidNow = (await settleByNsu({ orderNsu: order_nsu, slug, transactionNsu: transaction_nsu }).catch(() => ({ ok: false }))).ok;
   if (receitas) {
     const { data: rd } = await db.from("fit_recipes").select("*").eq("admin_id", ctx.adminId).eq("published", true).order("sort_order").order("created_at");
     const rl = (rd || []) as { id: string; category: string; title: string; summary: string | null; photo_url: string | null; prep_minutes: number | null; servings: number | null; kcal: number | null; protein_g: number | null; ingredients: string | null; steps: string | null; video_url: string | null }[];
@@ -51,16 +57,13 @@ export default async function StudentNutrition({ searchParams }: { searchParams:
   const orderRows = (orderData || []) as Order[];
   const packUrl = new Map(packRows.map(p => [p.id, p.pay_url]));
   const trainerName = cfg?.display_name || "Personal";
-  const unit = (p: Pack) => Number(p.price) / p.quantity;
-  const maxUnit = Math.max(0, ...packRows.map(unit));
-  const storePacks: StorePack[] = packRows.map(p => {
-    const save = maxUnit > 0 ? Math.round((1 - unit(p) / maxUnit) * 100) : 0;
-    return { id: p.id, name: p.name, quantity: p.quantity, priceLabel: money(p.price, true), unitLabel: money(unit(p), true), description: p.description, photoUrl: p.photo_url, kcal: p.kcal, protein: p.protein_g, menu: p.menu, badge: p.badge || (p.featured ? "Destaque" : null), featured: p.featured, savePct: save >= 3 ? save : 0, saveLabel: save >= 3 && maxUnit * p.quantity - Number(p.price) > 0.005 ? money(maxUnit * p.quantity - Number(p.price), true) : null };
-  });
+  const storePacks: StorePack[] = toStorePacks(packRows);
+  const fee = await deliveryFee(ctx.adminId);
+  const cardOpts = await getCardOptions(ctx.adminId);
   const storeOrders: StoreOrder[] = orderRows.map(o => ({
-    id: o.id, packName: o.pack_name, quantity: o.quantity, priceLabel: money(o.price, true), status: o.status, paid: !!o.student_paid_at,
-    pix: cfg?.pix_key && Number(o.price) > 0 ? pixPayload({ key: cfg.pix_key, name: cfg.pix_name || trainerName, city: cfg.pix_city || "Sao Paulo", amount: Number(o.price) }) : null,
-    payUrl: (o.pack_id && packUrl.get(o.pack_id)) || null
+    id: o.id, packName: o.pack_name, quantity: o.quantity, priceLabel: money(Number(o.price) + Number(o.delivery_fee || 0), true), deliveryLabel: o.delivery_method === "entrega" ? `Entrega (+${money(o.delivery_fee, true)})` : "Retirada", status: o.status, paid: !!o.student_paid_at,
+    pix: cfg?.pix_key && Number(o.price) > 0 ? pixPayload({ key: cfg.pix_key, name: cfg.pix_name || trainerName, city: cfg.pix_city || "Sao Paulo", amount: Number(o.price) + Number(o.delivery_fee || 0) }) : null,
+    payUrl: o.ip_link || (o.pack_id && packUrl.get(o.pack_id)) || null
   }));
   const { data } = await db.from("nutrition_items").select("id, category, title, summary, body, video_path, video_url, source_url")
     .eq("admin_id", ctx.adminId).eq("published", true).order("sort_order").order("created_at");
@@ -76,7 +79,7 @@ export default async function StudentNutrition({ searchParams }: { searchParams:
     <div className="space-y-5 animate-in">
       <Header />
       {partner && <PartnerCard d={{ ...partner, store: storePacks.length > 0 }} />}
-      {storePacks.length > 0 || storeOrders.length > 0 ? <MarmitasStore packs={storePacks} orders={storeOrders} /> : null}
+      {storePacks.length > 0 || storeOrders.length > 0 ? <MarmitasStore packs={storePacks} orders={storeOrders} deliveryFee={fee} cardOptions={cardOpts} paidNow={paidNow || (pago === "1" && storeOrders.some(o => o.status === "pago" && o.paid))} /> : null}
       {groups.length === 0 ? <div className="card p-6 text-center text-sm text-neutral-400">Em breve, conteúdos de nutrição do seu personal.</div> : <ScienceList groups={groups} />}
     </div>
   );
