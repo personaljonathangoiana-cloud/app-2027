@@ -53,9 +53,9 @@ export default function QuickSignup({ personalName, savedMessage, compact = fals
       )}
 
       {open && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Cadastro rápido"
-          onMouseDown={e => { if (e.target === e.currentTarget) setOpen(false); }}>
-          <div className="card card-glow relative max-h-[92dvh] w-full max-w-lg overflow-y-auto p-6">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/80" role="dialog" aria-modal="true" aria-label="Cadastro rápido" style={{ scrollbarColor: "#D6A84F #1a1a1a", scrollbarWidth: "auto" }}>
+          <div className="flex min-h-full items-start justify-center p-4 sm:items-center" onMouseDown={e => { if (e.target === e.currentTarget) setOpen(false); }}>
+          <div className="relative w-full max-w-lg rounded-2xl border border-gold/40 bg-[#0e0e0e] p-6 shadow-[0_20px_60px_-20px_rgba(0,0,0,.9)]">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h3 className="flex items-center gap-2 text-[17px] font-semibold text-white"><Zap size={18} className="text-gold" /> Cadastro rápido</h3>
@@ -86,11 +86,10 @@ export default function QuickSignup({ personalName, savedMessage, compact = fals
 
             {error && <p className="mt-3 rounded-xl border border-red-500/40 bg-red-950/60 p-3 text-sm text-red-100" role="alert">{error}</p>}
 
-            <div className="sticky -bottom-6 -mx-6 -mb-6 mt-5 border-t border-gold/20 bg-[#0e0e0e] px-6 pb-4 pt-3">
-              <button type="button" onClick={send} disabled={pending} className="btn-gold w-full !py-3.5 text-base">
-                <Send size={18} /> {pending ? "Gerando link..." : "Enviar pelo WhatsApp"}
-              </button>
-            </div>
+            <button type="button" onClick={send} disabled={pending} className="btn-gold mt-5 w-full !py-3.5 text-base">
+              <Send size={18} /> {pending ? "Gerando link..." : "Enviar pelo WhatsApp"}
+            </button>
+          </div>
           </div>
         </div>
       )}
