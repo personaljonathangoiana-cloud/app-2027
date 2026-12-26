@@ -78,7 +78,7 @@ export default function QuickSignup({ personalName, savedMessage, compact = fals
 
             <label className="mt-4 block">
               <span className="label">Mensagem que o aluno vai receber</span>
-              <textarea value={message} onChange={e => setMessage(e.target.value)} rows={7} maxLength={1500} className="input !min-h-[170px]" />
+              <textarea value={message} onChange={e => setMessage(e.target.value)} rows={5} maxLength={1500} className="input !min-h-[120px]" />
             </label>
             <p className="mt-2 text-xs leading-relaxed text-neutral-400">
               Use <b className="text-gold-soft">{"{link}"}</b> onde o link de cadastro deve aparecer e <b className="text-gold-soft">{"{personal}"}</b> para o seu nome. A mensagem fica salva para os próximos envios.
@@ -86,9 +86,11 @@ export default function QuickSignup({ personalName, savedMessage, compact = fals
 
             {error && <p className="mt-3 rounded-xl border border-red-500/40 bg-red-950/60 p-3 text-sm text-red-100" role="alert">{error}</p>}
 
-            <button type="button" onClick={send} disabled={pending} className="btn-gold mt-5 w-full !py-3.5 text-base">
-              <Send size={18} /> {pending ? "Gerando link..." : "Enviar pelo WhatsApp"}
-            </button>
+            <div className="sticky -bottom-6 -mx-6 -mb-6 mt-5 border-t border-gold/20 bg-[#0e0e0e] px-6 pb-4 pt-3">
+              <button type="button" onClick={send} disabled={pending} className="btn-gold w-full !py-3.5 text-base">
+                <Send size={18} /> {pending ? "Gerando link..." : "Enviar pelo WhatsApp"}
+              </button>
+            </div>
           </div>
         </div>
       )}
