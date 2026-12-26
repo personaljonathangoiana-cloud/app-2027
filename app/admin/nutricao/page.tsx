@@ -35,7 +35,7 @@ export default async function NutricaoPage() {
     supabase.from("nutrition_orders").select("*, students(full_name)").order("created_at", { ascending: false }).limit(60)
   ]);
   const packs = rows<Pack>(pk);
-  const orders = ((od || []) as unknown as (Order & { paid_at: string | null; students: { full_name: string } | { full_name: string }[] | null })[]).map(o => ({ ...o, who: (Array.isArray(o.students) ? o.students[0] : o.students)?.full_name || o.customer_name || "Aluno" }));
+  const orders = ((od || []) as unknown as (Order & { students: { full_name: string } | { full_name: string }[] | null })[]).map(o => ({ ...o, who: (Array.isArray(o.students) ? o.students[0] : o.students)?.full_name || "Aluno" }));
   const openOrders = orders.filter(o => o.status === "aguardando" || o.status === "pago" || o.status === "preparo").length;
   const P = (pd || {}) as { enabled?: boolean; status?: string; title?: string; subtitle?: string | null; description?: string | null; partner_name?: string | null; cta_label?: string | null; cta_url?: string | null };
   const interested = ((intr || []) as unknown as { student_id: string; students: { full_name: string } | { full_name: string }[] | null }[]).map(r => (Array.isArray(r.students) ? r.students[0] : r.students)?.full_name || "Aluno");
@@ -124,7 +124,7 @@ export default async function NutricaoPage() {
             <ul className="divide-y divide-neutral-900">{orders.map(o => (
               <li key={o.id} className="px-5 py-3">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0"><p className="font-medium">{o.who}</p><p className="text-xs text-neutral-500">{o.pack_name} · {o.quantity} marmitas · {money(Number(o.price) + Number(o.delivery_fee || 0), true)} · {o.delivery_method === "entrega" ? "Entrega" : "Retirada"}{o.student_paid_at && o.status === "aguardando" ? " · aluno avisou que pagou" : ""}{o.paid_at ? " · pago pelo app" : ""}</p>{!o.student_id && <p className="text-xs text-gold-soft">Cliente externo · WhatsApp {o.customer_phone}{o.customer_address ? ` · ${o.customer_address}` : ""}</p>}</div>
+                  <div className="min-w-0"><p className="font-medium">{o.who}</p><p className="text-xs text-neutral-500">{o.pack_name} · {o.quantity} marmitas · {money(o.price, true)}{o.student_paid_at && o.status === "aguardando" ? " · aluno avisou que pagou" : ""}</p></div>
                   <span className={ORDER_BADGE[o.status as OrderStatus]}>{ORDER_LABEL[o.status as OrderStatus]}</span>
                 </div>
                 <div className="mt-2 flex flex-wrap gap-1.5">
