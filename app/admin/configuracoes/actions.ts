@@ -72,3 +72,29 @@ export async function savePix(fd: FormData) {
   if (erro) flash("/admin/configuracoes", erro, "erro");
   flash("/admin/configuracoes", "Pix e link de pagamento salvos.");
 }
+
+/** Pagamentos e loja: taxa de entrega das marmitas, cartão e parcelamento (o Pix do Mercado Pago não tem chave aqui). */
+export async function savePaymentsStore(fd: FormData) {
+  const { supabase, user } = await requireAdmin();
+  const fee = Math.min(500, Math.max(0, nOrNull(fd, "marmita_delivery_fee") ?? 0));
+  const pct = Math.min(30, Math.max(0, nOrNull(fd, "card_fee_pct") ?? 4.2));
+  // "2=6,1; 3=7,3" -> {"2":6.1,"3":7.3}
+  const table: Record<string, number> = {};
+  for (const part of s(fd, "card_fee_table", 300).split(/[;\n]+/)) {
+    const m = /^\s*(\d{1,2})\s*x?\s*[=:]\s*(\d{1,2}(?:[.,]\d{1,2})?)\s*%?\s*$/.exec(part);
+    if (!m) continue;
+    const n = Number(m[1]), v = Number(m[2].replace(",", "."));
+    if (n >= 2 && n <= 12 && v >= 0 && v <= 30) table[String(n)] = v;
+  }
+  const { error } = await supabase.from("trainer_settings").update({
+    marmita_delivery_fee: fee,
+    card_enabled: fd.get("card_enabled") === "on",
+    card_fee_pct: pct,
+    installments_enabled: fd.get("installments_enabled") === "on",
+    card_fee_table: table,
+    updated_at: new Date().toISOString()
+  }).eq("admin_id", user.id);
+  if (error) flash("/admin/configuracoes", "Erro ao salvar: " + error.message, "erro");
+  revalidatePath("/admin/configuracoes");
+  flash("/admin/configuracoes", "Pagamentos e loja salvos.");
+}

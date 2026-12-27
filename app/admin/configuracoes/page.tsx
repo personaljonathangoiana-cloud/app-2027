@@ -1,12 +1,13 @@
 import { headers } from "next/headers";
-import { Bell, KeyRound, Palette, Smartphone, UserRound } from "lucide-react";
+import { Bell, KeyRound, Palette, Smartphone, UserRound, Wallet } from "lucide-react";
 import { requireAdmin, getSettings } from "@/lib/auth";
 import { PageHeader } from "@/components/ui";
 import { SubmitButton } from "@/components/confirm-button";
 import CopyButton from "@/components/copy-button";
 import HeroUpload from "@/components/hero-upload";
 import RecipePhotoUpload from "@/components/recipe-photo-upload";
-import { changePassword, saveNotifySettings, savePix, saveSettings } from "./actions";
+import { mpEnabled } from "@/lib/mercadopago";
+import { changePassword, saveNotifySettings, savePaymentsStore, savePix, saveSettings } from "./actions";
 
 export const metadata = { title: "Configurações" };
 
@@ -17,6 +18,7 @@ export default async function SettingsPage() {
   const host = h.get("x-forwarded-host") || h.get("host") || "";
   const proto = h.get("x-forwarded-proto") || "https";
   const studentLink = `${proto}://${host}/aluno`;
+  const ts = st as unknown as { marmita_delivery_fee?: number | string | null; card_enabled?: boolean | null; card_fee_pct?: number | string | null; installments_enabled?: boolean | null; card_fee_table?: Record<string, number> | null };
   return (
     <div className="mx-auto max-w-4xl animate-in">
       <PageHeader title="Configurações" subtitle="Personalize sua marca e sua conta." />
@@ -51,6 +53,22 @@ export default async function SettingsPage() {
         <div className="flex justify-end"><SubmitButton>Salvar Pix</SubmitButton></div>
       </form>
 
+
+      <form action={savePaymentsStore} className="card mt-5 space-y-4 p-5 sm:p-6">
+        <h3 className="card-title"><Wallet size={18} className="text-gold" /> Pagamentos e loja</h3>
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-neutral-800 bg-black/40 p-3">
+          <div><p className="text-sm font-semibold">Pix (Mercado Pago)</p><p className="text-xs text-neutral-400">Recebimento automático. As chaves ficam guardadas com segurança e não aparecem aqui.</p></div>
+          <span className={mpEnabled() ? "badge-green" : "badge-gray"}>{mpEnabled() ? "Conectado" : "Não conectado"}</span>
+        </div>
+        <label className="block max-w-xs"><span className="label">Taxa de entrega das marmitas (R$)</span><input name="marmita_delivery_fee" inputMode="decimal" defaultValue={String(Number(ts.marmita_delivery_fee ?? 10)).replace(".", ",")} className="input" /><span className="mt-1 block text-xs text-neutral-500">Cobrada só quando o cliente escolhe Entrega.</span></label>
+        <div className="space-y-3 rounded-xl border border-neutral-800 bg-black/40 p-3">
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="card_enabled" defaultChecked={!!ts.card_enabled} /> Aceitar cartão de crédito (hoje desligado: só Pix)</label>
+          <label className="block max-w-xs"><span className="label">Taxa do cartão repassada ao cliente (%)</span><input name="card_fee_pct" inputMode="decimal" defaultValue={String(Number(ts.card_fee_pct ?? 4.2)).replace(".", ",")} className="input" /></label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="installments_enabled" defaultChecked={!!ts.installments_enabled} /> Permitir parcelamento (hoje oculto)</label>
+          <label className="block"><span className="label">Taxa por parcela (opcional)</span><input name="card_fee_table" defaultValue={Object.entries((ts.card_fee_table || {}) as Record<string, number>).map(([n, v]) => `${n}=${String(v).replace(".", ",")}`).join("; ")} className="input" placeholder="2=6,1; 3=7,3" /><span className="mt-1 block text-xs text-neutral-500">Uma parcela por vez, no formato número=taxa. O cartão só aparece para o aluno se estiver ligado acima.</span></label>
+        </div>
+        <div className="flex justify-end"><SubmitButton>Salvar pagamentos e loja</SubmitButton></div>
+      </form>
 
       <div className="card mt-5 space-y-3 p-5 sm:p-6">
         <h3 className="card-title"><Smartphone size={18} className="text-gold" /> Link do app para os alunos</h3>
