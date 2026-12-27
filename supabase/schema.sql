@@ -500,3 +500,25 @@ alter table public.workout_plans add column if not exists workout_days text[] no
 alter table public.workout_plan_items add column if not exists workout_no integer not null default 1 check (workout_no between 1 and 10);
 alter table public.workout_sessions add column if not exists workout_no integer;
 create index if not exists workout_sessions_plan_idx on public.workout_sessions(plan_id, completed_at);
+
+-- ---------------------------------------------------------------------
+-- Avaliação postural (fotos e movimentos lidos pela câmera; só o admin vê)
+-- ---------------------------------------------------------------------
+create table if not exists public.posture_assessments (
+ id uuid primary key default gen_random_uuid(),
+ admin_id uuid not null references auth.users(id) on delete cascade,
+ student_id uuid not null references public.students(id) on delete cascade,
+ assessed_at date not null default current_date,
+ kind text not null check (kind in ('frente','lado','costas','agachamento_frente','agachamento_lado')),
+ consent boolean not null default false,
+ image_path text not null,
+ landmarks jsonb not null default '[]',
+ metrics jsonb not null default '[]',
+ analysis text,
+ created_at timestamptz default now()
+);
+create index if not exists posture_assessments_student_idx on public.posture_assessments(student_id, assessed_at desc);
+alter table public.posture_assessments enable row level security;
+drop policy if exists "admin manages posture" on public.posture_assessments;
+create policy "admin manages posture" on public.posture_assessments for all
+ using (admin_id = (select auth.uid())) with check (admin_id = (select auth.uid()) and public.owns_student(student_id));

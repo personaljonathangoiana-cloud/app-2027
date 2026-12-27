@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ClipboardList, Plus, Trash2 } from "lucide-react";
+import { ClipboardList, Plus, ScanLine, Trash2 } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { Avatar, EmptyState, PageHeader } from "@/components/ui";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -26,7 +26,7 @@ export default async function AssessmentsPage({ searchParams }: { searchParams: 
     const list = rows<Assessment>(data);
     return (
       <div className="animate-in">
-        <PageHeader title="Avaliações" subtitle="Peso, medidas, % de gordura e fotos de evolução." actions={<Link href="/admin/avaliacoes/nova" className="btn-gold"><Plus size={17} /> Nova avaliação</Link>} />
+        <PageHeader title="Avaliações" subtitle="Peso, medidas, % de gordura e fotos de evolução." actions={<><Link href="/admin/avaliacoes/postural" className="btn-outline"><ScanLine size={17} /> Avaliação postural</Link><Link href="/admin/avaliacoes/nova" className="btn-gold"><Plus size={17} /> Nova avaliação</Link></>} />
         <StudentPicker students={students} />
         <div className="card overflow-hidden">
           {list.length === 0 ? <EmptyState Icon={ClipboardList} title="Nenhuma avaliação registrada" text="Registre a primeira avaliação para acompanhar a evolução dos alunos." /> : (
@@ -62,7 +62,7 @@ export default async function AssessmentsPage({ searchParams }: { searchParams: 
 
   return (
     <div className="animate-in">
-      <PageHeader title={`Avaliações — ${name}`} back="/admin/avaliacoes" actions={<Link href={`/admin/avaliacoes/nova?aluno=${aluno}`} className="btn-gold"><Plus size={17} /> Nova avaliação</Link>} />
+      <PageHeader title={`Avaliações — ${name}`} back="/admin/avaliacoes" actions={<><Link href={`/admin/avaliacoes/postural?aluno=${aluno}`} className="btn-outline"><ScanLine size={17} /> Avaliação postural</Link><Link href={`/admin/avaliacoes/nova?aluno=${aluno}`} className="btn-gold"><Plus size={17} /> Nova avaliação</Link></>} />
       <StudentPicker students={students} current={aluno} />
       {list.length === 0 ? <div className="card"><EmptyState Icon={ClipboardList} title="Sem avaliações para este aluno" /></div> : (
         <div className="space-y-4">
