@@ -206,20 +206,27 @@ async function feeNotices(supabase: Db, adminId: string, studentId: string) {
     if (bal.hasPackages && cfg.fee && bal.used === bal.credits)
       await notifyStudents(adminId, [studentId], { title: "Seu pacote está completo", body: "Obrigado pela confiança e pela dedicação. A renovação já está disponível no app.", kind: "vencimento", url: "/aluno/inicio", ref: `renov-pop-${studentId}-${bal.credits}-${todayISO()}` });
 
+    // 1b) novo pacote já pago: aviso na primeira aula dele
+    if (cfg.fee && bal.hasPackages) {
+      const { data: lastPaid } = await supabase.from("payments").select("classes").eq("student_id", studentId).eq("status", "paid").gt("classes", 0).order("paid_at", { ascending: false, nullsFirst: false }).limit(1).maybeSingle();
+      const L = Number((lastPaid as { classes: number } | null)?.classes || 0);
+      if (L > 0 && bal.credits > L && bal.used === bal.credits - L + 1)
+        await notifyStudents(adminId, [studentId], { title: "Novo pacote iniciado", body: `Aula 1 de ${L}. Bom treino!`, kind: "aviso", url: "/aluno/inicio", ref: `pack-start-${studentId}-${bal.credits}` });
+    }
+
     // 2) atraso: uma única vez — primeira aula além do pacote sem novo pagamento, ou aula após vencimento em aberto
-    if (cfg.overdue && bal.hasPackages && bal.used === bal.credits + 1)
-      {
+    if (cfg.overdue && bal.hasPackages && bal.used === bal.credits + 1) {
+      // 1ª aula depois do pacote: só avisa se já existe uma cobrança de novo pacote em aberto (sem cobrança lançada, o aluno não recebe pop-up; o personal já tem o alerta)
       const { count: pendCount } = await supabase.from("payments").select("id", { count: "exact", head: true }).eq("student_id", studentId).gt("classes", 0).in("status", ["pending", "overdue"]);
-      await notifyStudents(adminId, [studentId], pendCount
-        ? { title: "Novo pacote aguardando pagamento", body: "Seu novo pacote de aulas está aguardando o pagamento. Você segue treinando normalmente.", kind: "vencimento", url: "/aluno/inicio" }
-        : { title: "Pacote encerrado", body: "Seu pacote de aulas terminou. O pagamento do próximo pacote está disponível no app.", kind: "vencimento", url: "/aluno/inicio" });
+      if (pendCount)
+        await notifyStudents(adminId, [studentId], { title: "Renovação disponível", body: "Seu pacote está disponível para renovação no app.", kind: "vencimento", url: "/aluno/inicio" });
     }
     else if (cfg.overdue) {
       const { data: late } = await supabase.from("payments").select("id, due_at").eq("student_id", studentId).in("status", ["pending", "overdue"]).is("overdue_notified_at", null).lt("due_at", todayISO()).order("due_at", { ascending: false });
       const list = (late || []) as { id: string; due_at: string }[];
       if (list.length) {
         const [y, m, d] = list[0].due_at.split("-");
-        await notifyStudents(adminId, [studentId], { title: "Renovação disponível", body: `Há uma mensalidade com vencimento em ${d}/${m} sem pagamento registrado.`, kind: "vencimento", url: "/aluno/inicio" });
+        await notifyStudents(adminId, [studentId], { title: "Renovação disponível", body: "Seu pacote terminou e a renovação já está disponível no app.", kind: "vencimento", url: "/aluno/inicio" });
         await supabase.from("payments").update({ overdue_notified_at: new Date().toISOString() }).in("id", list.map(p => p.id));
         void y;
       }
