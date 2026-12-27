@@ -2,7 +2,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Copy, QrCode, X } from "lucide-react";
-import { startRenewalPayment } from "@/app/aluno/actions";
+import { startPaymentPix, startRenewalPayment } from "@/app/aluno/actions";
 import PixPanel from "@/components/pix-panel";
 import ClassReportButton from "@/components/class-report";
 import type { ClassReport } from "@/lib/class-report";
@@ -10,7 +10,7 @@ import type { ClassReport } from "@/lib/class-report";
 type Mp = { refId: string; qr: string; qrB64: string | null };
 
 /** Cartão "Renovar pacote": Pix automático (Mercado Pago, com baixa sozinha) ou, se indisponível, o Pix copia e cola do personal. */
-export default function RenewPackage({ code, amountLabel, classes, qrUrl, auto, mp, report }: { code: string; amountLabel: string; classes: number | null; qrUrl: string | null; auto: boolean; mp: Mp | null; left?: number; report?: ClassReport | null }) {
+export default function RenewPackage({ code, amountLabel, classes, qrUrl, auto, mp, report, title = "Renovar pacote", sub, payId }: { code: string; amountLabel: string; classes: number | null; qrUrl: string | null; auto: boolean; mp: Mp | null; left?: number; report?: ClassReport | null; title?: string; sub?: string; payId?: string }) {
   const router = useRouter();
   const [pending, start] = useTransition(), [err, setErr] = useState(""), [pix, setPix] = useState<Mp | null>(mp), [view, setView] = useState<"pix" | "qr">("pix");
   const [copied, setCopied] = useState(false), [qrOpen, setQrOpen] = useState(false);
@@ -24,7 +24,7 @@ export default function RenewPackage({ code, amountLabel, classes, qrUrl, auto, 
     if (pix) return;
     start(async () => {
       setErr("");
-      const r = await startRenewalPayment().catch(() => ({ ok: false, pix: undefined }));
+      const r = await (payId ? startPaymentPix(payId) : startRenewalPayment()).catch(() => ({ ok: false, pix: undefined }));
       if (r.ok && r.pix) setPix(r.pix); else setErr("Não foi possível gerar o Pix agora. Use o Pix copia e cola ou o QR code do personal.");
     });
   }
@@ -33,8 +33,8 @@ export default function RenewPackage({ code, amountLabel, classes, qrUrl, auto, 
     <section className="space-y-3">
       <div className="flex items-center justify-between gap-3 rounded-2xl border border-gold/35 bg-[#1a150b] p-3 pl-4">
         <div className="min-w-0">
-          <p className="flex items-center gap-2 text-[15px] font-semibold"><QrCode size={18} className="shrink-0 text-gold" /> Renovar pacote</p>
-          <p className="gold-text mt-0.5 text-sm">{amountLabel}{classes ? ` · ${classes} aulas` : ""}</p>
+          <p className="flex items-center gap-2 text-[15px] font-semibold"><QrCode size={18} className="shrink-0 text-gold" /> {title}</p>
+          <p className="gold-text mt-0.5 text-sm">{amountLabel}{classes ? ` · ${classes} aulas` : ""}{sub ? ` · ${sub}` : ""}</p>
         </div>
         <div className="flex shrink-0 gap-2">
           {auto && !err ? (

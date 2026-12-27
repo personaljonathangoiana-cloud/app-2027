@@ -87,6 +87,22 @@ export default async function StudentHome({ searchParams }: { searchParams: Prom
     const code = cfg?.pix_key && amount > 0 ? pixPayload({ key: cfg.pix_key, name: cfg.pix_name || trainer.display_name || "Personal", city: cfg.pix_city || "Sao Paulo", amount }) : "";
     if (amount > 0) renew = { code, amountLabel: money(amount, true), classes: rowClasses, qrUrl: cfg?.pix_qr_url ?? null, auto: mpEnabled(), mp: live ? { refId: `pay-${live.id}`, qr: live.mp_qr as string, qrB64: live.mp_qr_b64 } : null };
   }
+  // cobranças em aberto lançadas pelo personal (avulsas, mensalidade...): o aviso "Ver agora" cai aqui com Pix e QR code
+  type OpenPay = { id: string; amount: number | string; classes: number | null; due_at: string | null; mp_qr: string | null; mp_qr_b64: string | null; mp_expires_at: string | null };
+  const [{ data: openAll }, { data: payCfg }] = await Promise.all([
+    db.from("payments").select("id, amount, classes, due_at, mp_qr, mp_qr_b64, mp_expires_at").eq("student_id", ctx.student.id).in("status", ["pending", "overdue"]).gt("amount", 0).order("due_at", { ascending: true }).limit(5),
+    db.from("trainer_settings").select("pix_key, pix_name, pix_city, pix_qr_url").eq("admin_id", ctx.adminId).maybeSingle()
+  ]);
+  const pcfg = payCfg as { pix_key: string | null; pix_name: string | null; pix_city: string | null; pix_qr_url: string | null } | null;
+  const otherPays = ((openAll || []) as OpenPay[]).filter(o => !(renew && (o.classes ?? 0) > 0)).map(o => {
+    const amount = Number(o.amount);
+    const live = o.mp_qr && o.mp_expires_at && new Date(o.mp_expires_at).getTime() > Date.now() + 60_000;
+    return {
+      id: o.id, amountLabel: money(amount, true), classes: o.classes, sub: o.due_at ? `vence em ${fmtDate(o.due_at)}` : undefined,
+      code: pcfg?.pix_key ? pixPayload({ key: pcfg.pix_key, name: pcfg.pix_name || trainer.display_name || "Personal", city: pcfg.pix_city || "Sao Paulo", amount }) : "",
+      mp: live ? { refId: `pay-${o.id}`, qr: o.mp_qr as string, qrB64: o.mp_qr_b64 } : null
+    };
+  });
   // promoções vigentes para este aluno
   const today0 = todayISO();
   const [{ data: promoData }, { data: claimData }] = await Promise.all([
@@ -130,6 +146,7 @@ export default async function StudentHome({ searchParams }: { searchParams: Prom
 
         {paidRenewal && <section className="rounded-2xl border border-gold/40 bg-gold/10 p-4 text-sm"><p className="font-semibold text-gold-light">Pagamento confirmado!</p><p className="mt-1 text-neutral-300">Obrigado! Suas aulas já estão liberadas.</p></section>}
         {renew && <RenewPackage code={renew.code} amountLabel={renew.amountLabel} classes={renew.classes} qrUrl={renew.qrUrl} auto={renew.auto} mp={renew.mp} left={left} report={report} />}
+        {otherPays.map(o => <RenewPackage key={o.id} title="Pagamento" sub={o.sub} payId={o.id} code={o.code} amountLabel={o.amountLabel} classes={o.classes} qrUrl={pcfg?.pix_qr_url ?? null} auto={mpEnabled()} mp={o.mp} />)}
 
         {/* plano de aulas: anel + números */}
         <Link href="/aluno/agenda" className="card flex items-center gap-4 p-4">

@@ -216,6 +216,21 @@ export async function startRenewalPayment(): Promise<{ ok: boolean; pix?: { refI
   return { ok: true, pix: { refId: pix.refId, qr: pix.qr, qrB64: pix.qrB64 } };
 }
 
+/** Gera o Pix de uma cobrança em aberto do próprio aluno (cobrança avulsa lançada pelo personal, mensalidade etc.). */
+export async function startPaymentPix(paymentId: string): Promise<{ ok: boolean; pix?: { refId: string; qr: string; qrB64: string | null } }> {
+  const ctx = await requireStudent();
+  if (!isUuid(paymentId)) return { ok: false };
+  const db = createServiceClient();
+  const { data } = await db.from("payments").select("id, amount, classes, mp_qr, mp_qr_b64, mp_expires_at").eq("id", paymentId).eq("student_id", ctx.student.id).in("status", ["pending", "overdue"]).maybeSingle();
+  const p = data as { id: string; amount: number | string; classes: number | null; mp_qr: string | null; mp_qr_b64: string | null; mp_expires_at: string | null } | null;
+  if (!p || Number(p.amount) <= 0) return { ok: false };
+  if (p.mp_qr && p.mp_expires_at && new Date(p.mp_expires_at).getTime() > Date.now() + 60_000) return { ok: true, pix: { refId: `pay-${p.id}`, qr: p.mp_qr, qrB64: p.mp_qr_b64 } };
+  const pix = await createPixFor({ kind: "pay", id: p.id, amount: Number(p.amount), description: p.classes ? `Pacote de aulas (${p.classes} aulas)` : "Pagamento", name: ctx.student.full_name });
+  if (!pix) return { ok: false };
+  revalidatePath("/aluno/inicio"); revalidatePath("/admin");
+  return { ok: true, pix: { refId: pix.refId, qr: pix.qr, qrB64: pix.qrB64 } };
+}
+
 /** O aluno avisa o personal que fez o Pix da renovação (a confirmação do pagamento continua sendo do personal). */
 export async function notifyPixPaid(amountLabel: string) {
   const ctx = await requireStudent();
