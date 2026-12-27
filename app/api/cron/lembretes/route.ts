@@ -40,7 +40,7 @@ export async function GET(request: Request) {
       const createdMs = a.created_at ? new Date(a.created_at).getTime() : 0;
       const justBooked = createdMs > startMs - 60 * 60_000; // agendada de última hora: o aluno já foi avisado agora
       if ((await cfgOf(a.admin_id)).remind1 && !justBooked)
-        sent += await notifyStudents(a.admin_id, [a.student_id], { title: "⏰ Lembrete de aula", body: `Sua aula começa às ${hhmm(a.starts_at)}. Agora é hora de se hidratar e comer algo leve.`, kind: "lembrete", url: "/aluno/inicio", ref: `r1-${a.id}-${a.starts_at}` });
+        sent += await notifyStudents(a.admin_id, [a.student_id], { title: "⏰ Lembrete de aula", body: `Sua aula começa às ${hhmm(a.starts_at)}${a.location ? ` · ${a.location}` : ""}. Agora é hora de se hidratar e comer algo leve.`, kind: "lembrete", url: "/aluno/inicio", ref: `r1-${a.id}-${a.starts_at}` });
       await db.from("appointments").update({ reminder_sent_at: now.toISOString() }).eq("id", a.id);
     }
   }

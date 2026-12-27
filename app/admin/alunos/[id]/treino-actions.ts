@@ -143,7 +143,7 @@ export async function checkInStudent(studentId: string, isTrial = false, extra =
     if (ex && !extra) return { ok: true, id: ex.id, at: ex.checked_in_at, already: true };
     const { data: created, error } = await supabase.from("student_checkins").insert({ student_id: studentId, admin_id: user.id, is_trial: !!isTrial }).select("id, checked_in_at").single();
     if (error || !created) return { ok: false, error: "Não foi possível registrar o check-in agora. Tente novamente." };
-    if ((await getAutoSettings(user.id)).checkin)
+    if (!extra && (await getAutoSettings(user.id)).checkin)
       await notifyStudents(user.id, [studentId], { title: "✅ Check-in confirmado!", body: isTrial ? "Sua aula experimental foi registrada. Bom treino!" : "Sua aula de hoje foi registrada. Bom treino!", kind: "checkin", url: "/aluno/inicio" });
     await referralNotice(supabase, user.id, studentId); // indicação: primeira aula do amigo
     if (!isTrial) await retroNotice(supabase, user.id, studentId); // 1º: retrospectiva (aula 10, 20, 30…)
@@ -189,8 +189,8 @@ async function retroNotice(supabase: Db, adminId: string, studentId: string) {
   try {
     const { count } = await supabase.from("student_checkins").select("id", { count: "exact", head: true }).eq("student_id", studentId).eq("is_trial", false);
     const n = count || 0;
-    if (n === 10) // só para o aluno novo que completa as primeiras 10 aulas
-      await notifyStudents(adminId, [studentId], { title: `Aula ${n} concluída! 🏆`, body: `Você completou suas primeiras 10 aulas. Sua retrospectiva está pronta, toque em "Ver agora" para assistir. Ela aparece só uma vez.`, kind: "aviso", url: "/aluno/inicio?retro=1", ref: `retro-${studentId}-${n / 10}` });
+    if (n > 0 && n % 10 === 0)
+      await notifyStudents(adminId, [studentId], { title: `Aula ${n} concluída! 🏆`, body: `Você completou ${n === 10 ? "suas primeiras 10 aulas" : "mais 10 aulas"}. Sua retrospectiva está pronta, toque em "Ver agora" para assistir. Ela aparece só uma vez.`, kind: "aviso", url: "/aluno/inicio?retro=1", ref: `retro-${studentId}-${n / 10}` });
   } catch { /* opcional */ }
 }
 
@@ -219,7 +219,7 @@ async function feeNotices(supabase: Db, adminId: string, studentId: string) {
       const list = (late || []) as { id: string; due_at: string }[];
       if (list.length) {
         const [y, m, d] = list[0].due_at.split("-");
-        await notifyStudents(adminId, [studentId], { title: "Mensalidade em aberto", body: `Há uma mensalidade com vencimento em ${d}/${m} sem pagamento registrado.`, kind: "vencimento", url: "/aluno/inicio" });
+        await notifyStudents(adminId, [studentId], { title: "Renovação disponível", body: `Há uma mensalidade com vencimento em ${d}/${m} sem pagamento registrado.`, kind: "vencimento", url: "/aluno/inicio" });
         await supabase.from("payments").update({ overdue_notified_at: new Date().toISOString() }).in("id", list.map(p => p.id));
         void y;
       }
