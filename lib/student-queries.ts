@@ -2,43 +2,36 @@ import "server-only";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { fmtDate } from "@/lib/format";
 import { rows } from "@/lib/types";
-import { currentWeek, itemsForWeek } from "@/lib/plan-weeks";
+import { nextWorkout, planWorkouts, workoutDay, workoutFullTitle, workoutKey, workoutLetter, workoutNumbers, workoutTitle, type WorkoutsPlan } from "@/lib/plan-workouts";
+import { doneWorkouts } from "@/lib/workout-sequence";
 import type { StudentPlan } from "@/components/student-plan-list";
 
+type PlanRow = WorkoutsPlan & { focus: string | null; workout_plan_items: { workout_no: number | null }[] };
+
+/** Todos os treinos do aluno (A, B, C... de cada ficha ativa), marcando qual é o próximo da sequência. */
 export async function getStudentPlans(studentId: string) {
   const db = createServiceClient();
-  const [{ data: plans }, { data: sessions }] = await Promise.all([
-    db.from("workout_plans").select("id, name, focus, weekday, weeks, starts_on, created_at, workout_plan_items(week)").eq("student_id", studentId).eq("active", true).order("sort_order").order("name"),
-    db.from("workout_sessions").select("plan_id, completed_at").eq("student_id", studentId).order("completed_at", { ascending: false }).limit(60)
-  ]);
-  const lastDone = new Map<string, string>();
-  for (const s of rows<{ plan_id: string | null; completed_at: string }>(sessions)) {
-    if (s.plan_id && !lastDone.has(s.plan_id)) lastDone.set(s.plan_id, fmtDate(s.completed_at, { weekday: "short", day: "2-digit", month: "2-digit" }));
-  }
-  const withCount = rows<StudentPlan & { weeks?: number | null; starts_on?: string | null; created_at?: string | null; workout_plan_items: { week: number | null }[] }>(plans).map(p => ({
-    ...p, workout_plan_items: [{ count: itemsForWeek(p.workout_plan_items as { week: number | null }[], currentWeek(p)).length }]
-  }));
-  return { plans: withCount as unknown as StudentPlan[], lastDone };
+  const { data } = await db.from("workout_plans").select("id, name, focus, weekday, workouts, workout_names, workout_days, workout_plan_items(workout_no)")
+    .eq("student_id", studentId).eq("active", true).order("sort_order").order("name");
+  const plans = rows<PlanRow>(data);
+  const done = await doneWorkouts(db, studentId, plans.map(p => p.id));
+  const last = new Map(done.map(d => [d.key, d.at]));
+  const list: StudentPlan[] = plans.flatMap(p => workoutNumbers(p).map(no => {
+    const key = workoutKey(p.id, no), at = last.get(key), multi = planWorkouts(p) > 1;
+    return {
+      key, planId: p.id, workoutNo: no, letter: multi ? workoutLetter(no) : p.name.replace(/^treino\s*/i, "").slice(0, 1).toUpperCase() || "T",
+      name: multi ? workoutTitle(p, no) : p.name, planName: multi ? p.name : null, fullName: workoutFullTitle(p, no), focus: p.focus, day: workoutDay(p, no) || null,
+      count: (p.workout_plan_items || []).filter(i => (i.workout_no || 1) === no).length,
+      lastDone: at ? fmtDate(at, { weekday: "short", day: "2-digit", month: "2-digit" }) : null, next: false
+    };
+  })).filter(w => w.count > 0);
+  const next = nextWorkout(list.map(w => w.key), done.map(d => d.key));
+  return list.map(w => ({ ...w, next: w.key === next }));
 }
 
-const WD = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
-const plain = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-
-/** Treino do dia do aluno: a ficha marcada para o dia da semana de hoje; senão, a que está há mais tempo sem treinar (igual à tela "Começar treino"). */
+/** Treino do dia: o próximo da sequência (igual à tela "Começar treino"). */
 export async function getTodayPlan(studentId: string) {
-  const db = createServiceClient();
-  const [{ data: plans }, { data: done }] = await Promise.all([
-    db.from("workout_plans").select("id, name, focus, weekday, weeks, starts_on, created_at, workout_plan_items(week)").eq("student_id", studentId).eq("active", true).order("sort_order").order("name"),
-    db.from("workout_sessions").select("plan_id, completed_at").eq("student_id", studentId).not("plan_id", "is", null).order("completed_at", { ascending: false }).limit(60)
-  ]);
-  const list = rows<{ id: string; name: string; focus: string | null; weekday: string | null; weeks: number | null; starts_on: string | null; created_at: string | null; workout_plan_items: { week: number | null }[] }>(plans)
-    .map(p => ({ ...p, count: itemsForWeek(p.workout_plan_items || [], currentWeek(p)).length }))
-    .filter(p => p.count > 0);
-  if (!list.length) return null;
-  const last = new Map<string, number>();
-  for (const s of rows<{ plan_id: string; completed_at: string }>(done)) if (!last.has(s.plan_id)) last.set(s.plan_id, new Date(s.completed_at).getTime());
-  const todayName = WD[new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" })).getDay()];
-  const byDay = list.find(p => p.weekday && plain(p.weekday).includes(plain(todayName).slice(0, 3)));
-  const pick = byDay || [...list].sort((a, b) => (last.get(a.id) || 0) - (last.get(b.id) || 0))[0];
-  return { id: pick.id, name: pick.name, focus: pick.focus, count: pick.count, reason: (byDay ? "weekday" : "rotation") as "weekday" | "rotation" };
+  const list = await getStudentPlans(studentId);
+  const pick = list.find(w => w.next);
+  return pick ? { id: pick.planId, workoutNo: pick.workoutNo, name: pick.planName ? pick.name : pick.fullName, focus: pick.focus, count: pick.count } : null;
 }

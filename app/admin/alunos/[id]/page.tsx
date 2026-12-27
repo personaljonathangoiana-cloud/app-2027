@@ -8,6 +8,7 @@ import AccessCodePanel from "@/components/access-code-panel";
 import { endSessions, generateCode, revokeAccess } from "../actions";
 import { isUuid } from "@/lib/forms";
 import StartWorkout from "@/components/start-workout";
+import { workoutsLabel } from "@/lib/plan-workouts";
 import { buildStartPlans, getTodayCheckin } from "@/lib/start-workout-data";
 import { setClassAdjust, giveBadge, removeBadge } from "./treino-actions";
 import { createPayment } from "@/app/admin/financeiro/actions";
@@ -110,7 +111,7 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
                 {plans.map(p => (
                   <Link key={p.id} href={`/admin/treinos/fichas/${p.id}`} className="rounded-xl border border-neutral-800 bg-black/40 p-4 transition hover:border-gold/40">
                     <div className="flex items-center justify-between"><p className="font-semibold">{p.name}</p>{p.active ? <span className="badge-green">Ativa</span> : <span className="badge-gray">Inativa</span>}</div>
-                    <p className="mt-1 text-xs text-neutral-400">{focusLabel(p.focus)}{p.weekday ? ` · ${p.weekday}` : ""}</p>
+                    <p className="mt-1 text-xs text-neutral-400">{focusLabel(p.focus)} · {workoutsLabel(p)}</p>
                   </Link>
                 ))}
               </div>

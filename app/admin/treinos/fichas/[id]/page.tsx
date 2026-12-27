@@ -10,17 +10,18 @@ import ExercisePicker from "@/components/exercise-picker";
 import { CONTRACTION_OPTIONS } from "@/lib/contraction";
 import { ItemVideoToggle } from "@/components/exercise-video-view";
 import { ConfirmButton, SubmitButton } from "@/components/confirm-button";
-import { addPlanItem, personalizeWeek, resetWeek, deletePlan, duplicatePlan, movePlanItem, publishPlan, removePlanItem, resetItemMuscles, updateItemMuscles, updatePlan, updatePlanItem } from "../../actions";
+import { addPlanItem, copyWorkout, updateWorkoutInfo, deletePlan, duplicatePlan, movePlanItem, publishPlan, removePlanItem, resetItemMuscles, updateItemMuscles, updatePlan, updatePlanItem } from "../../actions";
 import { isUuid } from "@/lib/forms";
 import { effectiveMuscles, muscleLabel } from "@/lib/muscles";
-import { currentWeek, hasOwnWeek, planWeeks } from "@/lib/plan-weeks";
+import { validWorkout, workoutDay, workoutLetter, workoutName, workoutNumbers } from "@/lib/plan-workouts";
+import { WEEKDAYS } from "@/lib/format";
 import { row, rows, type Exercise, type PlanItem, type WorkoutPlan } from "@/lib/types";
 
 export const metadata = { title: "Editar ficha" };
 
-export default async function PlanEditor({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ semana?: string }> }) {
+export default async function PlanEditor({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ treino?: string }> }) {
   const { id } = await params;
-  const { semana } = await searchParams;
+  const { treino } = await searchParams;
   if (!isUuid(id)) notFound();
   const { supabase, user } = await requireAdmin();
   const { data } = await supabase.from("workout_plans").select("*, students(full_name)").eq("id", id).maybeSingle();
@@ -32,12 +33,12 @@ export default async function PlanEditor({ params, searchParams }: { params: Pro
     supabase.from("students").select("id, full_name").eq("status", "active").order("full_name")
   ]);
   const allItems = rows<PlanItem>(itemsRes.data);
-  const nWeeks = planWeeks(plan), nowWeek = currentWeek(plan);
-  const sw = Number(semana);
-  const viewWeek = nWeeks > 1 && Number.isInteger(sw) && sw >= 1 && sw <= nWeeks ? sw : 0; // 0 = base (todas as semanas)
-  const own = viewWeek > 0 && hasOwnWeek(allItems, viewWeek);
-  const baseItems = allItems.filter(i => i.week == null);
-  const items = viewWeek === 0 ? baseItems : own ? allItems.filter(i => i.week === viewWeek) : [];
+  const numbers = workoutNumbers(plan), multi = numbers.length > 1;
+  const no = validWorkout(plan, treino) || 1; // treino aberto na tela (1 = A)
+  const letter = workoutLetter(no);
+  const countOf = (n: number) => allItems.filter(i => (i.workout_no || 1) === n).length;
+  const items = allItems.filter(i => (i.workout_no || 1) === no);
+  const sources = numbers.filter(n => n !== no && countOf(n) > 0);
   const exercises = rows<Pick<Exercise, "id" | "name" | "category" | "primary_muscles" | "secondary_muscles" | "stabilizer_muscles" | "video_path" | "video_url">>(exRes.data);
   const students = rows<{ id: string; full_name: string }>(stRes.data).filter(s => s.id !== plan.student_id);
 
@@ -62,35 +63,39 @@ export default async function PlanEditor({ params, searchParams }: { params: Pro
         <p className="-mt-2 mb-3 text-xs text-neutral-500">Publicada em {new Date(plan.published_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}</p>
       )}
 
-      {nWeeks > 1 && (
-        <div className="mb-4 space-y-2">
-          <div className="flex flex-wrap gap-2">
-            <Link href={`/admin/treinos/fichas/${id}`} className={`rounded-full border px-3.5 py-1.5 text-sm font-semibold ${viewWeek === 0 ? "border-gold bg-gold/15 text-gold-soft" : "border-neutral-700 text-neutral-300"}`}>Todas as semanas</Link>
-            {Array.from({ length: nWeeks }, (_, k) => k + 1).map(w => (
-              <Link key={w} href={`/admin/treinos/fichas/${id}?semana=${w}`} className={`rounded-full border px-3.5 py-1.5 text-sm font-semibold ${viewWeek === w ? "border-gold bg-gold/15 text-gold-soft" : "border-neutral-700 text-neutral-300"}`}>
-                S{w}{hasOwnWeek(allItems, w) ? " ✎" : ""}{w === nowWeek ? " · atual" : ""}
-              </Link>
-            ))}
-          </div>
-          <p className="text-xs text-neutral-500">
-            {viewWeek === 0 ? "Esta é a ficha base: vale para todas as semanas, exceto as que você personalizar (marcadas com ✎)." : own ? `Semana ${viewWeek} personalizada: o que você mudar aqui vale só para esta semana.` : `Semana ${viewWeek} está igual à ficha base.`}
-          </p>
-          {viewWeek > 0 && own && (
-            <form action={resetWeek.bind(null, id, viewWeek)}><ConfirmButton className="btn-ghost btn-sm" message={`Voltar a semana ${viewWeek} a ser igual à ficha base? As mudanças só dela serão apagadas.`}>Voltar a ser igual à base</ConfirmButton></form>
-          )}
-        </div>
-      )}
+      <div className="mb-4 space-y-3">
+        {multi && (
+          <>
+            <div className="flex flex-wrap gap-2">
+              {numbers.map(n => (
+                <Link key={n} href={`/admin/treinos/fichas/${id}?treino=${n}`} className={`rounded-full border px-4 py-2 text-sm font-semibold ${no === n ? "border-gold bg-gold/15 text-gold-soft" : "border-neutral-700 text-neutral-300"}`}>
+                  Treino {workoutLetter(n)} <span className={countOf(n) ? "text-xs font-normal opacity-70" : "text-xs font-normal text-amber-400"}>{countOf(n) || "vazio"}</span>
+                </Link>
+              ))}
+            </div>
+            <p className="text-xs text-neutral-500">Monte cada treino uma vez. O aluno segue a sequência {numbers.map(workoutLetter).join(" → ")} e volta para o A. Treino vazio não aparece para ele.</p>
+          </>
+        )}
+        <form key={`info-${no}`} action={updateWorkoutInfo.bind(null, id, no)} className="card grid items-end gap-3 p-4 sm:grid-cols-[1fr_1fr_auto]">
+          <label className="block"><span className="label">Nome do Treino {letter} (opcional)</span><input name="workout_name" maxLength={60} defaultValue={workoutName(plan, no)} className="input" placeholder="Ex.: Peito e tríceps" /></label>
+          <label className="block"><span className="label">Dia de referência (opcional)</span><input name="workout_day" list="weekdays" maxLength={60} defaultValue={workoutDay(plan, no)} className="input" placeholder="Ex.: Segunda" /><datalist id="weekdays">{WEEKDAYS.map(d => <option key={d} value={d} />)}</datalist></label>
+          <SubmitButton className="btn-ghost" pendingText="Salvando...">Salvar</SubmitButton>
+        </form>
+      </div>
 
       <div className="grid gap-5 xl:grid-cols-[1fr_380px]">
         <div className="space-y-3">
-          {viewWeek > 0 && !own && (
-            <div className="card space-y-3 p-5">
-              <p className="text-sm text-neutral-300">A semana {viewWeek} usa os mesmos {baseItems.length} {baseItems.length === 1 ? "exercício" : "exercícios"} da ficha base. Para mudar algo só nela (carga, séries, trocar exercício), personalize a semana: ela começa como cópia da base.</p>
-              <ul className="space-y-1 text-sm text-neutral-400">{baseItems.map((b, n) => <li key={b.id}>{n + 1}. {b.exercises?.name || "Exercício"} · {b.sets ?? "-"}x {b.reps ?? "-"}{b.suggested_load ? ` · ${b.suggested_load}` : ""}</li>)}</ul>
-              <form action={personalizeWeek.bind(null, id, viewWeek)}><SubmitButton className="btn-gold" pendingText="Criando...">Personalizar semana {viewWeek}</SubmitButton></form>
+          {items.length === 0 && (
+            <div className="card space-y-4 p-6 text-center text-sm text-neutral-400">
+              <p>{multi ? `O Treino ${letter} ainda está vazio. Adicione os exercícios abaixo.` : "Nenhum exercício ainda. Adicione o primeiro abaixo."}</p>
+              {sources.length > 0 && (
+                <form action={copyWorkout.bind(null, id, no)} className="flex flex-wrap items-center justify-center gap-2">
+                  <select name="from" defaultValue={sources[0]} aria-label="Copiar de" className="input !w-auto">{sources.map(n => <option key={n} value={n}>Treino {workoutLetter(n)}</option>)}</select>
+                  <SubmitButton className="btn-ghost" pendingText="Copiando...">Começar como cópia</SubmitButton>
+                </form>
+              )}
             </div>
           )}
-          {items.length === 0 && !(viewWeek > 0 && !own) && <div className="card p-8 text-center text-sm text-neutral-400">{viewWeek === 0 ? "Nenhum exercício ainda. Adicione o primeiro abaixo." : "Esta semana está sem exercícios. Adicione abaixo."}</div>}
           {items.map((it, idx) => (
             <div key={it.id} className="card p-4 sm:p-5">
               <div className="mb-3 flex items-start gap-3">
@@ -114,9 +119,9 @@ export default async function PlanEditor({ params, searchParams }: { params: Pro
             </div>
           ))}
 
-          {!(viewWeek > 0 && !own) && <form id="adicionar" action={addPlanItem.bind(null, id)} className="card card-glow scroll-mt-24 space-y-4 p-5">
-            <input type="hidden" name="week" value={viewWeek || ""} />
-            <h3 className="card-title"><Plus size={18} className="text-gold" /> Adicionar exercício</h3>
+          <form id="adicionar" action={addPlanItem.bind(null, id)} className="card card-glow scroll-mt-24 space-y-4 p-5">
+            <input type="hidden" name="workout_no" value={no} />
+            <h3 className="card-title"><Plus size={18} className="text-gold" /> Adicionar exercício{multi ? ` ao Treino ${letter}` : ""}</h3>
             {exercises.length === 0 ? (
               <p className="text-sm text-neutral-400">Sua biblioteca está vazia. <Link className="text-gold-soft" href="/admin/treinos/exercicios">Cadastre exercícios</Link> primeiro.</p>
             ) : (
@@ -126,12 +131,12 @@ export default async function PlanEditor({ params, searchParams }: { params: Pro
                 </ExercisePicker>
               </>
             )}
-          </form>}
+          </form>
         </div>
 
         <div className="space-y-4">
           <div className="card p-5">
-            <h3 className="card-title mb-3">Músculos trabalhados na ficha</h3>
+            <h3 className="card-title mb-3">Músculos trabalhados {multi ? `no Treino ${letter}` : "na ficha"}</h3>
             <MuscleMap primary={primary} secondary={secondary} stabilizer={stabilizer} showLegend />
           </div>
           <form action={updatePlan.bind(null, id)} className="card space-y-4 p-5">

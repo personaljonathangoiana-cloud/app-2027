@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { currentWeek, hasOwnWeek, itemsForWeek, planWeeks } from "@/lib/plan-weeks";
+import { nextWorkout, planWorkouts, validWorkout, workoutFullTitle, workoutKey, workoutLetter, workoutNumbers } from "@/lib/plan-workouts";
+import { doneWorkouts } from "@/lib/workout-sequence";
 import { effectiveMuscles } from "@/lib/muscles";
 import { requireStudent } from "@/lib/student-session";
 import { createServiceClient } from "@/lib/supabase/admin";
@@ -11,21 +12,22 @@ import { finishWorkout } from "@/app/aluno/actions";
 
 export const metadata = { title: "Treino" };
 
-export default async function StudentWorkout({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ semana?: string }> }) {
+export default async function StudentWorkout({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ treino?: string }> }) {
   const { id } = await params;
-  const { semana } = await searchParams;
+  const { treino } = await searchParams;
   if (!isUuid(id)) notFound();
   const ctx = await requireStudent();
   const db = createServiceClient();
   // A ficha precisa ser do aluno logado e estar ativa
-  const { data: plan } = await db.from("workout_plans").select("id, name, notes, focus, weeks, starts_on, created_at").eq("id", id).eq("student_id", ctx.student.id).eq("active", true).maybeSingle();
+  const { data: plan } = await db.from("workout_plans").select("id, name, notes, focus, workouts, workout_names").eq("id", id).eq("student_id", ctx.student.id).eq("active", true).maybeSingle();
   if (!plan) notFound();
   const { data } = await db.from("workout_plan_items").select("*, exercises(*)").eq("plan_id", id).order("sort_order").order("created_at");
-  const nWeeks = planWeeks(plan), nowWeek = currentWeek(plan);
-  const sw = Number(semana);
-  const viewWeek = nWeeks > 1 && Number.isInteger(sw) && sw >= 1 && sw <= nWeeks ? sw : nowWeek;
   const allItems = rows<PlanItem>(data);
-  const items = nWeeks > 1 ? itemsForWeek(allItems, viewWeek) : allItems.filter(i => i.week == null || i.week === 1);
+  const filled = workoutNumbers(plan).filter(n => allItems.some(i => (i.workout_no || 1) === n));
+  const next = nextWorkout(filled.map(n => workoutKey(plan.id, n)), (await doneWorkouts(db, ctx.student.id, [plan.id])).map(d => d.key));
+  const nextNo = filled.find(n => workoutKey(plan.id, n) === next) || 1;
+  const viewNo = validWorkout(plan, treino) || nextNo;
+  const items = allItems.filter(i => (i.workout_no || 1) === viewNo);
 
   const paths = items.map(i => i.exercises?.video_path).filter((p): p is string => !!p);
   const signed = new Map<string, string>();
@@ -63,16 +65,16 @@ export default async function StudentWorkout({ params, searchParams }: { params:
 
   return (
     <div className="space-y-3">
-      {nWeeks > 1 && (
+      {filled.length > 1 && (
         <div className="flex flex-wrap gap-2">
-          {Array.from({ length: nWeeks }, (_, k) => k + 1).map(w => (
-            <Link key={w} href={`/aluno/treinos/${plan.id}?semana=${w}`} replace className={`rounded-full border px-3.5 py-1.5 text-sm font-semibold ${viewWeek === w ? "border-gold bg-gold/15 text-gold-soft" : "border-neutral-700 text-neutral-300"}`}>
-              Semana {w}{w === nowWeek ? " · atual" : ""}{hasOwnWeek(allItems, w) ? "" : ""}
+          {filled.map(n => (
+            <Link key={n} href={`/aluno/treinos/${plan.id}?treino=${n}`} replace className={`rounded-full border px-3.5 py-1.5 text-sm font-semibold ${viewNo === n ? "border-gold bg-gold/15 text-gold-soft" : "border-neutral-700 text-neutral-300"}`}>
+              Treino {workoutLetter(n)}{n === nextNo ? " · próximo" : ""}
             </Link>
           ))}
         </div>
       )}
-      <WorkoutRunner key={viewWeek} planId={plan.id} planName={nWeeks > 1 ? `${plan.name} · Semana ${viewWeek}` : plan.name} notes={plan.notes} items={runnerItems} action={finishWorkout.bind(null, plan.id)} />
+      <WorkoutRunner key={viewNo} planId={planWorkouts(plan) > 1 ? workoutKey(plan.id, viewNo) : plan.id} planName={workoutFullTitle(plan, viewNo)} notes={plan.notes} items={runnerItems} action={finishWorkout.bind(null, plan.id, viewNo)} />
     </div>
   );
 }

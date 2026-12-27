@@ -5,6 +5,7 @@ import { requireAdmin } from "@/lib/auth";
 import { notifyStudents } from "@/lib/notify";
 import { flash, intOrNull, isUuid, list, s, sOrNull } from "@/lib/forms";
 import { MUSCLE_IDS } from "@/lib/muscles";
+import { MAX_WORKOUTS, planWorkouts, validWorkout, workoutLetter } from "@/lib/plan-workouts";
 import { CONTRACTION_VALUES } from "@/lib/contraction";
 import { FOCUS_OPTIONS } from "@/lib/format";
 import { STARTER_EXERCISES } from "@/lib/starter-exercises";
@@ -79,16 +80,16 @@ export async function seedExercises() {
 }
 
 /* -------------------------------- Fichas -------------------------------- */
-/** Endereço da ficha mantendo a aba da semana em que o personal estava (lida do endereço de origem da ação). */
+/** Endereço da ficha mantendo a aba do treino (A, B, C...) em que o personal estava (lida do endereço de origem da ação). */
 async function planPath(planId: string): Promise<string> {
   try {
     const ref = (await headers()).get("referer") || "";
-    const w = new URL(ref).searchParams.get("semana");
-    if (w && /^[1-8]$/.test(w)) return `/admin/treinos/fichas/${planId}?semana=${w}`;
+    const w = new URL(ref).searchParams.get("treino");
+    if (w && /^([1-9]|10)$/.test(w)) return `/admin/treinos/fichas/${planId}?treino=${w}`;
   } catch { /* sem referer */ }
   return `/admin/treinos/fichas/${planId}`;
 }
-const weekOrNull = (fd: FormData): number | null => { const w = intOrNull(fd, "week"); return w && w >= 1 && w <= 8 ? w : null; };
+const inRange = (n: number | null): number => (n && n >= 1 && n <= MAX_WORKOUTS ? n : 1);
 
 const FOCUS_VALUES = FOCUS_OPTIONS.map(f => f.value);
 function planPayload(fd: FormData) {
@@ -96,11 +97,9 @@ function planPayload(fd: FormData) {
   return {
     name: s(fd, "name", 80),
     focus: FOCUS_VALUES.includes(focus) ? focus : "outro",
-    weekday: sOrNull(fd, "weekday", 60),
     notes: sOrNull(fd, "notes", 3000),
     sort_order: intOrNull(fd, "sort_order") ?? 0,
-    weeks: (() => { const w = intOrNull(fd, "weeks"); return w && w >= 1 && w <= 8 ? w : 1; })(),
-    starts_on: /^\d{4}-\d{2}-\d{2}$/.test(s(fd, "starts_on")) ? s(fd, "starts_on") : null,
+    workouts: inRange(intOrNull(fd, "workouts")),
     total_sessions: (() => { const t = intOrNull(fd, "total_sessions"); return t && t >= 2 && t <= 1000 ? t : null; })()
   };
 }
@@ -110,21 +109,24 @@ export async function createPlan(fd: FormData) {
   const studentId = s(fd, "student_id");
   if (!isUuid(studentId)) flash("/admin/treinos/fichas/nova", "Selecione o aluno.", "erro");
   const data = planPayload(fd);
-  if (!data.name) flash(`/admin/treinos/fichas/nova?aluno=${studentId}`, "Dê um nome à ficha (ex.: Treino A).", "erro");
+  if (!data.name) flash(`/admin/treinos/fichas/nova?aluno=${studentId}`, "Dê um nome à ficha (ex.: Janeiro 2027).", "erro");
   const { data: created, error } = await supabase.from("workout_plans").insert({ ...data, student_id: studentId, admin_id: user.id, active: true }).select("id").single();
   if (error || !created) flash(`/admin/treinos/fichas/nova?aluno=${studentId}`, "Erro: " + (error?.message || ""), "erro");
   revalidatePath("/admin/treinos");
-  flash(`/admin/treinos/fichas/${created.id}`, "Ficha criada! Agora adicione os exercícios.");
+  flash(`/admin/treinos/fichas/${created.id}`, data.workouts > 1 ? "Ficha criada! Agora monte cada treino nas abas A, B, C..." : "Ficha criada! Agora adicione os exercícios.");
 }
 
 export async function updatePlan(id: string, fd: FormData) {
   const { supabase } = await requireAdmin();
   if (!isUuid(id)) flash("/admin/treinos", "Ficha inválida.", "erro");
   const data = planPayload(fd);
+  // diminuir a quantidade não pode esconder treino montado
+  const { data: extra } = await supabase.from("workout_plan_items").select("workout_no").eq("plan_id", id).gt("workout_no", data.workouts).order("workout_no", { ascending: false }).limit(1);
+  if (extra?.length) flash(await planPath(id), `O Treino ${workoutLetter(extra[0].workout_no)} tem exercícios. Remova-os antes de diminuir a quantidade de treinos.`, "erro");
   const { error } = await supabase.from("workout_plans").update({ ...data, active: s(fd, "active") !== "false" }).eq("id", id);
   if (error) flash(`/admin/treinos/fichas/${id}`, "Erro: " + error.message, "erro");
   revalidatePath(`/admin/treinos/fichas/${id}`);
-  flash(`/admin/treinos/fichas/${id}`, "Ficha atualizada.");
+  flash(await planPath(id), "Ficha atualizada.");
 }
 
 export async function deletePlan(id: string) {
@@ -143,7 +145,7 @@ export async function duplicatePlan(id: string, fd: FormData) {
   const { data: plan } = await supabase.from("workout_plans").select("*").eq("id", id).maybeSingle();
   if (!plan) flash("/admin/treinos", "Ficha não encontrada.", "erro");
   const { data: created, error } = await supabase.from("workout_plans").insert({
-    admin_id: user.id, student_id: target, name: plan.name, focus: plan.focus, weekday: plan.weekday, notes: plan.notes, sort_order: plan.sort_order, total_sessions: plan.total_sessions ?? null, weeks: plan.weeks ?? 1, starts_on: null, active: true
+    admin_id: user.id, student_id: target, name: plan.name, focus: plan.focus, weekday: plan.weekday, notes: plan.notes, sort_order: plan.sort_order, total_sessions: plan.total_sessions ?? null, workouts: plan.workouts ?? 1, workout_names: plan.workout_names ?? [], workout_days: plan.workout_days ?? [], active: true
   }).select("id").single();
   if (error || !created) flash(`/admin/treinos/fichas/${id}`, "Erro ao duplicar: " + (error?.message || ""), "erro");
   const { data: items } = await supabase.from("workout_plan_items").select("*").eq("plan_id", id);
@@ -180,13 +182,12 @@ export async function addPlanItem(planId: string, fd: FormData) {
   const { supabase } = await requireAdmin();
   const ids = [...new Set(fd.getAll("exercise_id").map(v => String(v)).filter(isUuid))].slice(0, 60);
   if (!isUuid(planId) || ids.length === 0) flash(await planPath(planId), "Selecione pelo menos um exercício.", "erro");
-  const week = weekOrNull(fd);
-  const lastQ = supabase.from("workout_plan_items").select("sort_order").eq("plan_id", planId);
-  const { data: last } = await (week ? lastQ.eq("week", week) : lastQ.is("week", null)).order("sort_order", { ascending: false }).limit(1).maybeSingle();
+  const workout_no = inRange(intOrNull(fd, "workout_no"));
+  const { data: last } = await supabase.from("workout_plan_items").select("sort_order").eq("plan_id", planId).eq("workout_no", workout_no).order("sort_order", { ascending: false }).limit(1).maybeSingle();
   const base = (last?.sort_order ?? -1) + 1;
   // vários de uma vez: entram só os exercícios; séries/repetições são preenchidas depois em cada um
   const payload = ids.length > 1 ? {} : itemPayload(fd);
-  const { error } = await supabase.from("workout_plan_items").insert(ids.map((exerciseId, i) => ({ ...payload, plan_id: planId, week, exercise_id: exerciseId, sort_order: base + i })));
+  const { error } = await supabase.from("workout_plan_items").insert(ids.map((exerciseId, i) => ({ ...payload, plan_id: planId, workout_no, exercise_id: exerciseId, sort_order: base + i })));
   if (error) flash(await planPath(planId), "Erro: " + error.message, "erro");
   revalidatePath(`/admin/treinos/fichas/${planId}`);
   flash(`${await planPath(planId)}#adicionar`, ids.length > 1 ? `${ids.length} exercícios adicionados. Preencha séries e repetições de cada um.` : "Exercício adicionado.");
@@ -240,10 +241,9 @@ export async function removePlanItem(planId: string, itemId: string) {
 export async function movePlanItem(planId: string, itemId: string, direction: "up" | "down") {
   const { supabase } = await requireAdmin();
   if (!isUuid(planId) || !isUuid(itemId)) return;
-  const { data: cur } = await supabase.from("workout_plan_items").select("week").eq("id", itemId).eq("plan_id", planId).maybeSingle();
-  const w = (cur as { week: number | null } | null)?.week ?? null;
-  const q = supabase.from("workout_plan_items").select("id, sort_order").eq("plan_id", planId);
-  const { data } = await (w ? q.eq("week", w) : q.is("week", null)).order("sort_order").order("created_at");
+  const { data: cur } = await supabase.from("workout_plan_items").select("workout_no").eq("id", itemId).eq("plan_id", planId).maybeSingle();
+  const no = (cur as { workout_no: number | null } | null)?.workout_no ?? 1;
+  const { data } = await supabase.from("workout_plan_items").select("id, sort_order").eq("plan_id", planId).eq("workout_no", no).order("sort_order").order("created_at");
   const items = (data || []) as { id: string; sort_order: number | null }[];
   const idx = items.findIndex(i => i.id === itemId);
   const swap = direction === "up" ? idx - 1 : idx + 1;
@@ -254,29 +254,39 @@ export async function movePlanItem(planId: string, itemId: string, direction: "u
 }
 
 
-/** Cria a versão própria de uma semana: copia os exercícios da base para a semana escolhida. */
-export async function personalizeWeek(planId: string, week: number) {
+/** Nome e dia de referência de um treino da ficha (A, B, C...). O dia é só lembrete: quem manda é a sequência. */
+export async function updateWorkoutInfo(planId: string, no: number, fd: FormData) {
   const { supabase } = await requireAdmin();
-  if (!isUuid(planId) || !(week >= 1 && week <= 8)) flash("/admin/treinos", "Semana inválida.", "erro");
-  const { data: own } = await supabase.from("workout_plan_items").select("id").eq("plan_id", planId).eq("week", week).limit(1);
-  if (!own?.length) {
-    const { data: base } = await supabase.from("workout_plan_items").select("*").eq("plan_id", planId).is("week", null).order("sort_order");
-    if (base?.length) await supabase.from("workout_plan_items").insert(base.map((i: Record<string, unknown>) => {
-      const { id: _id, created_at: _c, ...rest } = i; // eslint-disable-line @typescript-eslint/no-unused-vars
-      return { ...rest, week };
-    }));
-  }
+  if (!isUuid(planId)) flash("/admin/treinos", "Ficha inválida.", "erro");
+  const { data: plan } = await supabase.from("workout_plans").select("workouts, workout_names, workout_days").eq("id", planId).maybeSingle();
+  if (!plan || !validWorkout(plan, no)) flash("/admin/treinos", "Treino inválido.", "erro");
+  const put = (arr: string[] | null, v: string) => Array.from({ length: planWorkouts(plan!) }, (_, i) => (i === no - 1 ? v : arr?.[i] || ""));
+  const patch = { workout_names: put(plan!.workout_names, s(fd, "workout_name", 60)), workout_days: put(plan!.workout_days, s(fd, "workout_day", 60)) };
+  const { error } = await supabase.from("workout_plans").update(planWorkouts(plan!) === 1 ? { ...patch, weekday: null } : patch).eq("id", planId);
+  if (error) flash(await planPath(planId), "Erro: " + error.message, "erro");
   revalidatePath(`/admin/treinos/fichas/${planId}`);
-  flash(`/admin/treinos/fichas/${planId}?semana=${week}`, `Semana ${week} personalizada. As mudanças valem só para ela.`);
+  flash(await planPath(planId), `Treino ${workoutLetter(no)} atualizado.`);
 }
 
-/** Volta a semana a ser igual à base (apaga a versão própria da semana). */
-export async function resetWeek(planId: string, week: number) {
+/** Começa um treino vazio como cópia de outro treino da mesma ficha. */
+export async function copyWorkout(planId: string, to: number, fd: FormData) {
   const { supabase } = await requireAdmin();
-  if (!isUuid(planId) || !(week >= 1 && week <= 8)) flash("/admin/treinos", "Semana inválida.", "erro");
-  await supabase.from("workout_plan_items").delete().eq("plan_id", planId).eq("week", week);
+  if (!isUuid(planId)) flash("/admin/treinos", "Ficha inválida.", "erro");
+  const { data: plan } = await supabase.from("workout_plans").select("workouts").eq("id", planId).maybeSingle();
+  const from = plan ? validWorkout(plan, intOrNull(fd, "from")) : null;
+  if (!plan || !from || !validWorkout(plan, to) || from === to) flash(await planPath(planId), "Escolha de qual treino copiar.", "erro");
+  const { count } = await supabase.from("workout_plan_items").select("id", { count: "exact", head: true }).eq("plan_id", planId).eq("workout_no", to);
+  if (count) flash(await planPath(planId), `O Treino ${workoutLetter(to)} já tem exercícios.`, "erro");
+  const { data: base } = await supabase.from("workout_plan_items").select("*").eq("plan_id", planId).eq("workout_no", from!).order("sort_order");
+  if (base?.length) {
+    const { error } = await supabase.from("workout_plan_items").insert(base.map((i: Record<string, unknown>) => {
+      const { id: _id, created_at: _c, ...rest } = i; // eslint-disable-line @typescript-eslint/no-unused-vars
+      return { ...rest, workout_no: to };
+    }));
+    if (error) flash(await planPath(planId), "Erro: " + error.message, "erro");
+  }
   revalidatePath(`/admin/treinos/fichas/${planId}`);
-  flash(`/admin/treinos/fichas/${planId}?semana=${week}`, `Semana ${week} voltou a ser igual à base.`);
+  flash(await planPath(planId), `Treino ${workoutLetter(to)} começou como cópia do Treino ${workoutLetter(from!)}. Ajuste o que muda.`);
 }
 
 /** Avisa o aluno que a ficha está pronta. Só acontece quando o personal clica em "Publicar ficha". */

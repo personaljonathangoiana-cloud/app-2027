@@ -135,7 +135,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
 
   const plan = useMemo(() => plans.find(p => p.id === planId) || null, [plans, planId]);
   const ex = plan?.items[idx] || null;
-  const suggested = plans.find(p => p.suggested === "weekday") || plans.find(p => p.suggested === "rotation") || plans[0] || null;
+  const suggested = plans.find(p => p.suggested) || plans[0] || null;
 
   useEffect(() => { setMounted(true); }, []);
 
@@ -249,7 +249,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
       };
     });
     if (items.length === 0) { setSaving(false); setError("Todos os exercícios estão marcados como não realizados. Volte e ajuste a lista."); return; }
-    const res = await saveTrainerWorkout(studentId, { planId: p.id, startedAt, notes: null, checkinId, items }).catch(() => null);
+    const res = await saveTrainerWorkout(studentId, { planId: p.planId, workoutNo: p.workoutNo, startedAt, notes: null, checkinId, items }).catch(() => null);
     setSaving(false);
     if (!res) { setError("Não foi possível salvar agora. Seus dados continuam guardados — tente novamente."); return; }
     if (!res.ok) { setError(res.error); return; }
@@ -322,8 +322,8 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
   const pickView = (
     <div className="space-y-4 p-4 sm:p-6">
       <div>
-        <h2 className="font-display text-2xl font-bold text-white">{plans.length > 1 ? "Escolha a ficha do treino" : "Ficha do treino"}</h2>
-        <p className="text-sm text-neutral-400">Fichas vigentes de {studentName.split(" ")[0]}. Os dados ficam guardados se você fechar esta tela.</p>
+        <h2 className="font-display text-2xl font-bold text-white">{plans.length > 1 ? "Escolha o treino" : "Treino"}</h2>
+        <p className="text-sm text-neutral-400">Treinos de {studentName.split(" ")[0]}, na ordem da ficha. Os dados ficam guardados se você fechar esta tela.</p>
       </div>
       {draft && (() => {
         const dp = plans.find(p => p.id === draft.planId)!;
@@ -345,14 +345,14 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
           <button key={p.id} type="button" onClick={() => begin(p)} className="group card-glow relative overflow-hidden rounded-2xl border border-gold/25 bg-white/[.03] p-4 text-left transition hover:border-gold/70 active:scale-[.99]">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <div className="truncate font-display text-lg font-bold text-white">{p.name}</div>
+                <div className="truncate font-display text-lg font-bold text-white">{p.title}</div>
+                {p.title !== p.name && <div className="truncate text-[11px] text-neutral-500">{p.name.slice(0, -(p.title.length + 3))}</div>}
                 <div className="text-xs text-neutral-400">{p.items.length} exercícios · ~{p.minutes} min{p.weekday ? ` · ${p.weekday}` : ""}</div>
               </div>
               <ChevronRight className="mt-1 shrink-0 text-gold transition group-hover:translate-x-1" size={20} />
             </div>
             <div className="mt-3 flex flex-wrap gap-1.5">
-              {p.suggested === "weekday" && <span className="rounded-full bg-gold-soft px-2.5 py-0.5 text-[11px] font-bold text-black">Sugerida para hoje</span>}
-              {p.suggested === "rotation" && <span className="rounded-full bg-gold-soft px-2.5 py-0.5 text-[11px] font-bold text-black">Próxima da sequência</span>}
+              {p.suggested && plans.length > 1 && <span className="rounded-full bg-gold-soft px-2.5 py-0.5 text-[11px] font-bold text-black">Próximo da sequência</span>}
               {p.lastDoneAt && <span className="rounded-full border border-white/15 px-2.5 py-0.5 text-[11px] text-neutral-300">Último: {fmtShort(p.lastDoneAt)}</span>}
             </div>
           </button>
@@ -604,7 +604,8 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
               <div className="flex items-center gap-3">
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[11px] font-semibold uppercase tracking-[.18em] text-gold-soft">{studentName}</div>
-                  <div className="truncate font-display text-base font-bold text-white">{plan ? plan.name : "Começar treino"}</div>
+                  <div className="truncate font-display text-base font-bold text-white">{plan && stage !== "pick" ? plan.title : "Começar treino"}</div>
+                  {!viewOnly && plans.length > 1 && stage === "run" && step === "show" && !Object.keys(entries).length && <button type="button" onClick={() => { clearDraft(); setPlanId(null); setStage("pick"); }} className="mt-0.5 text-xs font-semibold text-gold-light underline underline-offset-2">Trocar treino</button>}
                 </div>
                 {viewOnly ? <div className="flex-1" /> : stepper}
                 <div className="flex flex-1 justify-end"><button type="button" onClick={closeSheet} aria-label="Fechar" className="grid h-10 w-10 place-items-center rounded-full border border-white/15 text-neutral-200 transition hover:border-gold/60 hover:text-gold-light"><X size={18} /></button></div>

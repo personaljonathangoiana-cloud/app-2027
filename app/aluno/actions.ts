@@ -7,6 +7,7 @@ import { CANCEL_LIMIT_HOURS, getClassBalance } from "@/lib/class-balance";
 import { createPixFor } from "@/lib/mercadopago";
 import { pushToStudents } from "@/lib/push";
 import { todayISO } from "@/lib/format";
+import { validWorkout, workoutFullTitle, type WorkoutsPlan } from "@/lib/plan-workouts";
 import { checkPlanPenultimate } from "@/lib/plan-alerts";
 import { notifyWaitlist, slotBusy, waitWhen, WAIT_MIN_LEAD_MIN } from "@/lib/waitlist";
 import { localInputToISO as toLocalISO } from "@/lib/format";
@@ -14,17 +15,19 @@ import { notifyStudents } from "@/lib/notify";
 
 type ItemIn = { exercise_id: string; completed: boolean; actual_load?: string; actual_reps?: string };
 
-/** Registra um treino concluído. Valida que a ficha pertence ao aluno da sessão. */
-export async function finishWorkout(planId: string, fd: FormData) {
+/** Registra um treino concluído (workoutNo: 1 = Treino A, 2 = B...). Valida que a ficha pertence ao aluno da sessão. */
+export async function finishWorkout(planId: string, workoutNo: number, fd: FormData) {
   const ctx = await requireStudent();
   if (!isUuid(planId)) flash("/aluno/inicio", "Ficha inválida.", "erro");
   const db = createServiceClient();
-  const { data: plan } = await db.from("workout_plans").select("id, name, student_id, active, workout_plan_items(exercise_id, exercises(name))")
+  const { data: plan } = await db.from("workout_plans").select("id, name, student_id, active, workouts, workout_names, workout_plan_items(exercise_id, workout_no, exercises(name))")
     .eq("id", planId).eq("student_id", ctx.student.id).maybeSingle();
   if (!plan || plan.active === false) flash("/aluno/inicio", "Ficha não encontrada.", "erro");
 
+  const no = validWorkout(plan!, workoutNo);
+  if (!no) flash("/aluno/treinos", "Este treino não existe mais na ficha.", "erro");
   const allowed = new Map<string, string>();
-  for (const it of (plan.workout_plan_items || []) as unknown as { exercise_id: string; exercises: { name: string } | null }[]) allowed.set(it.exercise_id, it.exercises?.name || "");
+  for (const it of (plan!.workout_plan_items || []) as unknown as { exercise_id: string; workout_no: number | null; exercises: { name: string } | null }[]) if ((it.workout_no || 1) === no) allowed.set(it.exercise_id, it.exercises?.name || "");
   let items: ItemIn[] = [];
   try { const parsed = JSON.parse(s(fd, "items", 20000) || "[]"); if (Array.isArray(parsed)) items = parsed; } catch { items = []; }
   items = items.filter(i => i && typeof i.exercise_id === "string" && allowed.has(i.exercise_id)).slice(0, 60);
@@ -32,12 +35,12 @@ export async function finishWorkout(planId: string, fd: FormData) {
   const duration = intOrNull(fd, "duration_minutes");
   const effort = intOrNull(fd, "effort");
   const { data: session, error } = await db.from("workout_sessions").insert({
-    student_id: ctx.student.id, admin_id: ctx.adminId, plan_id: planId, plan_name: plan.name,
+    student_id: ctx.student.id, admin_id: ctx.adminId, plan_id: planId, workout_no: no, plan_name: workoutFullTitle(plan as WorkoutsPlan, no!),
     duration_minutes: duration && duration > 0 && duration < 600 ? duration : null,
     effort: effort && effort >= 1 && effort <= 10 ? effort : null,
     notes: s(fd, "notes", 1000) || null
   }).select("id").single();
-  if (error || !session) flash(`/aluno/treinos/${planId}`, "Não foi possível salvar o treino. Tente novamente.", "erro");
+  if (error || !session) flash(`/aluno/treinos/${planId}?treino=${no}`, "Não foi possível salvar o treino. Tente novamente.", "erro");
   if (items.length) {
     await db.from("workout_session_items").insert(items.map(i => ({
       session_id: session.id, exercise_id: i.exercise_id, exercise_name: allowed.get(i.exercise_id) || null, completed: !!i.completed,

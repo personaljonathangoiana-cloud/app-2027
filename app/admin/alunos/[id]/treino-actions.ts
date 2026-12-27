@@ -1,7 +1,7 @@
 "use server";
 import { checkPlanPenultimate } from "@/lib/plan-alerts";
 import { checkRenewalAlert } from "@/lib/renewal-alerts";
-import { currentWeek, itemsForWeek } from "@/lib/plan-weeks";
+import { validWorkout, workoutFullTitle, workoutKey, type WorkoutsPlan } from "@/lib/plan-workouts";
 import { getAutoSettings, notifyStudents } from "@/lib/notify";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
@@ -13,7 +13,7 @@ import { CONTRACTION_VALUES } from "@/lib/contraction";
 import { buildReport, type HistSession, type Planned, type Report, type SaveItem } from "@/lib/workout-report";
 
 export type SaveInput = {
-  planId: string; startedAt: number; notes: string | null; checkinId?: string | null;
+  planId: string; workoutNo: number; startedAt: number; notes: string | null; checkinId?: string | null;
   items: {
     planItemId: string | null; exerciseId: string; name: string; setsPlanned: number;
     sets: number | null; loadKg: number | null; reps: number | null; isTime: boolean;
@@ -41,12 +41,14 @@ export async function saveTrainerWorkout(studentId: string, input: SaveInput): P
 
     const { data: student } = await supabase.from("students").select("id, full_name").eq("id", studentId).maybeSingle();
     if (!student) return { ok: false, error: "Aluno não encontrado." };
-    const { data: plan } = await supabase.from("workout_plans").select("id, name, student_id, weeks, starts_on, created_at").eq("id", input.planId).maybeSingle();
+    const { data: plan } = await supabase.from("workout_plans").select("id, name, student_id, workouts, workout_names").eq("id", input.planId).maybeSingle();
     if (!plan || (plan as { student_id: string }).student_id !== studentId) return { ok: false, error: "Ficha não encontrada para este aluno." };
+    const workoutNo = validWorkout(plan as WorkoutsPlan, input.workoutNo);
+    if (!workoutNo) return { ok: false, error: "Este treino não existe mais na ficha. Atualize a tela." };
+    const planTitle = workoutFullTitle(plan as WorkoutsPlan, workoutNo);
 
     // só aceita exercícios que realmente fazem parte da ficha
-    const { data: planItemsAll } = await supabase.from("workout_plan_items").select("*, exercises(name)").eq("plan_id", input.planId);
-    const planItems = itemsForWeek((planItemsAll || []) as { week?: number | null }[], currentWeek(plan as { weeks?: number | null; starts_on?: string | null; created_at?: string | null }));
+    const { data: planItems } = await supabase.from("workout_plan_items").select("*, exercises(name)").eq("plan_id", input.planId).eq("workout_no", workoutNo);
     const allowed = new Map<string, string>();
     const prescribed = new Map<string, Planned>(); // prescrição lida da ficha no servidor (não vem do navegador)
     for (const pi of (planItems || []) as unknown as { exercise_id: string; sets: number | null; reps: string | null; suggested_load: string | null; rest_seconds: number | null; hz?: string | null; on_sec?: number | null; off_sec?: number | null; iso_sec?: number | null; exercises: { name: string } | null }[]) {
@@ -80,12 +82,13 @@ export async function saveTrainerWorkout(studentId: string, input: SaveInput): P
 
     // histórico (antes de inserir a sessão nova)
     const { data: histData } = await supabase.from("workout_sessions")
-      .select("id, plan_id, completed_at, duration_minutes, effort, workout_session_items(exercise_id, exercise_name, completed, actual_load, actual_reps, sets_done, load_kg, reps_done, is_time, hr_bpm, speed, rpe, contraction_type)")
+      .select("id, plan_id, workout_no, completed_at, duration_minutes, effort, workout_session_items(exercise_id, exercise_name, completed, actual_load, actual_reps, sets_done, load_kg, reps_done, is_time, hr_bpm, speed, rpe, contraction_type)")
       .eq("student_id", studentId).order("completed_at", { ascending: false }).limit(60);
-    const history = (histData || []) as unknown as HistSession[];
+    // Treino A se compara com Treino A, B com B...
+    const history = ((histData || []) as unknown as (HistSession & { workout_no: number | null })[]).map(h => ({ ...h, plan_id: h.plan_id ? workoutKey(h.plan_id, h.workout_no) : null }));
 
     const { data: session, error } = await supabase.from("workout_sessions").insert({
-      student_id: studentId, admin_id: user.id, plan_id: input.planId, plan_name: (plan as { name: string }).name,
+      student_id: studentId, admin_id: user.id, plan_id: input.planId, workout_no: workoutNo, plan_name: planTitle,
       started_at: startedAt ? startedAt.toISOString() : null, completed_at: now.toISOString(),
       duration_minutes: duration, effort, notes: text(input.notes, 1000), trainer_led: true
     }).select("id").single();
@@ -112,7 +115,7 @@ export async function saveTrainerWorkout(studentId: string, input: SaveInput): P
     if (isUuid(input.checkinId)) await supabase.from("student_checkins").update({ session_id: sessionId, plan_id: input.planId }).eq("id", input.checkinId).eq("student_id", studentId);
 
     const report = buildReport({
-      sessionId, planId: input.planId, planName: (plan as { name: string }).name, nowISO: now.toISOString(),
+      sessionId, planId: workoutKey(input.planId, workoutNo), planName: planTitle, nowISO: now.toISOString(),
       studentFirstName: firstName((student as { full_name: string }).full_name), studentName: (student as { full_name: string }).full_name,
       plannedCount: (planItems || []).length, durationMinutes: duration, items, history
     });

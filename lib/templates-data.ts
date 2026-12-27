@@ -59,6 +59,6 @@ export async function buildTemplateSheet(db: SupabaseClient, templateId: string,
       primary: ex.primary_muscles || [], secondary: ex.secondary_muscles || [], stabilizer: ex.stabilizer_muscles || [], last: null
     };
   });
-  const plan: SheetPlan = { id: template.id, name: template.name, focus: null, weekday: null, notes: template.description, items: list, minutes: minutesOf(items), lastDoneAt: null, suggested: null };
+  const plan: SheetPlan = { id: template.id, planId: template.id, workoutNo: 1, name: template.name, title: template.name, focus: null, weekday: null, notes: template.description, items: list, minutes: minutesOf(items), lastDoneAt: null, suggested: false };
   return { template, items, plan };
 }

@@ -1,8 +1,9 @@
 import "server-only";
-import { currentWeek, itemsForWeek } from "@/lib/plan-weeks";
+import { nextWorkout, planWorkouts, workoutDay, workoutFullTitle, workoutKey, workoutNumbers, workoutTitle } from "@/lib/plan-workouts";
+import { doneWorkouts } from "@/lib/workout-sequence";
 import { effectiveMuscles } from "@/lib/muscles";
 import type { ServerSupabase } from "@/lib/auth";
-import { addDaysISO, spMidnight, todayISO, WEEKDAYS } from "@/lib/format";
+import { addDaysISO, spMidnight, todayISO } from "@/lib/format";
 import { isTimeReps, itemLoad, itemReps, type HistItem } from "@/lib/workout-report";
 import { rows, type Exercise, type PlanItem, type WorkoutPlan } from "@/lib/types";
 
@@ -13,33 +14,31 @@ export type SheetExercise = {
   last: { loadKg: number | null; reps: number | null; sets: number | null; date: string } | null;
 };
 export type SheetPlan = {
-  id: string; name: string; focus: string | null; weekday: string | null; notes: string | null;
-  items: SheetExercise[]; minutes: number; lastDoneAt: string | null; suggested: "weekday" | "rotation" | null;
+  id: string; /** ficha e treino (1 = A, 2 = B...); `id` junta os dois */ planId: string; workoutNo: number; name: string; /** nome curto: "Treino A — Peito" */ title: string; focus: string | null; weekday: string | null; notes: string | null;
+  items: SheetExercise[]; minutes: number; lastDoneAt: string | null; suggested: boolean;
 };
 
-const strip = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-
-/** Fichas ativas do aluno, prontas para a tela "Começar treino" (com última carga e vídeos assinados). */
+/** Treinos (A, B, C...) das fichas ativas do aluno, prontos para a tela "Começar treino" (com última carga e vídeos assinados). */
 export async function buildStartPlans(supabase: ServerSupabase, studentId: string): Promise<SheetPlan[]> {
   const { data: planData } = await supabase.from("workout_plans").select("*").eq("student_id", studentId)
     .or("active.is.null,active.eq.true").order("sort_order").order("name");
   const plans = rows<WorkoutPlan>(planData);
   if (plans.length === 0) return [];
 
-  const [itemsRes, histRes] = await Promise.all([
+  const [itemsRes, histRes, done] = await Promise.all([
     supabase.from("workout_plan_items").select("*, exercises(*)").in("plan_id", plans.map(p => p.id)).order("sort_order").order("created_at"),
     supabase.from("workout_sessions")
       .select("plan_id, completed_at, workout_session_items(exercise_id, actual_load, actual_reps, sets_done, load_kg, reps_done)")
-      .eq("student_id", studentId).gte("completed_at", spMidnight(addDaysISO(todayISO(), -120))).order("completed_at", { ascending: false }).limit(60)
+      .eq("student_id", studentId).gte("completed_at", spMidnight(addDaysISO(todayISO(), -120))).order("completed_at", { ascending: false }).limit(60),
+    doneWorkouts(supabase, studentId, plans.map(p => p.id))
   ]);
   const items = rows<PlanItem>(itemsRes.data).filter(i => i.exercises);
   const hist = rows<{ plan_id: string | null; completed_at: string; workout_session_items: (HistItem & { exercise_id: string })[] | null }>(histRes.data);
 
   // última carga/repetições registradas por exercício
   const lastByExercise = new Map<string, SheetExercise["last"]>();
-  const lastByPlan = new Map<string, string>();
+  const lastByWorkout = new Map(done.map(d => [d.key, d.at]));
   for (const s of hist) {
-    if (s.plan_id && !lastByPlan.has(s.plan_id)) lastByPlan.set(s.plan_id, s.completed_at);
     for (const it of s.workout_session_items || []) {
       if (!it.exercise_id || lastByExercise.has(it.exercise_id)) continue;
       const loadKg = itemLoad(it), reps = itemReps(it);
@@ -56,8 +55,8 @@ export async function buildStartPlans(supabase: ServerSupabase, studentId: strin
     for (const s of signed || []) if (s.path && s.signedUrl) signedMap.set(s.path, s.signedUrl);
   }
 
-  const built: SheetPlan[] = plans.map(p => {
-    const list: SheetExercise[] = itemsForWeek(items.filter(i => i.plan_id === p.id), currentWeek(p)).map(i => {
+  const built: SheetPlan[] = plans.flatMap(p => workoutNumbers(p).map(no => {
+    const list: SheetExercise[] = items.filter(i => i.plan_id === p.id && (i.workout_no || 1) === no).map(i => {
       const ex = i.exercises as Exercise;
       return {
         itemId: i.id, exerciseId: ex.id, name: ex.name, description: ex.description, equipment: ex.equipment, category: ex.category,
@@ -69,21 +68,14 @@ export async function buildStartPlans(supabase: ServerSupabase, studentId: strin
     });
     const seconds = list.reduce((t, e) => t + e.sets * ((e.isTime ? 40 : 45) + (e.rest ?? 60)), 0);
     return {
-      id: p.id, name: p.name, focus: p.focus, weekday: p.weekday, notes: p.notes, items: list,
-      minutes: Math.max(10, Math.round(seconds / 60 / 5) * 5), lastDoneAt: lastByPlan.get(p.id) || null, suggested: null
+      id: workoutKey(p.id, no), planId: p.id, workoutNo: no, name: workoutFullTitle(p, no), title: planWorkouts(p) > 1 ? workoutTitle(p, no) : p.name, focus: p.focus, weekday: workoutDay(p, no) || null, notes: p.notes, items: list,
+      minutes: Math.max(10, Math.round(seconds / 60 / 5) * 5), lastDoneAt: lastByWorkout.get(workoutKey(p.id, no)) || null, suggested: false
     };
-  }).filter(p => p.items.length > 0);
+  })).filter(p => p.items.length > 0);
 
-  // sugestão: ficha do dia da semana; sem isso, a que está há mais tempo sem treinar
-  if (built.length) {
-    const wd = strip(WEEKDAYS[(new Date(`${todayISO()}T12:00:00-03:00`).getDay() + 6) % 7]);
-    const byDay = built.find(p => p.weekday && strip(p.weekday).includes(wd));
-    if (byDay) byDay.suggested = "weekday";
-    else {
-      const next = [...built].sort((a, b) => (a.lastDoneAt ? new Date(a.lastDoneAt).getTime() : 0) - (b.lastDoneAt ? new Date(b.lastDoneAt).getTime() : 0))[0];
-      next.suggested = "rotation";
-    }
-  }
+  // sugestão: o próximo da sequência (A, B, C...); quem falta continua de onde parou
+  const next = nextWorkout(built.map(p => p.id), done.map(d => d.key));
+  for (const p of built) p.suggested = p.id === next;
   return built;
 }
 

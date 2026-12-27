@@ -147,7 +147,7 @@ export default async function StudentHome({ searchParams }: { searchParams: Prom
         </Link>
 
         {/* treino do dia */}
-        <Link href={todayPlan ? `/aluno/treinos/${todayPlan.id}` : "/aluno/treinos"} className="gold-gradient flex items-center gap-3 rounded-2xl p-4 text-black shadow-gold transition active:scale-[.98]">
+        <Link href={todayPlan ? `/aluno/treinos/${todayPlan.id}?treino=${todayPlan.workoutNo}` : "/aluno/treinos"} className="gold-gradient flex items-center gap-3 rounded-2xl p-4 text-black shadow-gold transition active:scale-[.98]">
           <Play size={30} strokeWidth={1.8} className="shrink-0" />
           <div className="min-w-0 flex-1">
             <p className="font-display text-lg font-bold leading-tight">Treino do dia</p>

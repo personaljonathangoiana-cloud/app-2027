@@ -492,3 +492,11 @@ create policy "admin manages own fixed costs" on public.fixed_costs for all usin
 alter table public.trainer_settings add column if not exists prolabore numeric(12,2) not null default 0;
 alter table public.trainer_settings add column if not exists result_goal numeric(12,2) not null default 0;
 alter table public.student_access_codes add column if not exists expires_at timestamptz;
+
+-- Ficha por quantidade de treinos (Treino A, B, C...) em sequência, no lugar das semanas
+alter table public.workout_plans add column if not exists workouts integer not null default 1 check (workouts between 1 and 10);
+alter table public.workout_plans add column if not exists workout_names text[] not null default '{}';
+alter table public.workout_plans add column if not exists workout_days text[] not null default '{}';
+alter table public.workout_plan_items add column if not exists workout_no integer not null default 1 check (workout_no between 1 and 10);
+alter table public.workout_sessions add column if not exists workout_no integer;
+create index if not exists workout_sessions_plan_idx on public.workout_sessions(plan_id, completed_at);
