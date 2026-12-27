@@ -1,12 +1,13 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { cardioDescription } from "@/lib/cardio";
 import { useFormStatus } from "react-dom";
 import { Check, ChevronDown, Clock, ExternalLink, Pause, Play, SkipForward, Timer, Trophy, X } from "lucide-react";
 import MuscleMap from "@/components/muscle-map";
 
 export type RunnerItem = {
   id: string; exerciseId: string; name: string; description: string | null; equipment: string | null;
-  sets: number; reps: string | null; load: string | null; rest: number | null; instructions: string | null;
+  cardio?: boolean; sets: number; reps: string | null; load: string | null; rest: number | null; instructions: string | null;
   videoUrl: string | null; externalUrl: string | null; primary: string[]; secondary: string[]; stabilizer: string[]; lastLoad: string | null;
 };
 type Saved = { start: number; done: Record<string, number[]>; loads: Record<string, string> };
@@ -109,7 +110,7 @@ export default function WorkoutRunner({ planId, planName, notes, items, action }
                 <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl font-display font-bold ${complete ? "bg-emerald-500 text-black" : "gold-gradient text-black"}`}>{complete ? <Check size={20} /> : idx + 1}</span>
                 <div className="min-w-0 flex-1">
                   <p className={`font-semibold ${complete ? "text-neutral-400 line-through decoration-emerald-500/60" : ""}`}>{it.name}</p>
-                  <p className="text-xs text-neutral-400">{it.sets} × {it.reps || "—"}{it.load ? ` · ${it.load}` : ""}{it.rest ? ` · ${it.rest}s desc.` : ""}</p>
+                  <p className="text-xs text-neutral-400">{it.cardio ? cardioDescription(it.sets, it.reps) : <>{it.sets} × {it.reps || "—"}</>}{it.load ? ` · ${it.load}` : ""}{it.rest ? ` · ${it.rest}s desc.` : ""}</p>
                 </div>
                 <ChevronDown size={18} className={`text-gold transition ${isOpen ? "rotate-180" : ""}`} />
               </button>

@@ -303,3 +303,36 @@ export async function publishPlan(planId: string) {
   revalidatePath(`/admin/treinos/fichas/${planId}`);
   flash(`/admin/treinos/fichas/${planId}`, "Ficha publicada e aluno avisado.");
 }
+
+
+/* ------------------- Salvamento automático da ficha (sem redirecionar) ------------------- */
+type AutoRes = { ok: true } | { ok: false; error: string };
+
+export async function autosavePlanItem(planId: string, itemId: string, fd: FormData): Promise<AutoRes> {
+  const { supabase } = await requireAdmin();
+  if (!isUuid(planId) || !isUuid(itemId)) return { ok: false, error: "Item inválido." };
+  const { error } = await supabase.from("workout_plan_items").update({ ...itemPayload(fd), hz: sOrNull(fd, "hz", 40), contraction_type: contractionOrNull(fd) }).eq("id", itemId).eq("plan_id", planId);
+  return error ? { ok: false, error: "Erro: " + error.message } : { ok: true };
+}
+
+export async function autosaveWorkoutInfo(planId: string, no: number, fd: FormData): Promise<AutoRes> {
+  const { supabase } = await requireAdmin();
+  if (!isUuid(planId)) return { ok: false, error: "Ficha inválida." };
+  const { data: plan } = await supabase.from("workout_plans").select("workouts, workout_names, workout_days").eq("id", planId).maybeSingle();
+  if (!plan || !validWorkout(plan, no)) return { ok: false, error: "Treino inválido." };
+  const put = (arr: string[] | null, v: string) => Array.from({ length: planWorkouts(plan) }, (_, i) => (i === no - 1 ? v : arr?.[i] || ""));
+  const patch = { workout_names: put(plan.workout_names, s(fd, "workout_name", 60)), workout_days: put(plan.workout_days, s(fd, "workout_day", 60)) };
+  const { error } = await supabase.from("workout_plans").update(planWorkouts(plan) === 1 ? { ...patch, weekday: null } : patch).eq("id", planId);
+  return error ? { ok: false, error: "Erro: " + error.message } : { ok: true };
+}
+
+export async function autosavePlan(id: string, fd: FormData): Promise<AutoRes> {
+  const { supabase } = await requireAdmin();
+  if (!isUuid(id)) return { ok: false, error: "Ficha inválida." };
+  const data = planPayload(fd);
+  if (!data.name) return { ok: false, error: "Dê um nome à ficha." };
+  const { data: extra } = await supabase.from("workout_plan_items").select("workout_no").eq("plan_id", id).gt("workout_no", data.workouts).order("workout_no", { ascending: false }).limit(1);
+  if (extra?.length) return { ok: false, error: `O Treino ${workoutLetter(extra[0].workout_no)} tem exercícios. Remova-os antes de diminuir a quantidade de treinos.` };
+  const { error } = await supabase.from("workout_plans").update({ ...data, active: s(fd, "active") !== "false" }).eq("id", id);
+  return error ? { ok: false, error: "Erro: " + error.message } : { ok: true };
+}

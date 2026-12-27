@@ -4,13 +4,16 @@ import { ArrowDown, ArrowUp, Plus, Video, Copy, Trash2, Eye, Send } from "lucide
 import { requireAdmin } from "@/lib/auth";
 import { PageHeader } from "@/components/ui";
 import PlanFields from "@/components/plan-fields";
+import PlanItemFields from "@/components/plan-item-fields";
+import { AutoSaveForm } from "@/components/auto-save-form";
+import { isCardio } from "@/lib/cardio";
 import MuscleMap from "@/components/muscle-map";
 import ItemMuscles from "@/components/item-muscles";
 import ExercisePicker from "@/components/exercise-picker";
 import { CONTRACTION_OPTIONS } from "@/lib/contraction";
 import { ItemVideoToggle } from "@/components/exercise-video-view";
 import { ConfirmButton, SubmitButton } from "@/components/confirm-button";
-import { addPlanItem, copyWorkout, updateWorkoutInfo, deletePlan, duplicatePlan, movePlanItem, publishPlan, removePlanItem, resetItemMuscles, updateItemMuscles, updatePlan, updatePlanItem } from "../../actions";
+import { addPlanItem, autosavePlan, autosavePlanItem, autosaveWorkoutInfo, copyWorkout, deletePlan, duplicatePlan, movePlanItem, publishPlan, removePlanItem, resetItemMuscles, updateItemMuscles } from "../../actions";
 import { isUuid } from "@/lib/forms";
 import { effectiveMuscles, muscleLabel } from "@/lib/muscles";
 import { validWorkout, workoutDay, workoutLetter, workoutName, workoutNumbers } from "@/lib/plan-workouts";
@@ -76,11 +79,10 @@ export default async function PlanEditor({ params, searchParams }: { params: Pro
             <p className="text-xs text-neutral-500">Monte cada treino uma vez. O aluno segue a sequência {numbers.map(workoutLetter).join(" → ")} e volta para o A. Treino vazio não aparece para ele.</p>
           </>
         )}
-        <form key={`info-${no}`} action={updateWorkoutInfo.bind(null, id, no)} className="card grid items-end gap-3 p-4 sm:grid-cols-[1fr_1fr_auto]">
+        <AutoSaveForm key={`info-${no}`} save={autosaveWorkoutInfo.bind(null, id, no)} className="card grid items-end gap-3 p-4 sm:grid-cols-2">
           <label className="block"><span className="label">Nome do Treino {letter} (opcional)</span><input name="workout_name" maxLength={60} defaultValue={workoutName(plan, no)} className="input" placeholder="Ex.: Peito e tríceps" /></label>
           <label className="block"><span className="label">Dia de referência (opcional)</span><input name="workout_day" list="weekdays" maxLength={60} defaultValue={workoutDay(plan, no)} className="input" placeholder="Ex.: Segunda" /><datalist id="weekdays">{WEEKDAYS.map(d => <option key={d} value={d} />)}</datalist></label>
-          <SubmitButton className="btn-ghost" pendingText="Salvando...">Salvar</SubmitButton>
-        </form>
+        </AutoSaveForm>
       </div>
 
       <div className="grid gap-5 xl:grid-cols-[1fr_380px]">
@@ -112,10 +114,9 @@ export default async function PlanEditor({ params, searchParams }: { params: Pro
               </div>
               {(it.exercises?.video_path || it.exercises?.video_url) && <ItemVideoToggle path={it.exercises?.video_path || null} url={it.exercises?.video_url || null} title={it.exercises?.name || "Exercício"} />}
               {it.exercises && <ItemMuscles key={it.id + eff[idx].overridden + eff[idx].primary.join() + eff[idx].secondary.join() + eff[idx].stabilizer.join()} action={updateItemMuscles.bind(null, id, it.id)} resetAction={resetItemMuscles.bind(null, id, it.id)} overridden={eff[idx].overridden} primary={eff[idx].primary} secondary={eff[idx].secondary} stabilizer={eff[idx].stabilizer} />}
-              <form action={updatePlanItem.bind(null, id, it.id)} className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <ItemFields item={it} />
-                <div className="col-span-2 flex justify-end sm:col-span-4"><SubmitButton className="btn-ghost btn-sm" pendingText="Salvando...">Salvar</SubmitButton></div>
-              </form>
+              <AutoSaveForm save={autosavePlanItem.bind(null, id, it.id)} className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <PlanItemFields cardio={isCardio(it.exercises?.category)} item={{ sets: it.sets, reps: it.reps, suggested_load: it.suggested_load, rest_seconds: it.rest_seconds, hz: it.hz ?? null, on_sec: it.on_sec ?? null, off_sec: it.off_sec ?? null, iso_sec: it.iso_sec ?? null, contraction_type: it.contraction_type ?? null, instructions: it.instructions }} />
+              </AutoSaveForm>
             </div>
           ))}
 
@@ -126,9 +127,7 @@ export default async function PlanEditor({ params, searchParams }: { params: Pro
               <p className="text-sm text-neutral-400">Sua biblioteca está vazia. <Link className="text-gold-soft" href="/admin/treinos/exercicios">Cadastre exercícios</Link> primeiro.</p>
             ) : (
               <>
-                <ExercisePicker exercises={exercises} adminId={user.id}>
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4"><ItemFields /></div>
-                </ExercisePicker>
+                <ExercisePicker exercises={exercises} adminId={user.id} fields />
               </>
             )}
           </form>
@@ -139,14 +138,13 @@ export default async function PlanEditor({ params, searchParams }: { params: Pro
             <h3 className="card-title mb-3">Músculos trabalhados {multi ? `no Treino ${letter}` : "na ficha"}</h3>
             <MuscleMap primary={primary} secondary={secondary} stabilizer={stabilizer} showLegend />
           </div>
-          <form action={updatePlan.bind(null, id)} className="card space-y-4 p-5">
+          <AutoSaveForm save={autosavePlan.bind(null, id)} refresh className="card space-y-4 p-5">
             <h3 className="card-title">Configurações da ficha</h3>
             <PlanFields plan={plan} />
             <label className="block"><span className="label">Status</span>
               <select name="active" defaultValue={plan.active === false ? "false" : "true"} className="input"><option value="true">Ativa (aparece para o aluno)</option><option value="false">Inativa (oculta)</option></select>
             </label>
-            <SubmitButton className="btn-gold w-full">Salvar ficha</SubmitButton>
-          </form>
+          </AutoSaveForm>
           {students.length > 0 && (
             <form action={duplicatePlan.bind(null, id)} className="card space-y-3 p-5">
               <h3 className="card-title"><Copy size={17} className="text-gold" /> Duplicar para outro aluno</h3>
@@ -161,27 +159,5 @@ export default async function PlanEditor({ params, searchParams }: { params: Pro
         </div>
       </div>
     </div>
-  );
-}
-
-function ItemFields({ item }: { item?: PlanItem }) {
-  return (
-    <>
-      <label className="block"><span className="label">Séries</span><input name="sets" type="number" min={1} max={20} defaultValue={item?.sets ?? 3} className="input" /></label>
-      <label className="block"><span className="label">Repetições</span><input name="reps" defaultValue={item?.reps ?? "10-12"} className="input" placeholder="10-12 / 30s" /></label>
-      <label className="block"><span className="label">Carga</span><input name="suggested_load" defaultValue={item?.suggested_load ?? ""} className="input" placeholder="20 kg" /></label>
-      <label className="block"><span className="label">Descanso (s)</span><input name="rest_seconds" type="number" min={0} max={600} step={5} defaultValue={item?.rest_seconds ?? 60} className="input" /></label>
-      <label className="block"><span className="label">HTZ</span><input name="hz" defaultValue={item?.hz ?? ""} className="input" placeholder="Ex.: 85 Hz" /></label>
-      <label className="block"><span className="label">Tempo ON (s)</span><input name="on_sec" type="number" min={0} max={600} defaultValue={item?.on_sec ?? ""} className="input" placeholder="Ex.: 4" /></label>
-      <label className="block"><span className="label">Tempo OFF (s)</span><input name="off_sec" type="number" min={0} max={600} defaultValue={item?.off_sec ?? ""} className="input" placeholder="Ex.: 2" /></label>
-      <label className="block"><span className="label">Tempo isometria (s)</span><input name="iso_sec" type="number" min={0} max={3600} defaultValue={item?.iso_sec ?? ""} className="input" placeholder="Ex.: 20" /></label>
-      <label className="block"><span className="label">Contração</span>
-        <select name="contraction_type" defaultValue={item?.contraction_type ?? ""} className="input">
-          <option value="">—</option>
-          {CONTRACTION_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
-      </label>
-      <label className="col-span-2 block sm:col-span-4"><span className="label">Instruções para o aluno</span><input name="instructions" defaultValue={item?.instructions ?? ""} className="input" placeholder="Ex.: cadência lenta na descida, drop-set na última série" /></label>
-    </>
   );
 }

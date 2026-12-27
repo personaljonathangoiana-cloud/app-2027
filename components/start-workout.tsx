@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { isCardio } from "@/lib/cardio";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
@@ -376,8 +377,8 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
             {(ex.equipment || ex.category) && <div className="mt-0.5 text-xs text-neutral-400">{[ex.category, ex.equipment].filter(Boolean).join(" · ")}</div>}
           </div>
           <div className="grid grid-cols-2 gap-2.5">
-            <Tile icon={<Repeat size={13} />} label="Séries" value={String(ex.sets)} />
-            <Tile icon={ex.isTime ? <Timer size={13} /> : <Dumbbell size={13} />} label={ex.isTime ? "Tempo" : "Repetições"} value={ex.reps || "—"} sub={ex.isTime ? "isometria" : undefined} />
+            <Tile icon={<Repeat size={13} />} label={isCardio(ex.category) ? "Ciclos" : "Séries"} value={String(ex.sets)} />
+            <Tile icon={ex.isTime ? <Timer size={13} /> : <Dumbbell size={13} />} label={ex.isTime ? "Tempo" : "Repetições"} value={ex.reps || "—"} sub={ex.isTime ? (isCardio(ex.category) ? "por ciclo" : "isometria") : undefined} />
             <Tile icon={<Clock size={13} />} label="Descanso" value={ex.rest ? `${ex.rest}s` : "—"} />
             <Tile icon={<Dumbbell size={13} />} label="Carga" value={ex.load || "—"} sub={ex.last?.loadKg != null ? `última vez: ${kg(ex.last.loadKg)}` : undefined} />
             <Tile icon={<Activity size={13} />} label="HTZ" value={ex.hz || "—"} />
@@ -421,7 +422,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
         const e = entries[it.itemId] || defaults(it);
         const cont = e.contraction || (it.isTime ? "iso" : "conc_exc");
         const iso = cont === "iso";
-        const prevLine = [`${it.sets} séries`, it.reps ? (it.isTime ? `${it.reps}` : `${it.reps} reps`) : null, it.load, it.hz ? `HTZ ${it.hz}` : null, it.onSec != null || it.offSec != null ? `ON/OFF ${it.onSec ?? "—"}s/${it.offSec ?? "—"}s` : null, it.isoSec != null ? `Isometria ${it.isoSec}s` : null, it.rest ? `${it.rest}s descanso` : null].filter(Boolean).join(" · ");
+        const prevLine = [`${it.sets} ${isCardio(it.category) ? "ciclos" : "séries"}`, it.reps ? (it.isTime ? `${it.reps}` : `${it.reps} reps`) : null, it.load, it.hz ? `HTZ ${it.hz}` : null, it.onSec != null || it.offSec != null ? `ON/OFF ${it.onSec ?? "—"}s/${it.offSec ?? "—"}s` : null, it.isoSec != null ? `Isometria ${it.isoSec}s` : null, it.rest ? `${it.rest}s descanso` : null].filter(Boolean).join(" · ");
         return (
           <div key={it.itemId} className={`rounded-2xl border border-gold/20 bg-white/[.025] p-4 transition ${e.skipped ? "opacity-50" : ""}`}>
             <div className="flex items-start justify-between gap-3">

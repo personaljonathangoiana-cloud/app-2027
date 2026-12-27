@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { isCardio } from "@/lib/cardio";
 import { notFound } from "next/navigation";
 import { nextWorkout, planWorkouts, validWorkout, workoutFullTitle, workoutKey, workoutLetter, workoutNumbers } from "@/lib/plan-workouts";
 import { doneWorkouts } from "@/lib/workout-sequence";
@@ -52,6 +53,7 @@ export default async function StudentWorkout({ params, searchParams }: { params:
     name: i.exercises!.name,
     description: i.exercises!.description,
     equipment: i.exercises!.equipment,
+    cardio: isCardio(i.exercises!.category),
     sets: i.sets || 1,
     reps: i.reps,
     load: i.suggested_load,

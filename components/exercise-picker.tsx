@@ -8,6 +8,8 @@ import { createClient } from "@/lib/supabase/client";
 import { MUSCLE_COLORS } from "@/lib/muscle-colors";
 import { muscleLabel, ROLE_LABELS, type MuscleRole } from "@/lib/muscles";
 import type { ReactNode } from "react";
+import PlanItemFields from "@/components/plan-item-fields";
+import { isCardio } from "@/lib/cardio";
 
 export type PickerExercise = {
   id: string; name: string; category: string | null;
@@ -23,7 +25,7 @@ const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"];
 const norm = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 /** Escolha do exercício da ficha: busca com lupa, filtro pelo boneco, vídeo do exercício e envio de vídeo na hora. */
-export default function ExercisePicker({ exercises, adminId, children }: { exercises: PickerExercise[]; adminId: string; children?: ReactNode }) {
+export default function ExercisePicker({ exercises, adminId, children, fields = false }: { exercises: PickerExercise[]; adminId: string; children?: ReactNode; fields?: boolean }) {
   const [roles, setRoles] = useState<Record<string, MuscleRole>>({});
   const [picked, setPicked] = useState<string[]>([]); // exercícios marcados, na ordem do clique
   const [mode, setMode] = useState<"ver" | "filtrar">("ver");
@@ -228,6 +230,9 @@ export default function ExercisePicker({ exercises, adminId, children }: { exerc
       )}
 
       {picked.length <= 1 && children}
+      {picked.length <= 1 && fields && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4"><PlanItemFields cardio={isCardio(exercises.find(e => e.id === picked[0])?.category)} /></div>
+      )}
       <div className="flex justify-end">
         <SubmitButton pendingText="Adicionando..."><Plus size={16} /> {picked.length > 1 ? `Adicionar ${picked.length} exercícios à ficha` : "Adicionar à ficha"}</SubmitButton>
       </div>
