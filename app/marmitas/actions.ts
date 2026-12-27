@@ -35,6 +35,6 @@ export async function orderPublic(input: PublicOrderInput): Promise<{ ok: boolea
   const orderId = (ins as { id: string } | null)?.id;
   if (error || !orderId) return { ok: false, error: "Não foi possível criar o pedido agora. Tente de novo." };
   const pix = await attachPix({ orderId, packName: p.name, price: Number(p.price), fee, name });
-  if (!pix) await db.from("admin_alerts").insert({ admin_id: p.admin_id, student_id: null, kind: "pedido_externo", title: `Novo pedido de marmitas: ${name}`, body: `${p.name} · WhatsApp ${phone} · sem Pix automático, combine direto`, url: "/admin/nutricao", ref: `mext-${orderId}` });
+  if (!pix) await db.from("admin_alerts").upsert({ admin_id: p.admin_id, student_id: null, kind: "pedido_externo", title: `Novo pedido de marmitas: ${name}`, body: `${p.name} · WhatsApp ${phone} · sem Pix automático, combine direto`, url: "/admin/nutricao", ref: `mext-${orderId}` }, { onConflict: "admin_id,ref", ignoreDuplicates: true });
   return { ok: true, pix: pix ? { ...pix, total: Number(p.price) + fee } : undefined };
 }

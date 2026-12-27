@@ -6,6 +6,7 @@ import { createServiceClient } from "@/lib/supabase/admin";
 import { CODE_VALID_DAYS, clientIpHash, codeHint, createStudentSession, generateAccessCode, hashAccessCode, isRateLimited, recordAttempt } from "@/lib/student-session";
 import { hashInviteToken, isPlausibleInviteToken } from "@/lib/quick-signup";
 import { formatBrPhone, normalizeBrPhone } from "@/lib/quick-signup-shared";
+import { todayISO } from "@/lib/format";
 import { cleanInstagram, isValidInstagram } from "@/lib/instagram";
 import { s, sOrNull } from "@/lib/forms";
 
@@ -27,7 +28,7 @@ export async function completeSignup(token: string, fd: FormData) {
   const health = s(fd, "restrictions", 2000);
   if (fullName.length < 2) back("Informe seu nome completo.");
   if (!phone) back("Informe um WhatsApp válido, com DDD.");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(birth) || birth < "1920-01-01" || birth > new Date().toISOString().slice(0, 10)) back("Informe sua data de nascimento.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(birth) || birth < "1920-01-01" || birth > todayISO()) back("Informe sua data de nascimento.");
   if (!(height >= 0.5 && height <= 2.6)) back("Informe uma altura válida, por exemplo 1,70.");
   if (!(weight >= 20 && weight <= 400)) back("Informe um peso válido, por exemplo 68,5.");
   const igUser = cleanInstagram(ig);
@@ -57,7 +58,7 @@ export async function completeSignup(token: string, fd: FormData) {
     weight_kg: Math.round(weight * 10) / 10,
     instagram: isValidInstagram(igUser) ? igUser : "não tenho",
     restrictions: health,
-    start_date: new Date().toISOString().slice(0, 10),
+    start_date: todayISO(),
     monthly_fee: 0,
     referred_by: invite.referred_by,
     status: "active"

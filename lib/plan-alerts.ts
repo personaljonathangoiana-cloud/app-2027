@@ -16,11 +16,11 @@ export async function checkPlanPenultimate(db: SupabaseClient, adminId: string, 
     if ((count || 0) !== p.total_sessions - 1) return;
     const { data: st } = await db.from("students").select("full_name").eq("id", studentId).maybeSingle();
     const who = (st as { full_name: string } | null)?.full_name || "O aluno";
-    await db.from("admin_alerts").insert({
+    await db.from("admin_alerts").upsert({
       admin_id: adminId, student_id: studentId, kind: "ficha_penultimo",
       title: `Penúltimo treino da ficha “${p.name}”`,
       body: `${who} fez o penúltimo treino desta ficha (${count} de ${p.total_sessions}). Está na hora de preparar a próxima.`,
       url: `/admin/alunos/${studentId}`, ref: `ficha-penultimo-${planId}`
-    });
+    }, { onConflict: "admin_id,ref", ignoreDuplicates: true });
   } catch { /* melhor esforço */ }
 }

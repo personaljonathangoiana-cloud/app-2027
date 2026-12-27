@@ -84,7 +84,7 @@ export async function GET(request: Request) {
       const st = byId.get(b.id); if (!st) continue;
       const dd = `${String(b.day).padStart(2, "0")}/${String(b.month).padStart(2, "0")}`;
       if (b.daysUntil === 7 || b.daysUntil === 1)
-        await db.from("admin_alerts").insert({ admin_id: st.admin_id, student_id: st.id, kind: "aniversario", title: `Aniversário ${b.daysUntil === 7 ? "em 1 semana" : "amanhã"}: ${st.full_name}`, body: `${st.full_name} faz aniversário ${b.daysUntil === 7 ? "em 1 semana" : "amanhã"} (${dd})${b.turning ? `, completando ${b.turning} anos` : ""}.`, url: `/admin/alunos/${st.id}`, ref: `bday-admin-${st.id}-${year}-${b.daysUntil}` });
+        await db.from("admin_alerts").upsert({ admin_id: st.admin_id, student_id: st.id, kind: "aniversario", title: `Aniversário ${b.daysUntil === 7 ? "em 1 semana" : "amanhã"}: ${st.full_name}`, body: `${st.full_name} faz aniversário ${b.daysUntil === 7 ? "em 1 semana" : "amanhã"} (${dd})${b.turning ? `, completando ${b.turning} anos` : ""}.`, url: `/admin/alunos/${st.id}`, ref: `bday-admin-${st.id}-${year}-${b.daysUntil}` }, { onConflict: "admin_id,ref", ignoreDuplicates: true });
       if (b.daysUntil === 0 && hour >= 9) {
         const first = st.full_name.trim().split(/\s+/)[0];
         sent += await notifyStudents(st.admin_id, [st.id], { title: `🎂 Feliz aniversário, ${first}!`, body: `Parabéns pelo seu dia, ${first}! Que o novo ciclo venha com muita saúde, força e performance. Conte comigo nessa jornada. 💪`, kind: "aviso", url: "/aluno/inicio", ref: `bday-${st.id}-${year}` });

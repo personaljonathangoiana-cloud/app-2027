@@ -100,10 +100,10 @@ export async function respondToClass(id: string, answer: "confirmed" | "reschedu
   if (answer === "reschedule") {
     const when = new Date(a!.starts_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
     await db.from("messages").insert({ admin_id: ctx.adminId, student_id: ctx.student.id, sender: "student", body: `Preciso remarcar minha aula de ${when}.` });
-    await db.from("admin_alerts").insert({
+    await db.from("admin_alerts").upsert({
       admin_id: ctx.adminId, student_id: ctx.student.id, kind: "remarcar", title: `${ctx.student.full_name} precisa remarcar`,
       body: `Aula de ${when}. Combine um novo horário com o aluno.`, url: "/admin/agenda", ref: `remarcar-${id}-${a!.starts_at}`
-    });
+    }, { onConflict: "admin_id,ref", ignoreDuplicates: true });
   }
   revalidatePath("/aluno/agenda"); revalidatePath("/admin/agenda"); revalidatePath("/admin");
   flash("/aluno/agenda", answer === "confirmed" ? "Presença confirmada. Até lá! 💪" : "Pedido enviado. Seu personal vai combinar um novo horário.");
@@ -165,7 +165,7 @@ export async function claimWaitlistOffer(offerId: string) {
   await db.from("waitlist_entries").update({ status: "closed" }).eq("admin_id", ctx.adminId).eq("slot_at", offer!.slot_at).eq("status", "waiting");
   const lost = ((others || []) as { student_id: string }[]).map(r => r.student_id).filter(id => id !== ctx.student.id);
   if (lost.length) await notifyStudents(ctx.adminId, lost, { title: "Vaga preenchida", body: `A vaga de ${when} já foi ocupada por outro aluno. Fique de olho nos próximos avisos.`, kind: "aviso", url: "/aluno/agenda", ref: `vaga-fim-${offerId}` });
-  await db.from("admin_alerts").insert({ admin_id: ctx.adminId, student_id: ctx.student.id, kind: "vaga_ocupada", title: `${ctx.student.full_name} ocupou uma vaga`, body: `Aula ${when}, pela lista de espera.`, url: "/admin/agenda", ref: `vaga-ocupada-${offerId}` });
+  await db.from("admin_alerts").upsert({ admin_id: ctx.adminId, student_id: ctx.student.id, kind: "vaga_ocupada", title: `${ctx.student.full_name} ocupou uma vaga`, body: `Aula ${when}, pela lista de espera.`, url: "/admin/agenda", ref: `vaga-ocupada-${offerId}` }, { onConflict: "admin_id,ref", ignoreDuplicates: true });
   revalidatePath("/aluno/agenda"); revalidatePath("/aluno/inicio"); revalidatePath("/admin/agenda"); revalidatePath("/admin");
   flash("/aluno/agenda", `Vaga sua! Aula marcada para ${when}. 💪`);
 }

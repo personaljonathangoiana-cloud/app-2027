@@ -5,6 +5,7 @@ export const DEFAULT_QUICK_MESSAGE =
 /** Aceita celular/fixo brasileiro com DDD (e opcionalmente +55). Retorna só dígitos com 55 na frente, ou null. */
 export function normalizeBrPhone(input: string): string | null {
   let d = String(input || "").replace(/\D/g, "").replace(/^0+/, "");
+  if (d.length === 10 && /^[6-9]/.test(d.slice(2))) d = d.slice(0, 2) + "9" + d.slice(2); // celular antigo sem o 9
   if (d.length === 10 || d.length === 11) d = "55" + d;
   if ((d.length === 12 || d.length === 13) && d.startsWith("55")) return d;
   return null;

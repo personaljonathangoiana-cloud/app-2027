@@ -27,7 +27,7 @@ export async function bookTrial(date: string, time: string): Promise<BookResult>
     }).select("id").single();
     if (error || !appt) return { ok: false, error: "Não foi possível agendar agora. Tente novamente." };
     const when = start.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-    await db.from("admin_alerts").insert({ admin_id: ctx.adminId, student_id: ctx.student.id, kind: "aula_experimental", title: `Aula experimental agendada: ${ctx.student.full_name}`, body: `${ctx.student.full_name} agendou a aula experimental para ${when}.`, url: "/admin/agenda", ref: `trial-${(appt as { id: string }).id}` });
+    await db.from("admin_alerts").upsert({ admin_id: ctx.adminId, student_id: ctx.student.id, kind: "aula_experimental", title: `Aula experimental agendada: ${ctx.student.full_name}`, body: `${ctx.student.full_name} agendou a aula experimental para ${when}.`, url: "/admin/agenda", ref: `trial-${(appt as { id: string }).id}` }, { onConflict: "admin_id,ref", ignoreDuplicates: true });
     await notifyStudents(ctx.adminId, [ctx.student.id], { title: "Aula experimental confirmada", body: `Sua aula experimental está marcada para ${when}. Te espero!`, kind: "lembrete", url: "/aluno/inicio", ref: `trial-${(appt as { id: string }).id}` });
     revalidatePath("/admin/agenda"); revalidatePath("/admin");
     return { ok: true, when };

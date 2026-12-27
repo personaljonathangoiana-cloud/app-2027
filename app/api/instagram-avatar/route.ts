@@ -4,7 +4,17 @@ import { cleanInstagram, isValidInstagram } from "@/lib/instagram";
 export const runtime = "nodejs";
 
 /** Foto pública do perfil do Instagram para o aluno conferir no cadastro. Melhor esforço: se não achar, devolve 404 e a tela mostra só a inicial. */
+const hits = new Map<string, { n: number; t: number }>();
+/** Limite simples por IP (30 consultas por minuto) para ninguém usar esta rota como proxy. */
+function tooMany(ip: string) {
+  const now = Date.now(), h = hits.get(ip);
+  if (!h || now - h.t > 60_000) { hits.set(ip, { n: 1, t: now }); if (hits.size > 2000) hits.clear(); return false; }
+  h.n += 1; return h.n > 30;
+}
+
 export async function GET(req: NextRequest) {
+  const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "anon";
+  if (tooMany(ip)) return new Response(null, { status: 429, headers: { "retry-after": "60" } });
   const user = cleanInstagram(req.nextUrl.searchParams.get("u") || "");
   if (!isValidInstagram(user)) return new Response(null, { status: 400 });
   try {

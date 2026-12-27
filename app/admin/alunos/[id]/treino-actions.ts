@@ -175,11 +175,11 @@ async function referralNotice(supabase: Db, adminId: string, studentId: string) 
     ]);
     const who = (ref as { full_name: string } | null)?.full_name || "um aluno";
     const benefit = (cfg as { referral_benefit: string | null } | null)?.referral_benefit || null;
-    await supabase.from("admin_alerts").insert({
+    await supabase.from("admin_alerts").upsert({
       admin_id: adminId, student_id: s.referred_by, kind: "indicacao", title: `Indicação virou aula: ${s.full_name}`,
       body: `${s.full_name} fez a primeira aula, indicado por ${who}.${benefit ? ` Libere o benefício: ${benefit}.` : " Libere o benefício combinado."}`,
       url: `/admin/alunos/${s.referred_by}`, ref: `indicacao-${studentId}`
-    });
+    }, { onConflict: "admin_id,ref", ignoreDuplicates: true });
     await notifyStudents(adminId, [s.referred_by], {
       title: "Seu amigo fez a primeira aula! 🎉", body: benefit ? `Obrigado pela indicação! Seu benefício: ${benefit}. Combine com seu personal.` : "Obrigado pela indicação!",
       kind: "aviso", url: "/aluno/inicio", ref: `indicacao-${studentId}`
