@@ -522,3 +522,6 @@ alter table public.posture_assessments enable row level security;
 drop policy if exists "admin manages posture" on public.posture_assessments;
 create policy "admin manages posture" on public.posture_assessments for all
  using (admin_id = (select auth.uid())) with check (admin_id = (select auth.uid()) and public.owns_student(student_id));
+
+-- Cor do adesivo de referência da avaliação postural (h em graus, s e v de 0 a 1, tol em graus)
+alter table public.trainer_settings add column if not exists posture_marker jsonb;

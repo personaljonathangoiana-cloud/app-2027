@@ -25,7 +25,7 @@ export async function createPosture(fd: FormData) {
   const landmarks = parseJson(s(fd, "landmarks", 20000)).slice(0, 33).map(p => {
     const o = (p || {}) as Record<string, unknown>;
     const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
-    return { x: n(o.x), y: n(o.y), v: typeof o.v === "number" ? o.v : null };
+    return { x: n(o.x), y: n(o.y), v: typeof o.v === "number" ? o.v : null, s: o.s === true };
   });
   const metrics = parseJson(s(fd, "metrics", 20000)).slice(0, 20).map(m => {
     const o = (m || {}) as Record<string, unknown>;
@@ -61,4 +61,15 @@ export async function deletePosture(id: string, studentId: string) {
   if (data?.image_path) await supabase.storage.from("student-progress").remove([data.image_path]);
   revalidatePath("/admin/avaliacoes/postural");
   flash(`/admin/avaliacoes/postural?aluno=${studentId}`, "Avaliação postural excluída.");
+}
+
+/** Cor do adesivo de referência usada na padronização (null remove). */
+export async function savePostureMarker(m: { h: number; s: number; v: number; tol: number } | null) {
+  const { supabase, user } = await requireAdmin();
+  let value: { h: number; s: number; v: number; tol: number } | null = null;
+  if (m) {
+    const n = (v: unknown, lo: number, hi: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : lo);
+    value = { h: Math.round(n(m.h, 0, 360)), s: +n(m.s, 0, 1).toFixed(2), v: +n(m.v, 0, 1).toFixed(2), tol: Math.round(n(m.tol, 5, 40)) };
+  }
+  await supabase.from("trainer_settings").upsert({ admin_id: user.id, posture_marker: value }, { onConflict: "admin_id" });
 }

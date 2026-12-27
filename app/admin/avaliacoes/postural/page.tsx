@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus, Trash2, ScanLine } from "lucide-react";
+import { GitCompare, Plus, Trash2, ScanLine } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { Avatar, EmptyState, PageHeader } from "@/components/ui";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -11,7 +11,7 @@ import { rows } from "@/lib/types";
 
 export const metadata = { title: "Avaliação postural" };
 
-type Row = { id: string; student_id: string; assessed_at: string; kind: string; image_path: string; metrics: Metric[]; analysis: string | null; students?: { full_name: string } | null };
+type Row = { id: string; student_id: string; assessed_at: string; kind: string; image_path: string; metrics: Metric[]; landmarks?: { s?: boolean }[]; analysis: string | null; students?: { full_name: string } | null };
 
 export default async function PosturePage({ searchParams }: { searchParams: Promise<{ aluno?: string }> }) {
   const { aluno } = await searchParams;
@@ -30,7 +30,7 @@ export default async function PosturePage({ searchParams }: { searchParams: Prom
   return (
     <div className="animate-in">
       <PageHeader title={one ? `Avaliação postural — ${name}` : "Avaliação postural"} subtitle="Fotos e movimentos lidos pela câmera. Só você vê." back="/admin/avaliacoes"
-        actions={<Link href={`/admin/avaliacoes/postural/nova${one ? `?aluno=${aluno}` : ""}`} className="btn-gold"><Plus size={17} /> Nova avaliação postural</Link>} />
+        actions={<>{one && <Link href={`/admin/avaliacoes/postural/comparar?aluno=${aluno}`} className="btn-outline"><GitCompare size={17} /> Comparar</Link>}<Link href={`/admin/avaliacoes/postural/nova${one ? `?aluno=${aluno}` : ""}`} className="btn-gold"><Plus size={17} /> Nova avaliação postural</Link></>} />
       <form className="card mb-4 flex flex-wrap items-center gap-3 p-3" action="/admin/avaliacoes/postural">
         <select name="aluno" defaultValue={aluno || ""} className="input min-w-[220px] flex-1">
           <option value="">Ver as mais recentes de todos</option>
@@ -50,7 +50,7 @@ export default async function PosturePage({ searchParams }: { searchParams: Prom
                     {!one && <Avatar name={r.students?.full_name || "?"} size={32} />}
                     <div>
                       {!one && <Link href={`/admin/avaliacoes/postural?aluno=${r.student_id}`} className="font-semibold hover:text-gold-light">{r.students?.full_name}</Link>}
-                      <p className="text-sm text-neutral-300">{kindLabel(r.kind)} · {fmtDate(r.assessed_at)}</p>
+                      <p className="text-sm text-neutral-300">{kindLabel(r.kind)} · {fmtDate(r.assessed_at)}{(r.landmarks || []).some(p => p.s) ? ` · ${(r.landmarks || []).filter(p => p.s).length} adesivos` : ""}</p>
                     </div>
                   </div>
                   <form action={deletePosture.bind(null, r.id, r.student_id)}><ConfirmButton className="btn-ghost btn-sm hover:!text-red-300" message="Excluir esta avaliação postural e a imagem?"><Trash2 size={13} /></ConfirmButton></form>

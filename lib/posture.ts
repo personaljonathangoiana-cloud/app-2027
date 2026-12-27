@@ -2,7 +2,7 @@
 // Tudo roda no navegador; aqui não há nada que dependa de rede.
 
 export type PostureKind = "frente" | "lado" | "costas" | "agachamento_frente" | "agachamento_lado";
-export type Pt = { x: number; y: number; v?: number };
+export type Pt = { x: number; y: number; v?: number; s?: boolean };
 export type Status = "ok" | "atencao" | "alerta";
 export type Metric = { key: string; label: string; display: string; status: Status; note: string; text: string };
 

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Camera, CameraOff, Loader2, RefreshCw, Save, Upload } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { findBlobs, hsvToHex, sampleMarker, snapToMarkers, stickerTargets, STICKER_GUIDE, type Marker } from "@/lib/posture-markers";
 import { BONES, KEY_POINTS, KINDS, LM, STATUS_COLOR, buildAnalysis, computeMetrics, isSide, isSquat, type Pt, type PostureKind } from "@/lib/posture";
 
 // A leitura dos pontos do corpo roda no aparelho do personal (nenhuma imagem sai daqui para análise).
@@ -43,9 +44,11 @@ type Props = {
   defaultStudent: string;
   adminId: string;
   today: string;
+  marker: Marker | null;
+  saveMarker: (m: Marker | null) => Promise<void>;
 };
 
-export default function PostureCapture({ action, students, defaultStudent, adminId, today }: Props) {
+export default function PostureCapture({ action, students, defaultStudent, adminId, today, marker: initialMarker, saveMarker }: Props) {
   const [studentId, setStudentId] = useState(defaultStudent);
   const [date, setDate] = useState(today);
   const [kind, setKind] = useState<PostureKind>("frente");
@@ -62,6 +65,13 @@ export default function PostureCapture({ action, students, defaultStudent, admin
   const [analysis, setAnalysis] = useState("");
   const [edited, setEdited] = useState(false);
   const [saving, startSave] = useTransition();
+  const [marker, setMarker] = useState<Marker | null>(initialMarker);
+  const [pick, setPick] = useState(false);
+  const [found, setFound] = useState<{ n: number; total: number } | null>(null);
+  const markerRef = useRef<Marker | null>(initialMarker);
+  const kindRef = useRef<PostureKind>("frente");
+  markerRef.current = marker;
+  kindRef.current = kind;
 
   const viewRef = useRef<HTMLCanvasElement>(null);
   const frameRef = useRef<HTMLCanvasElement | null>(null);
@@ -81,6 +91,15 @@ export default function PostureCapture({ action, students, defaultStudent, admin
   useEffect(() => {
     if (!edited) setAnalysis(lm ? buildAnalysis(kind, metrics) : "");
   }, [kind, metrics, lm, edited]);
+
+  async function read(c: HTMLCanvasElement): Promise<Pt[] | null> {
+    const pts = await detect(c);
+    const m = markerRef.current;
+    if (!pts || !m) { setFound(null); return pts; }
+    const r = snapToMarkers(pts, findBlobs(c, m), c.width, c.height, stickerTargets(kindRef.current, pts));
+    setFound({ n: r.found, total: r.total });
+    return r.lm;
+  }
 
   function frameCanvas() {
     if (!frameRef.current) frameRef.current = document.createElement("canvas");
@@ -121,6 +140,7 @@ export default function PostureCapture({ action, students, defaultStudent, admin
     for (const i of KEY_POINTS) {
       const p = P(i); ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
       ctx.fillStyle = "#E3B85F"; ctx.fill(); ctx.lineWidth = lw * .7; ctx.strokeStyle = "#000"; ctx.stroke();
+      if (lm[i].s) { ctx.beginPath(); ctx.arc(p.x, p.y, r + lw * 2, 0, Math.PI * 2); ctx.strokeStyle = "#fff"; ctx.lineWidth = lw * .9; ctx.stroke(); }
     }
   }, [lm, kind, hasFrame]);
   useEffect(() => { draw(); }, [draw, size]);
@@ -161,7 +181,7 @@ export default function PostureCapture({ action, students, defaultStudent, admin
           const c = sizeFrame(vid.videoWidth, vid.videoHeight);
           c.getContext("2d")?.drawImage(vid, 0, 0, c.width, c.height);
           try {
-            const pts = await detect(c);
+            const pts = await read(c);
             if (liveRef.current) { setLm(pts); if (pts && trackingRef.current) considerBest(pts); }
           } catch { /* próximo quadro */ }
         }
@@ -211,7 +231,7 @@ export default function PostureCapture({ action, students, defaultStudent, admin
     c.getContext("2d")?.drawImage(bmp, 0, 0, c.width, c.height);
     bmp.close();
     setHasFrame(true);
-    const pts = await detect(c);
+    const pts = await read(c);
     setLm(pts);
     if (!pts) setErr("Não encontrei o corpo inteiro nessa foto. Tente outra com o aluno de corpo inteiro.");
   }
@@ -231,7 +251,7 @@ export default function PostureCapture({ action, students, defaultStudent, admin
         await new Promise<void>(ok => { const done = () => { v.removeEventListener("seeked", done); ok(); }; v.addEventListener("seeked", done); v.currentTime = t; setTimeout(done, 3000); });
         const c = sizeFrame(v.videoWidth, v.videoHeight);
         c.getContext("2d")?.drawImage(v, 0, 0, c.width, c.height);
-        const pts = await detect(c);
+        const pts = await read(c);
         if (pts) { last = pts; considerBest(pts); }
       }
       const best = bestRef.current as Best | null;
@@ -249,9 +269,27 @@ export default function PostureCapture({ action, students, defaultStudent, admin
     const c = viewRef.current!, r = c.getBoundingClientRect();
     return { x: ((e.clientX - r.left) / r.width), y: ((e.clientY - r.top) / r.height), scale: c.width / r.width };
   }
+  async function pickColor(x: number, y: number) {
+    setPick(false);
+    const fr = frameRef.current; if (!fr) return;
+    const m = sampleMarker(fr, x, y);
+    if (!m) return setErr("Não consegui ler a cor aí. Toque bem no meio do adesivo.");
+    setMarker(m); markerRef.current = m;
+    saveMarker(m).catch(() => setErr("Não consegui guardar a cor do adesivo."));
+    setBusy("Procurando os adesivos...");
+    try { const pts = await read(fr); if (pts) { setLm(pts); setEdited(false); } } finally { setBusy(""); }
+  }
+  async function clearMarker() {
+    setMarker(null); markerRef.current = null; setFound(null); setPick(false);
+    saveMarker(null).catch(() => {});
+    const fr = frameRef.current;
+    if (fr && !live && lm) { const pts = await detect(fr); if (pts) { setLm(pts); setEdited(false); } }
+  }
+
   function onDown(e: React.PointerEvent<HTMLCanvasElement>) {
     if (!lm || live) return;
     const p = pos(e); const c = viewRef.current!;
+    if (pick) { pickColor(p.x, p.y); return; }
     let best = -1, bd = Infinity;
     for (const i of KEY_POINTS) {
       const d = Math.hypot((lm[i].x - p.x) * c.width, (lm[i].y - p.y) * c.height);
@@ -284,7 +322,7 @@ export default function PostureCapture({ action, students, defaultStudent, admin
     const fd = new FormData();
     fd.set("student_id", studentId); fd.set("assessed_at", date); fd.set("kind", kind); fd.set("consent", "on");
     fd.set("image_path", path);
-    fd.set("landmarks", JSON.stringify(lm.map(p => ({ x: +p.x.toFixed(4), y: +p.y.toFixed(4), v: p.v == null ? undefined : +p.v.toFixed(2) }))));
+    fd.set("landmarks", JSON.stringify(lm.map(p => ({ x: +p.x.toFixed(4), y: +p.y.toFixed(4), v: p.v == null ? undefined : +p.v.toFixed(2), s: p.s ? true : undefined }))));
     fd.set("metrics", JSON.stringify(metrics));
     fd.set("analysis", analysis);
     startSave(async () => { await action(fd); });
@@ -328,6 +366,25 @@ export default function PostureCapture({ action, students, defaultStudent, admin
         {modelState === "erro" && <p className="text-xs text-red-300">Não consegui carregar o leitor do corpo. Verifique a internet e recarregue a página.</p>}
         {busy && <p className="flex items-center gap-2 text-sm text-gold-soft"><Loader2 size={15} className="animate-spin" /> {busy}</p>}
         {err && <p className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">{err}</p>}
+      </div>
+
+      <div className="card space-y-2 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-semibold text-gold-light">Adesivos de referência</p>
+          {marker
+            ? <span className="inline-flex items-center gap-2 text-xs text-neutral-300"><span className="inline-block h-4 w-4 rounded-full border border-neutral-600" style={{ background: hsvToHex(marker.h, Math.max(marker.s, 0.05), Math.max(marker.v, 0.2)) }} /> Cor definida</span>
+            : <span className="text-xs text-neutral-500">Cor ainda não definida: usando só a leitura automática.</span>}
+        </div>
+        <ul className="list-disc space-y-0.5 pl-5 text-xs text-neutral-300">{STICKER_GUIDE[kind].map(t => <li key={t}>{t}</li>)}</ul>
+        <p className="text-[11px] text-neutral-500">Use sempre a mesma cor e os mesmos pontos em todas as avaliações do aluno, e o mesmo enquadramento (celular parado, 2 a 3 metros, altura do quadril). Assim as fotos e os movimentos se comparam.</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className={pick ? "btn-gold btn-sm" : "btn-outline btn-sm"} disabled={!hasFrame || live || !lm} onClick={() => setPick(p => !p)}>
+            {pick ? "Toque no adesivo na imagem..." : marker ? "Trocar a cor (tocar num adesivo)" : "Definir a cor (tocar num adesivo)"}
+          </button>
+          {marker && <button type="button" className="btn-ghost btn-sm" onClick={clearMarker}>Remover cor</button>}
+          {marker && found && !live && <span className="text-xs text-neutral-300">{found.n} de {found.total} adesivos encontrados</span>}
+        </div>
+        {!hasFrame && <p className="text-[11px] text-neutral-500">Para definir a cor, primeiro envie ou capture uma foto de um aluno com o adesivo.</p>}
       </div>
 
       <video ref={videoRef} playsInline muted className="pointer-events-none absolute h-px w-px opacity-0" />
