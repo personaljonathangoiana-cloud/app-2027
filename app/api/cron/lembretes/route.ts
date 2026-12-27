@@ -40,7 +40,7 @@ export async function GET(request: Request) {
       const createdMs = a.created_at ? new Date(a.created_at).getTime() : 0;
       const justBooked = createdMs > startMs - 60 * 60_000; // agendada de última hora: o aluno já foi avisado agora
       if ((await cfgOf(a.admin_id)).remind1 && !justBooked)
-        sent += await notifyStudents(a.admin_id, [a.student_id], { title: "⏰ Lembrete de aula", body: `Sua aula começa às ${hhmm(a.starts_at)}${a.location ? ` · ${a.location}` : ""}.`, kind: "lembrete", url: "/aluno/inicio", ref: `r1-${a.id}-${a.starts_at}` });
+        sent += await notifyStudents(a.admin_id, [a.student_id], { title: "⏰ Lembrete de aula", body: `Sua aula começa às ${hhmm(a.starts_at)}. Agora é hora de se hidratar e comer algo leve.`, kind: "lembrete", url: "/aluno/inicio", ref: `r1-${a.id}-${a.starts_at}` });
       await db.from("appointments").update({ reminder_sent_at: now.toISOString() }).eq("id", a.id);
     }
   }
@@ -68,11 +68,7 @@ export async function GET(request: Request) {
     for (const p of (data || []) as { id: string; admin_id: string; student_id: string; due_at: string; overdue_notified_at: string | null }[]) {
       if (!(await cfgOf(p.admin_id)).due) continue;
       const [, m, d] = p.due_at.split("-");
-      if (p.due_at === in3)
-        sent += await notifyStudents(p.admin_id, [p.student_id], { title: "📌 Sua mensalidade vence em 3 dias", body: `Vencimento em ${d}/${m}. Qualquer dúvida, fale com seu personal.`, kind: "vencimento", url: "/aluno/inicio", ref: `due3-${p.id}` });
-      else if (p.due_at === today)
-        sent += await notifyStudents(p.admin_id, [p.student_id], { title: "📌 Sua mensalidade vence hoje", body: "Fique atento ao pagamento para manter suas aulas em dia.", kind: "vencimento", url: "/aluno/inicio", ref: `due0-${p.id}` });
-      else if (p.due_at < today && !p.overdue_notified_at) {
+      if (p.due_at < today && !p.overdue_notified_at) {
         sent += await notifyStudents(p.admin_id, [p.student_id], { title: "⚠️ Pagamento pendente", body: `Há uma mensalidade com vencimento em ${d}/${m} sem pagamento registrado.`, kind: "vencimento", url: "/aluno/inicio", ref: `late-${p.id}` });
         await db.from("payments").update({ overdue_notified_at: now.toISOString() }).eq("id", p.id);
       }

@@ -144,7 +144,7 @@ export async function checkInStudent(studentId: string, isTrial = false, extra =
     const { data: created, error } = await supabase.from("student_checkins").insert({ student_id: studentId, admin_id: user.id, is_trial: !!isTrial }).select("id, checked_in_at").single();
     if (error || !created) return { ok: false, error: "Não foi possível registrar o check-in agora. Tente novamente." };
     if ((await getAutoSettings(user.id)).checkin)
-      await notifyStudents(user.id, [studentId], { title: "✅ Check-in confirmado!", body: isTrial ? "Sua aula experimental foi registrada. Bom treino!" : extra ? "Sua segunda aula de hoje foi registrada. Bom treino!" : "Sua aula de hoje foi registrada. Bom treino!", kind: "checkin", url: "/aluno/inicio" });
+      await notifyStudents(user.id, [studentId], { title: "✅ Check-in confirmado!", body: isTrial ? "Sua aula experimental foi registrada. Bom treino!" : "Sua aula de hoje foi registrada. Bom treino!", kind: "checkin", url: "/aluno/inicio" });
     await referralNotice(supabase, user.id, studentId); // indicação: primeira aula do amigo
     if (!isTrial) await retroNotice(supabase, user.id, studentId); // 1º: retrospectiva (aula 10, 20, 30…)
     if (!isTrial) await feeNotices(supabase, user.id, studentId); // 2º: avisos de renovação
@@ -189,8 +189,8 @@ async function retroNotice(supabase: Db, adminId: string, studentId: string) {
   try {
     const { count } = await supabase.from("student_checkins").select("id", { count: "exact", head: true }).eq("student_id", studentId).eq("is_trial", false);
     const n = count || 0;
-    if (n > 0 && n % 10 === 0)
-      await notifyStudents(adminId, [studentId], { title: `Aula ${n} concluída! 🏆`, body: `Você completou ${n === 10 ? "suas primeiras 10 aulas" : "mais 10 aulas"}. Sua retrospectiva está pronta, toque em "Ver agora" para assistir. Ela aparece só uma vez.`, kind: "aviso", url: "/aluno/inicio?retro=1", ref: `retro-${studentId}-${n / 10}` });
+    if (n === 10) // só para o aluno novo que completa as primeiras 10 aulas
+      await notifyStudents(adminId, [studentId], { title: `Aula ${n} concluída! 🏆`, body: `Você completou suas primeiras 10 aulas. Sua retrospectiva está pronta, toque em "Ver agora" para assistir. Ela aparece só uma vez.`, kind: "aviso", url: "/aluno/inicio?retro=1", ref: `retro-${studentId}-${n / 10}` });
   } catch { /* opcional */ }
 }
 
@@ -208,7 +208,12 @@ async function feeNotices(supabase: Db, adminId: string, studentId: string) {
 
     // 2) atraso: uma única vez — primeira aula além do pacote sem novo pagamento, ou aula após vencimento em aberto
     if (cfg.overdue && bal.hasPackages && bal.used === bal.credits + 1)
-      await notifyStudents(adminId, [studentId], { title: "Pacote encerrado", body: "Seu pacote de aulas terminou. Renovação já disponível no app.", kind: "vencimento", url: "/aluno/inicio" });
+      {
+      const { count: pendCount } = await supabase.from("payments").select("id", { count: "exact", head: true }).eq("student_id", studentId).gt("classes", 0).in("status", ["pending", "overdue"]);
+      await notifyStudents(adminId, [studentId], pendCount
+        ? { title: "Novo pacote aguardando pagamento", body: "Seu novo pacote de aulas está aguardando o pagamento. Você segue treinando normalmente.", kind: "vencimento", url: "/aluno/inicio" }
+        : { title: "Pacote encerrado", body: "Seu pacote de aulas terminou. O pagamento do próximo pacote está disponível no app.", kind: "vencimento", url: "/aluno/inicio" });
+    }
     else if (cfg.overdue) {
       const { data: late } = await supabase.from("payments").select("id, due_at").eq("student_id", studentId).in("status", ["pending", "overdue"]).is("overdue_notified_at", null).lt("due_at", todayISO()).order("due_at", { ascending: false });
       const list = (late || []) as { id: string; due_at: string }[];
@@ -243,7 +248,7 @@ export async function giveBadge(studentId: string, fd: FormData) {
   if (!st) return;
   const { error } = await supabase.from("student_badges").insert({ admin_id: user.id, student_id: studentId, title, message: message || null });
   if (error) return;
-  await notifyStudents(user.id, [studentId], { title: `Medalha nova: ${title} 🏅`, body: message || "Seu personal te deu uma medalha. Veja em Conquistas.", kind: "aviso", url: "/aluno/conquistas" });
+  await notifyStudents(user.id, [studentId], { title: `Medalha nova: ${title} 🏅`, body: message || `Você conquistou a medalha ${title}. Veja em Conquistas.`, kind: "aviso", url: "/aluno/conquistas" });
   revalidatePath(`/admin/alunos/${studentId}`);
 }
 

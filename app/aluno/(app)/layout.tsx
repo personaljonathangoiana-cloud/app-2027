@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 export default async function StudentAppLayout({ children }: { children: React.ReactNode }) {
   const ctx = await requireStudent();
   const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
-  const [trainer, { data: fresh, count: unseen }] = await Promise.all([getTrainerForStudent(ctx.adminId), createServiceClient().from("student_notifications").select("id, title, body, url, ref", { count: "exact" })
+  const [trainer, { data: fresh, count: unseen }] = await Promise.all([getTrainerForStudent(ctx.adminId), createServiceClient().from("student_notifications").select("id, title, body, url, ref, kind", { count: "exact" })
     .eq("student_id", ctx.student.id).is("seen_at", null).eq("popup", true).gte("created_at", since).order("created_at", { ascending: true }).limit(5)]);
   return (
     <div className="min-h-screen pb-24">

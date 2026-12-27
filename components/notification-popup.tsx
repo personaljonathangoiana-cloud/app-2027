@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Bell, Check } from "lucide-react";
 import { markNotificationsSeen } from "@/app/aluno/actions";
 
-export type PopupItem = { id: string; title: string; body: string; url: string; ref?: string | null };
+export type PopupItem = { id: string; title: string; body: string; url: string; ref?: string | null; kind?: string | null };
 
 /** Pop-up na tela do aluno para cada aviso novo (além do sininho). */
 export default function NotificationPopup({ items }: { items: PopupItem[] }) {
@@ -24,7 +24,7 @@ export default function NotificationPopup({ items }: { items: PopupItem[] }) {
       if (go && url && url !== "/aluno/notificacoes" && url !== pathname) router.push(url); else router.refresh();
     });
   }
-  const hasLink = cur.url && cur.url !== "/aluno/notificacoes";
+  const hasLink = cur.url && cur.url !== "/aluno/notificacoes" && cur.kind !== "checkin"; // check-in: só "Entendi"
   const renewal = !!cur.ref && cur.ref.startsWith("renov-pop-"); // aviso de renovação: só "Ver agora", leva à cobrança
   return (
     <div className="fixed inset-0 z-[70] grid place-items-center bg-black/80 p-5 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={cur.title}>
