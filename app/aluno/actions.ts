@@ -195,8 +195,7 @@ export async function startRenewalPayment(): Promise<{ ok: boolean; pix?: { refI
   if (!bal?.hasPackages || bal.credits <= 0 || bal.used < bal.credits) return { ok: false };
   const { data: pend } = await db.from("payments").select("id, ip_link, mp_payment_id, mp_qr, mp_qr_b64, mp_expires_at, amount, classes").eq("student_id", ctx.student.id).gt("classes", 0).in("status", ["pending", "overdue"]).order("created_at", { ascending: false }).limit(5);
   const open = (pend || []) as { id: string; ip_link: string | null; mp_payment_id: string | null; mp_qr: string | null; mp_qr_b64: string | null; mp_expires_at: string | null; amount: number | string; classes: number | null }[];
-  const mine = open.find(x => x.mp_payment_id || x.ip_link);
-  if (open.length && !mine) return { ok: false }; // o personal já lançou uma cobrança manual
+  const mine = open.find(x => x.mp_payment_id || x.ip_link) || open[0]; // reaproveita a cobrança já lançada (inclusive a manual do personal)
   if (mine?.mp_qr && mine.mp_expires_at && new Date(mine.mp_expires_at).getTime() > Date.now() + 60_000) return { ok: true, pix: { refId: `pay-${mine.id}`, qr: mine.mp_qr, qrB64: mine.mp_qr_b64 } };
   let id = mine?.id || "", amount = Number(mine?.amount || 0), classes = mine?.classes ?? null;
   if (!id) {

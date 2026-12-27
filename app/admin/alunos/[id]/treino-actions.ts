@@ -204,7 +204,7 @@ async function feeNotices(supabase: Db, adminId: string, studentId: string) {
     const bal = await getClassBalance(supabase, studentId);
     await checkRenewalAlert(supabase, adminId, studentId); // alerta para o personal (independe do aviso ao aluno)
     if (bal.hasPackages && cfg.fee && bal.used === bal.credits)
-      await notifyStudents(adminId, [studentId], { title: "Lembrete de renovação", body: "Esta foi a última aula do seu pacote. Renovação já disponível, consulte.", kind: "vencimento", url: "/aluno/inicio" });
+      await notifyStudents(adminId, [studentId], { title: "Seu pacote está completo", body: "Obrigado pela confiança e pela dedicação. A renovação já está disponível no app.", kind: "vencimento", url: "/aluno/inicio", ref: `renov-pop-${studentId}-${bal.credits}-${todayISO()}` });
 
     // 2) atraso: uma única vez — primeira aula além do pacote sem novo pagamento, ou aula após vencimento em aberto
     if (cfg.overdue && bal.hasPackages && bal.used === bal.credits + 1)

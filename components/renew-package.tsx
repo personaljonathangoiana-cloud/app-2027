@@ -12,33 +12,48 @@ type Mp = { refId: string; qr: string; qrB64: string | null };
 /** Cartão "Renovar pacote": Pix automático (Mercado Pago, com baixa sozinha) ou, se indisponível, o Pix copia e cola do personal. */
 export default function RenewPackage({ code, amountLabel, classes, qrUrl, auto, mp, report }: { code: string; amountLabel: string; classes: number | null; qrUrl: string | null; auto: boolean; mp: Mp | null; left?: number; report?: ClassReport | null }) {
   const router = useRouter();
-  const [pending, start] = useTransition(), [err, setErr] = useState(""), [pix, setPix] = useState<Mp | null>(mp);
-  function go() { start(async () => { setErr(""); const r = await startRenewalPayment().catch(() => ({ ok: false, pix: undefined })); if (r.ok && r.pix) setPix(r.pix); else setErr("Não foi possível gerar o Pix agora. Use o Pix copia e cola abaixo."); }); }
-  const fallback = !auto || !!err;
-  const [copied, setCopied] = useState(false);
-  const [qrOpen, setQrOpen] = useState(false);
+  const [pending, start] = useTransition(), [err, setErr] = useState(""), [pix, setPix] = useState<Mp | null>(mp), [view, setView] = useState<"pix" | "qr">("pix");
+  const [copied, setCopied] = useState(false), [qrOpen, setQrOpen] = useState(false);
   async function copy() {
     try { await navigator.clipboard.writeText(code); }
     catch { const t = document.createElement("textarea"); t.value = code; document.body.appendChild(t); t.select(); try { document.execCommand("copy"); } catch { /* ignore */ } t.remove(); }
     setCopied(true); setTimeout(() => setCopied(false), 2500);
   }
+  function go(v: "pix" | "qr") {
+    setView(v);
+    if (pix) return;
+    start(async () => {
+      setErr("");
+      const r = await startRenewalPayment().catch(() => ({ ok: false, pix: undefined }));
+      if (r.ok && r.pix) setPix(r.pix); else setErr("Não foi possível gerar o Pix agora. Use o Pix copia e cola ou o QR code do personal.");
+    });
+  }
+  const fallback = !auto || !!err;
   return (
-    <section className="rounded-2xl border border-gold/35 bg-gradient-to-br from-[#1a150b] to-[#0c0c0c] p-4">
-      <p className="flex items-center gap-2 text-[15px] font-semibold"><QrCode size={20} className="text-gold" /> Renovar pacote</p>
-      <p className="mt-2 font-display text-2xl font-bold">{amountLabel}{classes ? <span className="ml-2 text-sm font-normal text-neutral-400">· {classes} aulas</span> : null}</p>
-      {report && <div className="mt-3"><ClassReportButton report={report} /></div>}
-      {auto && !pix && (
-        <div className="mt-3">
-          <button type="button" disabled={pending} className="btn-gold jg-shine w-full" onClick={go}><QrCode size={16} /> {pending ? "Gerando o Pix…" : "Renovar pacote novamente"}</button>
-          {err && <p className="mt-2 text-xs text-red-300">{err}</p>}
+    <section className="space-y-3">
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-gold/35 bg-[#1a150b] p-3 pl-4">
+        <div className="min-w-0">
+          <p className="flex items-center gap-2 text-[15px] font-semibold"><QrCode size={18} className="shrink-0 text-gold" /> Renovar pacote</p>
+          <p className="gold-text mt-0.5 text-sm">{amountLabel}{classes ? ` · ${classes} aulas` : ""}</p>
         </div>
-      )}
-      {auto && pix && <div className="mt-3"><PixPanel refId={pix.refId} qr={pix.qr} qrB64={pix.qrB64} amountLabel={amountLabel} onPaid={() => { router.replace("/aluno/inicio?pago=1"); router.refresh(); }} /></div>}
-      {fallback && code && <div className="mt-2 flex gap-2">
-        <button type="button" onClick={() => void copy()} className="btn-gold btn-sm flex-1">{copied ? <><Check size={16} /> Copiado!</> : <><Copy size={16} /> Copiar Pix copia e cola</>}</button>
-      </div>}
-      {fallback && code && qrUrl && <button type="button" onClick={() => setQrOpen(true)} className="btn-outline btn-sm mt-2 w-full"><QrCode size={16} /> Gerar QR code</button>}
-      {fallback && code && <p className="mt-2 text-[11px] text-neutral-500">Abra o app do seu banco, escolha Pix → “Pix copia e cola” e cole.</p>}
+        <div className="flex shrink-0 gap-2">
+          {auto && !err ? (
+            <>
+              <button type="button" disabled={pending} onClick={() => go("pix")} className="btn-gold btn-sm">{pending && view === "pix" ? "Gerando…" : "Pix"}</button>
+              <button type="button" disabled={pending} onClick={() => go("qr")} className="btn-outline btn-sm">{pending && view === "qr" ? "Gerando…" : "QR code"}</button>
+            </>
+          ) : (
+            <>
+              {code && <button type="button" onClick={() => void copy()} className="btn-gold btn-sm">{copied ? <><Check size={14} /> Copiado</> : <><Copy size={14} /> Pix</>}</button>}
+              {code && qrUrl && <button type="button" onClick={() => setQrOpen(true)} className="btn-outline btn-sm">QR code</button>}
+            </>
+          )}
+        </div>
+      </div>
+      {err && <p className="text-xs text-red-300">{err}</p>}
+      {auto && pix && <PixPanel refId={pix.refId} qr={pix.qr} qrB64={view === "qr" ? pix.qrB64 : null} amountLabel={amountLabel} onPaid={() => { router.replace("/aluno/inicio?pago=1"); router.refresh(); }} />}
+      {fallback && code && <p className="text-[11px] text-neutral-500">Abra o app do seu banco, escolha Pix → “Pix copia e cola” e cole.</p>}
+      {report && <ClassReportButton report={report} />}
       {qrOpen && qrUrl && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-black/85 p-4" onClick={() => setQrOpen(false)} role="dialog" aria-modal="true">
           <div className="w-full max-w-xs rounded-2xl bg-white p-4 text-center text-black" onClick={e => e.stopPropagation()}>

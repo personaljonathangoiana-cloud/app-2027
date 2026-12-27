@@ -74,17 +74,18 @@ export default async function StudentHome({ searchParams }: { searchParams: Prom
     const [{ data: stg }, { data: lastPay }, { data: pend }] = await Promise.all([
       db.from("trainer_settings").select("pix_key, pix_name, pix_city, pix_qr_url").eq("admin_id", ctx.adminId).maybeSingle(),
       db.from("payments").select("amount, classes").eq("student_id", ctx.student.id).gt("classes", 0).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-      db.from("payments").select("id, ip_link, mp_payment_id, mp_qr, mp_qr_b64, mp_expires_at").eq("student_id", ctx.student.id).gt("classes", 0).in("status", ["pending", "overdue"])
+      db.from("payments").select("id, ip_link, mp_payment_id, mp_qr, mp_qr_b64, mp_expires_at, amount, classes").eq("student_id", ctx.student.id).gt("classes", 0).in("status", ["pending", "overdue"])
     ]);
     const cfg = stg as { pix_key: string | null; pix_name: string | null; pix_city: string | null; pix_qr_url: string | null } | null;
     const lp = lastPay as { amount: number | string; classes: number | null } | null;
-    const open = (pend || []) as { id: string; ip_link: string | null; mp_payment_id: string | null; mp_qr: string | null; mp_qr_b64: string | null; mp_expires_at: string | null }[];
+    const open = (pend || []) as { id: string; ip_link: string | null; mp_payment_id: string | null; mp_qr: string | null; mp_qr_b64: string | null; mp_expires_at: string | null; amount: number | string; classes: number | null }[];
     const auto = open.find(x => x.mp_payment_id || x.ip_link);
-    const manual = open.filter(x => !x.mp_payment_id && !x.ip_link).length;
     const live = auto && auto.mp_qr && auto.mp_expires_at && new Date(auto.mp_expires_at).getTime() > Date.now() + 60_000 ? auto : null;
-    const amount = Number(lp?.amount || 0);
+    const row = auto || open[0] || null;
+    const amount = Number(row?.amount ?? lp?.amount ?? 0);
+    const rowClasses = row ? row.classes : (lp?.classes ?? null);
     const code = cfg?.pix_key && amount > 0 ? pixPayload({ key: cfg.pix_key, name: cfg.pix_name || trainer.display_name || "Personal", city: cfg.pix_city || "Sao Paulo", amount }) : "";
-    if (auto || (!manual && amount > 0)) renew = { code, amountLabel: money(amount, true), classes: lp?.classes ?? null, qrUrl: cfg?.pix_qr_url ?? null, auto: mpEnabled(), mp: live ? { refId: `pay-${live.id}`, qr: live.mp_qr as string, qrB64: live.mp_qr_b64 } : null };
+    if (amount > 0) renew = { code, amountLabel: money(amount, true), classes: rowClasses, qrUrl: cfg?.pix_qr_url ?? null, auto: mpEnabled(), mp: live ? { refId: `pay-${live.id}`, qr: live.mp_qr as string, qrB64: live.mp_qr_b64 } : null };
   }
   // promoções vigentes para este aluno
   const today0 = todayISO();
