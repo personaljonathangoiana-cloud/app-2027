@@ -35,6 +35,8 @@ async function detect(canvas: HTMLCanvasElement): Promise<Pt[] | null> {
 const MAX_SIDE = 1280;
 const inputCls = "input w-full";
 
+type Best = { canvas: HTMLCanvasElement; lm: Pt[]; y: number };
+
 type Props = {
   action: (fd: FormData) => Promise<void>;
   students: { id: string; full_name: string }[];
@@ -63,7 +65,7 @@ export default function PostureCapture({ action, students, defaultStudent, admin
 
   const viewRef = useRef<HTMLCanvasElement>(null);
   const frameRef = useRef<HTMLCanvasElement | null>(null);
-  const bestRef = useRef<{ canvas: HTMLCanvasElement; lm: Pt[]; y: number } | null>(null);
+  const bestRef = useRef<Best | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const liveRef = useRef(false);
@@ -180,7 +182,7 @@ export default function PostureCapture({ action, students, defaultStudent, admin
   }
   function startTracking() { bestRef.current = null; trackingRef.current = true; setTracking(true); }
   function stopTracking() {
-    const best = bestRef.current;
+    const best = bestRef.current as Best | null;
     stopCamera();
     if (best) {
       const c = sizeFrame(best.canvas.width, best.canvas.height);
@@ -223,7 +225,7 @@ export default function PostureCapture({ action, students, defaultStudent, admin
       if (!dur) throw new Error("video");
       const step = Math.max(0.1, dur / 150);
       bestRef.current = null;
-      let last: Pt[] | null = null;
+      let last = null as Pt[] | null;
       for (let t = 0, n = 0; t < dur; t += step, n++) {
         setBusy(`Analisando o vídeo... ${Math.round((t / dur) * 100)}%`);
         await new Promise<void>(ok => { const done = () => { v.removeEventListener("seeked", done); ok(); }; v.addEventListener("seeked", done); v.currentTime = t; setTimeout(done, 3000); });
@@ -232,7 +234,7 @@ export default function PostureCapture({ action, students, defaultStudent, admin
         const pts = await detect(c);
         if (pts) { last = pts; considerBest(pts); }
       }
-      const best = bestRef.current;
+      const best = bestRef.current as Best | null;
       if (best) {
         const c = sizeFrame(best.canvas.width, best.canvas.height);
         c.getContext("2d")?.drawImage(best.canvas, 0, 0, c.width, c.height);
