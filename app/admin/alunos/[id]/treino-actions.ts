@@ -222,7 +222,7 @@ async function feeNotices(supabase: Db, adminId: string, studentId: string) {
         await notifyStudents(adminId, [studentId], { title: "Renovação disponível", body: "Seu pacote está disponível para renovação no app.", kind: "vencimento", url: "/aluno/inicio" });
     }
     else if (cfg.overdue) {
-      const { data: late } = await supabase.from("payments").select("id, due_at").eq("student_id", studentId).in("status", ["pending", "overdue"]).is("overdue_notified_at", null).lt("due_at", todayISO()).order("due_at", { ascending: false });
+      const { data: late } = await supabase.from("payments").select("id, due_at").eq("student_id", studentId).gt("classes", 0).in("status", ["pending", "overdue"]).is("overdue_notified_at", null).lt("due_at", todayISO()).order("due_at", { ascending: false });
       const list = (late || []) as { id: string; due_at: string }[];
       if (list.length) {
         const [y, m, d] = list[0].due_at.split("-");
