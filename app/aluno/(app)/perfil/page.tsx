@@ -1,4 +1,5 @@
-import { Instagram, LogOut, MessageCircle, Phone, Ruler } from "lucide-react";
+import Link from "next/link";
+import { ChevronRight, Instagram, LogOut, MessageCircle, Phone, Receipt, Ruler } from "lucide-react";
 import { requireStudent } from "@/lib/student-session";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { getTrainerForStudent } from "@/lib/student-data";
@@ -32,6 +33,8 @@ export default async function StudentProfile() {
         {(st.height_m || st.weight_kg) && <Row icon={<Ruler size={18} />} label="Altura e peso">{[st.height_m ? `${String(st.height_m).replace(".", ",")} m` : null, st.weight_kg ? `${String(st.weight_kg).replace(".", ",")} kg` : null].filter(Boolean).join(" · ")}</Row>}
         {st.goals && <Row icon={<span className="text-base">🎯</span>} label="Objetivos">{st.goals}</Row>}
       </div>
+
+      <Link href="/aluno/pagamentos" className="card flex items-center gap-3 p-3.5"><span className="icon-tile !h-10 !w-10"><Receipt size={18} /></span><span className="flex-1 text-sm font-semibold">Meus pagamentos e recibos</span><ChevronRight size={16} className="text-neutral-500" /></Link>
 
       {trainer.whatsapp && (
         <a href={waLink(trainer.whatsapp, `Olá, ${firstName(trainer.display_name)}! `)} target="_blank" rel="noreferrer" className="btn-outline w-full justify-center"><MessageCircle size={17} /> Falar com {firstName(trainer.display_name)} no WhatsApp</a>

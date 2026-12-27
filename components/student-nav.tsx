@@ -15,7 +15,7 @@ const ITEMS = [
 export default function StudentNav() {
   const path = usePathname();
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-gold/20 bg-black/95" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
+    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-gold/20 bg-black/95 print:hidden" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
       <div className="mx-auto grid max-w-lg grid-cols-6">
         {ITEMS.map(({ href, label, Icon }) => {
           const active = path === href || path.startsWith(href + "/");

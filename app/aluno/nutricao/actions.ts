@@ -49,3 +49,16 @@ export async function orderPaid(orderId: string): Promise<{ ok: boolean }> {
   revalidatePath("/aluno/nutricao"); revalidatePath("/admin/nutricao"); revalidatePath("/admin");
   return { ok: !!o };
 }
+
+/** Pix vencido (vale 24 h): gera um novo para o mesmo pedido em aberto. */
+export async function newOrderPix(orderId: string): Promise<{ ok: boolean; pix?: PixData }> {
+  const ctx = await requireStudent();
+  if (!isUuid(orderId)) return { ok: false };
+  const db = createServiceClient();
+  const { data } = await db.from("nutrition_orders").select("id, pack_name, price, delivery_fee").eq("id", orderId).eq("student_id", ctx.student.id).eq("status", "aguardando").maybeSingle();
+  const o = data as { id: string; pack_name: string; price: number | string; delivery_fee: number | string | null } | null;
+  if (!o) return { ok: false };
+  const pix = await attachPix({ orderId: o.id, packName: o.pack_name, price: Number(o.price), fee: Number(o.delivery_fee || 0), name: ctx.student.full_name });
+  revalidatePath("/aluno/nutricao");
+  return pix ? { ok: true, pix } : { ok: false };
+}

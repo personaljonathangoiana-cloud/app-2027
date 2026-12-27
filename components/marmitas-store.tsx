@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Check, Copy, ExternalLink, X } from "lucide-react";
-import { orderPack } from "@/app/aluno/nutricao/actions";
+import { newOrderPix, orderPack } from "@/app/aluno/nutricao/actions";
 import { orderPublic } from "@/app/marmitas/actions";
 import PixPanel from "@/components/pix-panel";
 import { ORDER_BADGE, ORDER_LABEL, type OrderStatus } from "@/lib/marmitas";
@@ -13,6 +13,8 @@ export type StoreOrder = { id: string; packName: string; quantity: number; price
 function OrderCard({ o }: { o: StoreOrder }) {
   const router = useRouter();
   const [copied, setCopied] = useState(false);
+  const [fresh, setFresh] = useState<{ qr: string; qrB64: string | null } | null>(null), [gen, setGen] = useState(false), [genErr, setGenErr] = useState(false);
+  async function newPix() { setGen(true); setGenErr(false); const r = await newOrderPix(o.id).catch(() => ({ ok: false, pix: undefined })); setGen(false); if (r.ok && r.pix) setFresh({ qr: r.pix.qr, qrB64: r.pix.qrB64 }); else setGenErr(true); }
   async function copy() {
     if (!o.pix) return;
     try { await navigator.clipboard.writeText(o.pix); } catch { const t = document.createElement("textarea"); t.value = o.pix; document.body.appendChild(t); t.select(); try { document.execCommand("copy"); } catch { /* ignore */ } t.remove(); }
@@ -25,8 +27,11 @@ function OrderCard({ o }: { o: StoreOrder }) {
         <span className={ORDER_BADGE[o.status]}>{ORDER_LABEL[o.status]}</span>
       </div>
       {o.status === "aguardando" && o.mpQr && <div className="mt-3"><PixPanel refId={`nm-${o.id}`} qr={o.mpQr} qrB64={o.mpQrB64 ?? null} amountLabel={o.priceLabel} onPaid={() => router.refresh()} /></div>}
-      {o.status === "aguardando" && !o.mpQr && (
+      {o.status === "aguardando" && !o.mpQr && fresh && <div className="mt-3"><PixPanel refId={`nm-${o.id}`} qr={fresh.qr} qrB64={fresh.qrB64} amountLabel={o.priceLabel} onPaid={() => router.refresh()} /></div>}
+      {o.status === "aguardando" && !o.mpQr && !fresh && (
         <div className="mt-3 space-y-2">
+          <button type="button" disabled={gen} onClick={() => void newPix()} className="btn-gold btn-sm w-full">{gen ? "Gerando…" : "Gerar novo Pix"}</button>
+          {genErr && <p className="text-xs text-red-300">Não foi possível gerar agora. Tente de novo em instantes.</p>}
           {o.payUrl && <a href={o.payUrl} className="btn-gold btn-sm jg-shine w-full"><ExternalLink size={14} /> Pagar agora (Pix ou cartão)</a>}
           {o.pix && <button type="button" onClick={() => void copy()} className={`${o.payUrl ? "btn-outline" : "btn-gold"} btn-sm w-full`}>{copied ? <><Check size={15} /> Copiado!</> : <><Copy size={15} /> Copiar Pix copia e cola</>}</button>}
         </div>
