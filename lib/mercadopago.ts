@@ -39,7 +39,7 @@ export async function createPixFor(p: { kind: "nm" | "pay"; id: string; amount: 
     const r = await mp("/v1/payments", {
       method: "POST", idem: crypto.randomUUID(),
       body: JSON.stringify({
-        transaction_amount: Math.round(p.amount * 100) / 100, description: p.description.slice(0, 120), payment_method_id: "pix",
+        transaction_amount: Math.round(p.amount * 100) / 100, description: `Jonathan Goiana Performance e Saúde - ${p.description}`.slice(0, 120), payment_method_id: "pix",
         payer: { email: "cliente@jgperformance.vercel.app", first_name: (p.name || "Cliente").split(" ")[0].slice(0, 40) },
         external_reference: refId, notification_url: `${origin}/api/webhooks/mercadopago`, date_of_expiration: expires.toISOString().replace("Z", "+00:00")
       })
