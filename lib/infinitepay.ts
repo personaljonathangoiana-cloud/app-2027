@@ -58,23 +58,31 @@ function findUrl(v: unknown, depth = 0): string | null {
   return null;
 }
 
-/** Cria a página de pagamento (Pix ou cartão) de um pedido. Devolve o endereço, ou null se a InfinitePay não respondeu. */
-export async function createCheckoutLink(p: { handle: string; orderNsu: string; items: IpItem[]; redirectUrl: string; webhookUrl: string; customerName?: string | null; customerPhone?: string | null }): Promise<string | null> {
+/** Cria a página de pagamento (Pix ou cartão) de um pedido. Devolve o endereço, ou null se a InfinitePay não respondeu.
+ *  Nome, telefone e e-mail do aluno já vão preenchidos, para a página pedir o mínimo. Se existir a chave de integração (INFINITEPAY_API_KEY, só na Vercel), também desliga o pedido de endereço de entrega. */
+export async function createCheckoutLink(p: { handle: string; orderNsu: string; items: IpItem[]; redirectUrl: string; webhookUrl: string; customerName?: string | null; customerPhone?: string | null; customerEmail?: string | null }): Promise<string | null> {
   try {
     const digits = (p.customerPhone || "").replace(/\D/g, "").replace(/^55/, "");
     const customer: Record<string, string> = {};
     if (p.customerName) customer.name = p.customerName.slice(0, 80);
     if (digits.length === 10 || digits.length === 11) customer.phone_number = `+55${digits}`;
-    const res = await fetch(`${API}/links`, {
-      method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store", signal: AbortSignal.timeout(12_000),
-      body: JSON.stringify({ handle: p.handle, order_nsu: p.orderNsu, items: p.items, redirect_url: p.redirectUrl, webhook_url: p.webhookUrl, ...(Object.keys(customer).length ? { customer } : {}) })
-    });
-    const txt = await res.text();
-    if (!res.ok) { console.error("[infinitepay] criar link falhou", res.status, txt.slice(0, 300)); return null; }
+    const mail = (p.customerEmail || "").trim();
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail) && mail.length <= 120) customer.email = mail;
+    const apiKey = process.env.INFINITEPAY_API_KEY || "";
+    const base = { handle: p.handle, order_nsu: p.orderNsu, items: p.items, redirect_url: p.redirectUrl, webhook_url: p.webhookUrl, ...(Object.keys(customer).length ? { customer } : {}) };
+    const call = async (body: Record<string, unknown>) => {
+      const res = await fetch(`${API}/links`, {
+        method: "POST", headers: { "Content-Type": "application/json", ...(apiKey ? { "X-Api-Key": apiKey } : {}) }, cache: "no-store", signal: AbortSignal.timeout(12_000), body: JSON.stringify(body)
+      });
+      return { ok: res.ok, status: res.status, txt: await res.text() };
+    };
+    let r = await call(apiKey ? { ...base, options: { require_delivery_address: false } } : base);
+    if (!r.ok && apiKey) r = await call(base); // se a chave ou a opção forem recusadas, tenta o link comum
+    if (!r.ok) { console.error("[infinitepay] criar link falhou", r.status, r.txt.slice(0, 300)); return null; }
     let json: unknown = null;
-    try { json = JSON.parse(txt); } catch { /* resposta fora do padrão */ }
+    try { json = JSON.parse(r.txt); } catch { /* resposta fora do padrão */ }
     const url = findUrl(json);
-    if (!url) console.error("[infinitepay] resposta sem endereço", txt.slice(0, 300));
+    if (!url) console.error("[infinitepay] resposta sem endereço", r.txt.slice(0, 300));
     return url;
   } catch (e) { console.error("[infinitepay] erro ao criar link", e); return null; }
 }
