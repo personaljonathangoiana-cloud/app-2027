@@ -112,6 +112,11 @@ export async function saveTrainerWorkout(studentId: string, input: SaveInput): P
     }
 
     await checkPlanPenultimate(supabase, user.id, studentId, input.planId);
+    // aviso de renovação para o aluno: só ao terminar o treino (aulas experimentais não entram)
+    if (isUuid(input.checkinId)) {
+      const { data: ck } = await supabase.from("student_checkins").select("is_trial").eq("id", input.checkinId).eq("student_id", studentId).maybeSingle();
+      if (ck && !(ck as { is_trial: boolean | null }).is_trial) await feeNotices(supabase, user.id, studentId, "finish");
+    }
     if (isUuid(input.checkinId)) await supabase.from("student_checkins").update({ session_id: sessionId, plan_id: input.planId }).eq("id", input.checkinId).eq("student_id", studentId);
 
     const report = buildReport({
@@ -150,7 +155,7 @@ export async function checkInStudent(studentId: string, isTrial = false, extra =
       await notifyStudents(user.id, [studentId], { title: "✅ Check-in confirmado!", body: isTrial ? "Sua aula experimental foi registrada. Bom treino!" : "Sua aula de hoje foi registrada. Bom treino!", kind: "checkin", url: "/aluno/inicio" });
     await referralNotice(supabase, user.id, studentId); // indicação: primeira aula do amigo
     if (!isTrial) await retroNotice(supabase, user.id, studentId); // 1º: retrospectiva (aula 10, 20, 30…)
-    if (!isTrial) await feeNotices(supabase, user.id, studentId); // 2º: avisos de renovação
+    if (!isTrial) await feeNotices(supabase, user.id, studentId, "checkin"); // 2º: avisos de renovação
     revalidatePath(`/admin/alunos/${studentId}`);
     const c = created as { id: string; checked_in_at: string };
     return { ok: true, id: c.id, at: c.checked_in_at, already: false };
@@ -198,19 +203,19 @@ async function retroNotice(supabase: Db, adminId: string, studentId: string) {
 }
 
 /** Avisos financeiros discretos, disparados só no check-in do aluno (nunca quebram o check-in). */
-async function feeNotices(supabase: Db, adminId: string, studentId: string) {
+async function feeNotices(supabase: Db, adminId: string, studentId: string, phase: "checkin" | "finish") {
   try {
     const { data: st } = await supabase.from("trainer_settings").select("notify_fee, fee_reminder_class, notify_overdue").eq("admin_id", adminId).maybeSingle();
     const cfg = { fee: true, nth: 10, overdue: true, ...(st ? { fee: (st as { notify_fee: boolean }).notify_fee, nth: (st as { fee_reminder_class: number }).fee_reminder_class, overdue: (st as { notify_overdue: boolean }).notify_overdue } : {}) };
 
-    // 1) pacote de aulas: aviso na última aula do pacote (saldo = aulas pagas − check-ins)
+    // 1) pacote de aulas: aviso na última aula do pacote (saldo = aulas pagas − check-ins). O aviso de renovação do ALUNO só sai ao terminar o treino.
     const bal = await getClassBalance(supabase, studentId);
-    await checkRenewalAlert(supabase, adminId, studentId); // alerta para o personal (independe do aviso ao aluno)
-    if (bal.hasPackages && cfg.fee && bal.used === bal.credits)
+    if (phase === "checkin") await checkRenewalAlert(supabase, adminId, studentId); // alerta para o personal (independe do aviso ao aluno)
+    if (phase === "finish" && bal.hasPackages && cfg.fee && bal.used === bal.credits)
       await notifyStudents(adminId, [studentId], { title: "Seu pacote está completo", body: "Obrigado pela confiança e pela dedicação. A renovação já está disponível no app.", kind: "vencimento", url: "/aluno/inicio", ref: `renov-pop-${studentId}-${bal.credits}-${todayISO()}` });
 
     // 1b) novo pacote já pago: aviso na primeira aula dele
-    if (cfg.fee && bal.hasPackages) {
+    if (phase === "checkin" && cfg.fee && bal.hasPackages) {
       const { data: lastPaid } = await supabase.from("payments").select("classes").eq("student_id", studentId).eq("status", "paid").gt("classes", 0).order("paid_at", { ascending: false, nullsFirst: false }).limit(1).maybeSingle();
       const L = Number((lastPaid as { classes: number } | null)?.classes || 0);
       if (L > 0 && bal.credits > L && bal.used === bal.credits - L + 1)
@@ -218,13 +223,13 @@ async function feeNotices(supabase: Db, adminId: string, studentId: string) {
     }
 
     // 2) atraso: uma única vez — primeira aula além do pacote sem novo pagamento, ou aula após vencimento em aberto
-    if (cfg.overdue && bal.hasPackages && bal.used === bal.credits + 1) {
+    if (phase === "finish" && cfg.overdue && bal.hasPackages && bal.used === bal.credits + 1) {
       // 1ª aula depois do pacote: só avisa se já existe uma cobrança de novo pacote em aberto (sem cobrança lançada, o aluno não recebe pop-up; o personal já tem o alerta)
       const { count: pendCount } = await supabase.from("payments").select("id", { count: "exact", head: true }).eq("student_id", studentId).gt("classes", 0).in("status", ["pending", "overdue"]);
       if (pendCount)
         await notifyStudents(adminId, [studentId], { title: "Renovação disponível", body: "Seu pacote está disponível para renovação no app.", kind: "vencimento", url: "/aluno/inicio" });
     }
-    else if (cfg.overdue) {
+    else if (phase === "finish" && cfg.overdue) {
       const { data: late } = await supabase.from("payments").select("id, due_at").eq("student_id", studentId).gt("classes", 0).in("status", ["pending", "overdue"]).is("overdue_notified_at", null).lt("due_at", todayISO()).order("due_at", { ascending: false });
       const list = (late || []) as { id: string; due_at: string }[];
       if (list.length) {
