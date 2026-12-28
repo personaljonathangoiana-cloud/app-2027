@@ -1,6 +1,8 @@
 import { Field } from "@/components/ui";
 import { SubmitButton } from "@/components/confirm-button";
 import type { Student } from "@/lib/types";
+import InstagramField from "@/components/instagram-field";
+import { isValidInstagram } from "@/lib/instagram";
 
 export default function StudentForm({ action, student, submitLabel }: { action: (fd: FormData) => Promise<void>; student?: Student | null; submitLabel: string }) {
   const st = student;
@@ -12,6 +14,7 @@ export default function StudentForm({ action, student, submitLabel }: { action: 
           <Field label="Nome completo *" className="sm:col-span-2"><input name="full_name" required minLength={2} maxLength={120} defaultValue={st?.full_name} className="input" placeholder="Ex.: Ana Silva" /></Field>
           <Field label="WhatsApp"><input name="phone" type="tel" defaultValue={st?.phone || ""} className="input" placeholder="(11) 99999-9999" /></Field>
           <Field label="E-mail"><input name="email" type="email" defaultValue={st?.email || ""} className="input" placeholder="aluno@email.com" /></Field>
+          <Field label="Instagram" className="sm:col-span-2"><InstagramField defaultValue={(() => { const ig = (st as { instagram?: string | null } | null | undefined)?.instagram || ""; return isValidInstagram(ig) ? ig : ""; })()} /></Field>
           <Field label="Data de nascimento"><input name="birth_date" type="date" defaultValue={st?.birth_date || ""} className="input" /></Field>
           <Field label="Início do acompanhamento"><input name="start_date" type="date" defaultValue={st?.start_date || new Date().toISOString().slice(0, 10)} className="input" /></Field>
           {st && (

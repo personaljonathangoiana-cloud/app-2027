@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { flash, intOrNull, isDate, isUuid, nOrNull, s, sOrNull } from "@/lib/forms";
+import { cleanInstagram, isValidInstagram } from "@/lib/instagram";
 import { CODE_VALID_DAYS, codeHint, generateAccessCode, hashAccessCode } from "@/lib/student-session";
 
 function studentPayload(fd: FormData) {
@@ -17,7 +18,8 @@ function studentPayload(fd: FormData) {
     due_day: due && due >= 1 && due <= 31 ? due : null,
     goals: sOrNull(fd, "goals", 2000),
     restrictions: sOrNull(fd, "restrictions", 2000),
-    notes: sOrNull(fd, "notes", 4000)
+    notes: sOrNull(fd, "notes", 4000),
+    instagram: (() => { const raw = s(fd, "instagram", 60); const u = cleanInstagram(raw); return isValidInstagram(u) ? u : raw.toLowerCase() === "não tenho" ? "não tenho" : null; })()
   };
 }
 
