@@ -184,7 +184,15 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
     if (checkinId) {
       if (stage !== "summary" && loadDraft()) { openSheet(); return; } // rascunho de hoje: retoma
       setExtraMode(true); setTrial(false); setConfirmOpen(true);       // já houve check-in hoje: pergunta se é outra aula
-    } else { setExtraMode(false); setConfirmOpen(true); }
+    } else { void autoCheckin(); } // primeiro check-in do dia: registra direto, sem perguntar
+  };
+  const autoCheckin = async () => {
+    if (ckBusy) return;
+    setCkBusy(true); setExtraMode(false); setTrial(false);
+    const res = await checkInStudent(studentId, false, false).catch(() => null);
+    setCkBusy(false);
+    if (!res || !res.ok) { setCkError(res && !res.ok ? res.error : "Não foi possível registrar o check-in agora. Tente novamente."); setConfirmOpen(true); return; }
+    setCheckinId(res.id); openSheet();
   };
   const confirmCheckin = async () => {
     setCkBusy(true); setCkError(null);
