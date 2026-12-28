@@ -89,7 +89,7 @@ export async function settleMp(paymentId: string): Promise<{ ok: boolean }> {
       let who = o.customer_name || "Cliente";
       if (o.student_id) { const { data: st } = await db.from("students").select("full_name").eq("id", o.student_id).maybeSingle(); who = (st as { full_name: string } | null)?.full_name || "Aluno"; }
       await db.from("admin_alerts").upsert({ admin_id: o.admin_id, student_id: o.student_id, kind: "pedido_pago", title: `Pedido de marmitas pago: ${who}`, body: `${o.pack_name} · ${money(total, true)} · ${o.delivery_method === "entrega" ? "Entrega" : "Retirada (combinar pelo WhatsApp)"}`, url: "/admin/nutricao", ref: `mpago-${id}` }, { onConflict: "admin_id,ref", ignoreDuplicates: true });
-      if (o.student_id) await notifyStudents(o.admin_id, [o.student_id], { title: "🧾 Pagamento confirmado", body: "Recebemos o pagamento do seu pedido de marmitas. Obrigado!", kind: "pagamento", url: "/aluno/nutricao", ref: `mpago-${id}` });
+      if (o.student_id) await notifyStudents(o.admin_id, [o.student_id], { title: "🧾 Pagamento confirmado", body: "Recebemos o pagamento do seu pedido de marmitas. Obrigado!", kind: "pagamento", url: `/aluno/pagamentos/m-${id}`, ref: `mpago-${id}` });
     }
     return { ok: true };
   }
@@ -104,7 +104,7 @@ export async function settleMp(paymentId: string): Promise<{ ok: boolean }> {
     const { data: st } = await db.from("students").select("full_name").eq("id", p.student_id).maybeSingle();
     const who = (st as { full_name: string } | null)?.full_name || "Aluno";
     await db.from("admin_alerts").upsert({ admin_id: p.admin_id, student_id: p.student_id, kind: "renovacao_paga", title: `Renovação paga pelo app: ${who}`, body: `${money(p.amount, true)}${p.classes ? ` · ${p.classes} aulas` : ""}`, url: `/admin/alunos/${p.student_id}`, ref: `ippay-${id}` }, { onConflict: "admin_id,ref", ignoreDuplicates: true });
-    await notifyStudents(p.admin_id, [p.student_id], { title: "🧾 Pagamento recebido", body: "Obrigado!", kind: "pagamento", url: "/aluno/inicio", ref: `paid-${id}` });
+    await notifyStudents(p.admin_id, [p.student_id], { title: "🧾 Pagamento recebido", body: "Obrigado!", kind: "pagamento", url: `/aluno/pagamentos/p-${id}`, ref: `paid-${id}` });
   }
   return { ok: true };
 }

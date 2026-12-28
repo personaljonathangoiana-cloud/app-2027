@@ -1,14 +1,16 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, Clock, Dumbbell, Play } from "lucide-react";
+import { ChevronLeft, Clock, Dumbbell } from "lucide-react";
 import { requireStudent } from "@/lib/student-session";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { isUuid } from "@/lib/forms";
-import { muscleLabel } from "@/lib/muscles";
 import { contractionLabel } from "@/lib/contraction";
 import { templateCategoryLabel } from "@/lib/templates";
 import { buildTemplateSheet } from "@/lib/templates-data";
 import TemplateStart from "@/components/template-start";
+import WorkoutRunner from "@/components/workout-runner";
+import { finishTemplateWorkout } from "@/app/aluno/actions";
+import { isCardio } from "@/lib/cardio";
 
 export const metadata = { title: "Treino" };
 
@@ -32,33 +34,13 @@ export default async function StudentTemplate({ params }: { params: Promise<{ id
         {template.description && <p className="mt-2 whitespace-pre-line text-sm text-neutral-300">{template.description}</p>}
       </div>
       <TemplateStart plan={plan} label={ctx.student.full_name} className="btn-gold w-full justify-center py-3.5 text-base font-extrabold tracking-wide" />
-      <ul className="space-y-3">
-        {items.map((it, n) => {
-          const ex = plan.items[n];
-          const line = [ex.sets ? `${ex.sets} séries` : null, ex.reps ? (ex.isTime ? ex.reps : `${ex.reps} reps`) : null, ex.load, ex.rest ? `${ex.rest}s descanso` : null, ex.hz ? `HTZ ${ex.hz}` : null, contractionLabel(it.contraction_type)].filter(Boolean).join(" · ");
-          const muscles = [...ex.primary, ...ex.secondary].map(muscleLabel).join(", ");
-          return (
-            <li key={it.id} className="card p-4">
-              <div className="flex items-start gap-3">
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg gold-gradient font-display text-sm font-bold text-black">{n + 1}</span>
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold">{ex.name}</p>
-                  {line && <p className="text-xs text-neutral-300">{line}</p>}
-                  {muscles && <p className="mt-0.5 text-xs text-neutral-500">{muscles}</p>}
-                  {ex.instructions && <p className="mt-2 rounded-lg border border-gold/20 bg-gold/[.05] p-2.5 text-xs text-neutral-200">{ex.instructions}</p>}
-                  {ex.videoUrl && (
-                    <details className="mt-2">
-                      <summary className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-gold-soft"><Play size={12} /> Ver vídeo</summary>
-                      <video src={ex.videoUrl} controls playsInline preload="none" className="mt-2 w-full rounded-xl bg-black" />
-                    </details>
-                  )}
-                  {!ex.videoUrl && ex.externalUrl && <a href={ex.externalUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-gold-soft"><Play size={12} /> Ver vídeo</a>}
-                </div>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+      <WorkoutRunner mode="track" planId={`modelo-${template.id}`} planName={template.name} notes={null} action={finishTemplateWorkout.bind(null, template.id)}
+        items={plan.items.map((ex, n) => ({
+          id: ex.itemId, exerciseId: ex.exerciseId, name: ex.name, description: ex.description, equipment: ex.equipment, cardio: isCardio(ex.category),
+          extra: [ex.hz ? `HTZ ${ex.hz}` : null, contractionLabel(items[n]?.contraction_type)].filter(Boolean).join(" · ") || undefined,
+          sets: ex.sets, reps: ex.reps, load: ex.load, rest: ex.rest, instructions: ex.instructions, videoUrl: ex.videoUrl, externalUrl: ex.externalUrl,
+          primary: ex.primary, secondary: ex.secondary, stabilizer: ex.stabilizer, lastLoad: null
+        }))} />
     </div>
   );
 }

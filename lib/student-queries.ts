@@ -12,7 +12,7 @@ type PlanRow = WorkoutsPlan & { focus: string | null; workout_plan_items: { work
 export async function getStudentPlans(studentId: string) {
   const db = createServiceClient();
   const { data } = await db.from("workout_plans").select("id, name, focus, weekday, workouts, workout_names, workout_days, workout_plan_items(workout_no)")
-    .eq("student_id", studentId).eq("active", true).order("sort_order").order("name");
+    .eq("student_id", studentId).eq("active", true).not("published_at", "is", null).order("sort_order").order("name");
   const plans = rows<PlanRow>(data);
   const done = await doneWorkouts(db, studentId, plans.map(p => p.id));
   const last = new Map(done.map(d => [d.key, d.at]));

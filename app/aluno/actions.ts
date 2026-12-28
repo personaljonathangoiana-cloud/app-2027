@@ -12,6 +12,7 @@ import { checkPlanPenultimate } from "@/lib/plan-alerts";
 import { notifyWaitlist, slotBusy, waitWhen, WAIT_MIN_LEAD_MIN } from "@/lib/waitlist";
 import { localInputToISO as toLocalISO } from "@/lib/format";
 import { notifyStudents } from "@/lib/notify";
+import { buildTemplateSheet } from "@/lib/templates-data";
 
 type ItemIn = { exercise_id: string; completed: boolean; actual_load?: string; actual_reps?: string };
 
@@ -49,6 +50,39 @@ export async function finishWorkout(planId: string, workoutNo: number, fd: FormD
     })));
   }
   await checkPlanPenultimate(db, ctx.adminId, ctx.student.id, planId);
+  revalidatePath("/aluno/inicio");
+  flash("/aluno/inicio?concluido=1", "Treino concluído! Mandou bem! 💪");
+}
+
+/** Conclui um treino da biblioteca de treinos feito pelo próprio aluno (séries marcadas, cargas, esforço). */
+export async function finishTemplateWorkout(templateId: string, fd: FormData) {
+  const ctx = await requireStudent();
+  if (!isUuid(templateId)) flash("/aluno/treinos", "Treino inválido.", "erro");
+  const back = `/aluno/treinos/modelo/${templateId}`;
+  const db = createServiceClient();
+  const built = await buildTemplateSheet(db, templateId, ctx.adminId);
+  if (!built || !built.template.active) flash("/aluno/treinos", "Treino não encontrado.", "erro");
+  const allowed = new Map<string, string>();
+  for (const it of built!.plan.items) allowed.set(it.exerciseId, it.name);
+  let items: ItemIn[] = [];
+  try { const parsed = JSON.parse(s(fd, "items", 20000) || "[]"); if (Array.isArray(parsed)) items = parsed; } catch { items = []; }
+  items = items.filter(i => i && typeof i.exercise_id === "string" && allowed.has(i.exercise_id)).slice(0, 60);
+  const duration = intOrNull(fd, "duration_minutes");
+  const effort = intOrNull(fd, "effort");
+  const { data: session, error } = await db.from("workout_sessions").insert({
+    student_id: ctx.student.id, admin_id: ctx.adminId, plan_id: null, workout_no: null, plan_name: built!.template.name,
+    duration_minutes: duration && duration > 0 && duration < 600 ? duration : null,
+    effort: effort && effort >= 1 && effort <= 10 ? effort : null,
+    notes: s(fd, "notes", 1000) || null
+  }).select("id").single();
+  if (error || !session) flash(back, "Não foi possível salvar o treino. Tente novamente.", "erro");
+  if (items.length) {
+    await db.from("workout_session_items").insert(items.map(i => ({
+      session_id: session.id, exercise_id: i.exercise_id, exercise_name: allowed.get(i.exercise_id) || null, completed: !!i.completed,
+      actual_load: typeof i.actual_load === "string" ? i.actual_load.slice(0, 40) || null : null,
+      actual_reps: typeof i.actual_reps === "string" ? i.actual_reps.slice(0, 40) || null : null
+    })));
+  }
   revalidatePath("/aluno/inicio");
   flash("/aluno/inicio?concluido=1", "Treino concluído! Mandou bem! 💪");
 }
@@ -171,6 +205,15 @@ export async function claimWaitlistOffer(offerId: string) {
 }
 
 /** Marca avisos como vistos (usado ao fechar o pop-up). */
+/** Avisos de pagamento ainda não vistos: o pop-up consulta de tempos em tempos para aparecer assim que o pagamento é confirmado. */
+export async function fetchPaymentPopups(): Promise<{ id: string; title: string; body: string; url: string; ref: string | null; kind: string | null }[]> {
+  const ctx = await requireStudent();
+  const since = new Date(Date.now() - 2 * 86_400_000).toISOString();
+  const { data } = await createServiceClient().from("student_notifications").select("id, title, body, url, ref, kind")
+    .eq("student_id", ctx.student.id).is("seen_at", null).eq("popup", true).eq("kind", "pagamento").gte("created_at", since).order("created_at", { ascending: true }).limit(3);
+  return (data || []) as { id: string; title: string; body: string; url: string; ref: string | null; kind: string | null }[];
+}
+
 export async function markNotificationsSeen(ids: string[]) {
   const ctx = await requireStudent();
   const clean = (Array.isArray(ids) ? ids : []).filter(i => typeof i === "string" && /^[0-9a-f-]{36}$/i.test(i)).slice(0, 20);

@@ -1,8 +1,8 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Bell, Check } from "lucide-react";
-import { markNotificationsSeen } from "@/app/aluno/actions";
+import { fetchPaymentPopups, markNotificationsSeen } from "@/app/aluno/actions";
 
 export type PopupItem = { id: string; title: string; body: string; url: string; ref?: string | null; kind?: string | null };
 
@@ -12,7 +12,19 @@ export default function NotificationPopup({ items }: { items: PopupItem[] }) {
   const router = useRouter();
   const [done, setDone] = useState<string[]>([]);
   const [, start] = useTransition();
-  const queue = items.filter(i => !done.includes(i.id));
+  const [extra, setExtra] = useState<PopupItem[]>([]);
+  // avisos de pagamento que chegam com o app aberto (ex.: Pix confirmado) aparecem na tela sem precisar sair e voltar
+  useEffect(() => {
+    let stop = false;
+    const check = async () => {
+      if (document.visibilityState !== "visible") return;
+      try { const r = await fetchPaymentPopups(); if (!stop && r.length) setExtra(prev => [...prev, ...r.filter(x => !prev.some(p => p.id === x.id))]); } catch { /* sem conexão */ }
+    };
+    const t = setInterval(check, 12000);
+    document.addEventListener("visibilitychange", check);
+    return () => { stop = true; clearInterval(t); document.removeEventListener("visibilitychange", check); };
+  }, []);
+  const queue = [...items, ...extra.filter(e => !items.some(i => i.id === e.id))].filter(i => !done.includes(i.id));
   const cur = queue[0];
   if (!cur || pathname.startsWith("/aluno/notificacoes")) return null;
 
@@ -34,7 +46,7 @@ export default function NotificationPopup({ items }: { items: PopupItem[] }) {
         <p className="mt-2 whitespace-pre-line text-sm text-neutral-300">{cur.body}</p>
         {queue.length > 1 && <p className="mt-2 text-[11px] text-neutral-500">+{queue.length - 1} {queue.length - 1 === 1 ? "aviso" : "avisos"} na fila</p>}
         <div className="mt-5 flex flex-col gap-2">
-          {hasLink && <button onClick={() => close(true)} className="btn-gold w-full">Ver agora</button>}
+          {hasLink && <button onClick={() => close(true)} className="btn-gold w-full">{cur.url.startsWith("/aluno/pagamentos/") ? "Ver recibo" : "Ver agora"}</button>}
           {!(renewal && hasLink) && <button onClick={() => close(false)} className={hasLink ? "btn-ghost w-full" : "btn-gold w-full"}>Entendi</button>}
         </div>
       </div>

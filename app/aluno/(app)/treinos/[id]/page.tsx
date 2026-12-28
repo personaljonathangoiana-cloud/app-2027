@@ -20,7 +20,7 @@ export default async function StudentWorkout({ params, searchParams }: { params:
   const ctx = await requireStudent();
   const db = createServiceClient();
   // A ficha precisa ser do aluno logado e estar ativa
-  const { data: plan } = await db.from("workout_plans").select("id, name, notes, focus, workouts, workout_names").eq("id", id).eq("student_id", ctx.student.id).eq("active", true).maybeSingle();
+  const { data: plan } = await db.from("workout_plans").select("id, name, notes, focus, workouts, workout_names").eq("id", id).eq("student_id", ctx.student.id).eq("active", true).not("published_at", "is", null).maybeSingle();
   if (!plan) notFound();
   const { data } = await db.from("workout_plan_items").select("*, exercises(*)").eq("plan_id", id).order("sort_order").order("created_at");
   const allItems = rows<PlanItem>(data);
@@ -76,7 +76,7 @@ export default async function StudentWorkout({ params, searchParams }: { params:
           ))}
         </div>
       )}
-      <WorkoutRunner key={viewNo} planId={planWorkouts(plan) > 1 ? workoutKey(plan.id, viewNo) : plan.id} planName={workoutFullTitle(plan, viewNo)} notes={plan.notes} items={runnerItems} action={finishWorkout.bind(null, plan.id, viewNo)} />
+      <WorkoutRunner mode="view" key={viewNo} planId={planWorkouts(plan) > 1 ? workoutKey(plan.id, viewNo) : plan.id} planName={workoutFullTitle(plan, viewNo)} notes={plan.notes} items={runnerItems} />
     </div>
   );
 }
