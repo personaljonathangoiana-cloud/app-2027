@@ -67,9 +67,8 @@ export async function GET(request: Request) {
       .in("status", ["pending", "overdue"]).gte("due_at", floor).lte("due_at", in3).limit(500);
     for (const p of (data || []) as { id: string; admin_id: string; student_id: string; due_at: string; overdue_notified_at: string | null }[]) {
       if (!(await cfgOf(p.admin_id)).due) continue;
-      const [, m, d] = p.due_at.split("-");
       if (p.due_at < today && !p.overdue_notified_at) {
-        sent += await notifyStudents(p.admin_id, [p.student_id], { title: "⚠️ Pagamento pendente", body: `Há uma mensalidade com vencimento em ${d}/${m} sem pagamento registrado.`, kind: "vencimento", url: "/aluno/inicio", ref: `late-${p.id}` });
+        sent += await notifyStudents(p.admin_id, [p.student_id], { title: "Renovação disponível", body: "Seu pacote está disponível para renovação no app.", kind: "vencimento", url: "/aluno/inicio", ref: `late-${p.id}` });
         await db.from("payments").update({ overdue_notified_at: now.toISOString() }).eq("id", p.id);
       }
     }
