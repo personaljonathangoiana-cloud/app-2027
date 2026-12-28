@@ -19,7 +19,7 @@ import ConquestCelebration from "@/components/conquest-celebration";
 import StudentPromotions from "@/components/student-promotions";
 import { benefitLabel, type Promotion } from "@/lib/promotions";
 import { pixPayload } from "@/lib/pix";
-import { mpEnabled } from "@/lib/mercadopago";
+import { getHandle, settleByNsu } from "@/lib/infinitepay";
 import { firstName, fmtDate, money, fmtTime, spDateOf, spParts, todayISO } from "@/lib/format";
 import { rows, type Announcement, type Appointment } from "@/lib/types";
 
@@ -27,9 +27,11 @@ export const metadata = { title: "Início" };
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-export default async function StudentHome({ searchParams }: { searchParams: Promise<{ retro?: string; pago?: string }> }) {
-  const { retro: retroParam, pago } = await searchParams;
+export default async function StudentHome({ searchParams }: { searchParams: Promise<{ retro?: string; pago?: string; order_nsu?: string; slug?: string; transaction_nsu?: string }> }) {
+  const { retro: retroParam, pago, order_nsu, slug, transaction_nsu } = await searchParams;
+  if (order_nsu && slug && transaction_nsu) await settleByNsu({ orderNsu: order_nsu, slug, transactionNsu: transaction_nsu }).catch(() => null);
   const ctx = await requireStudent();
+  const ipAuto = !!(await getHandle(ctx.adminId));
   const db = createServiceClient();
   const paidRenewal = pago === "1";
   const [trainer, balance, apptRes, annRes, msgRes, retro, report, ckRes, bdRes] = await Promise.all([
@@ -85,7 +87,7 @@ export default async function StudentHome({ searchParams }: { searchParams: Prom
     const amount = Number(row?.amount ?? lp?.amount ?? 0);
     const rowClasses = row ? row.classes : (lp?.classes ?? null);
     const code = cfg?.pix_key && amount > 0 ? pixPayload({ key: cfg.pix_key, name: cfg.pix_name || trainer.display_name || "Personal", city: cfg.pix_city || "Sao Paulo", amount }) : "";
-    if (amount > 0) renew = { code, amountLabel: money(amount, true), classes: rowClasses, qrUrl: cfg?.pix_qr_url ?? null, auto: mpEnabled(), mp: live ? { refId: `pay-${live.id}`, qr: live.mp_qr as string, qrB64: live.mp_qr_b64 } : null };
+    if (amount > 0) renew = { code, amountLabel: money(amount, true), classes: rowClasses, qrUrl: cfg?.pix_qr_url ?? null, auto: ipAuto, mp: live ? { refId: `pay-${live.id}`, qr: live.mp_qr as string, qrB64: live.mp_qr_b64 } : null };
   }
   // cobranças em aberto lançadas pelo personal (avulsas, mensalidade...): o aviso "Ver agora" cai aqui com Pix e QR code
   type OpenPay = { id: string; amount: number | string; classes: number | null; due_at: string | null; mp_qr: string | null; mp_qr_b64: string | null; mp_expires_at: string | null };
@@ -146,7 +148,7 @@ export default async function StudentHome({ searchParams }: { searchParams: Prom
 
         {paidRenewal && <section className="rounded-2xl border border-gold/40 bg-gold/10 p-4 text-sm"><p className="font-semibold text-gold-light">Pagamento confirmado!</p><p className="mt-1 text-neutral-300">Obrigado! Suas aulas já estão liberadas.</p></section>}
         {renew && <RenewPackage code={renew.code} amountLabel={renew.amountLabel} classes={renew.classes} qrUrl={renew.qrUrl} auto={renew.auto} mp={renew.mp} left={left} report={report} />}
-        {otherPays.map(o => <RenewPackage key={o.id} title="Pagamento" sub={o.sub} payId={o.id} code={o.code} amountLabel={o.amountLabel} classes={o.classes} qrUrl={pcfg?.pix_qr_url ?? null} auto={mpEnabled()} mp={o.mp} />)}
+        {otherPays.map(o => <RenewPackage key={o.id} title="Pagamento" sub={o.sub} payId={o.id} code={o.code} amountLabel={o.amountLabel} classes={o.classes} qrUrl={pcfg?.pix_qr_url ?? null} auto={ipAuto} mp={o.mp} />)}
 
         {/* plano de aulas: anel + números */}
         <Link href="/aluno/agenda" className="card flex items-center gap-4 p-4">

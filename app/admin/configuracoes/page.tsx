@@ -6,13 +6,14 @@ import { SubmitButton } from "@/components/confirm-button";
 import CopyButton from "@/components/copy-button";
 import HeroUpload from "@/components/hero-upload";
 import RecipePhotoUpload from "@/components/recipe-photo-upload";
-import { mpEnabled } from "@/lib/mercadopago";
+import { getHandle } from "@/lib/infinitepay";
 import { changePassword, saveNotifySettings, savePaymentsStore, savePix, saveSettings } from "./actions";
 
 export const metadata = { title: "Configurações" };
 
 export default async function SettingsPage() {
   const { user } = await requireAdmin();
+  const ipOn = !!(await getHandle(user.id));
   const st = await getSettings();
   const h = await headers();
   const host = h.get("x-forwarded-host") || h.get("host") || "";
@@ -57,8 +58,8 @@ export default async function SettingsPage() {
       <form action={savePaymentsStore} className="card mt-5 space-y-4 p-5 sm:p-6">
         <h3 className="card-title"><Wallet size={18} className="text-gold" /> Pagamentos e loja</h3>
         <div className="flex items-center justify-between gap-3 rounded-xl border border-neutral-800 bg-black/40 p-3">
-          <div><p className="text-sm font-semibold">Pix (Mercado Pago)</p><p className="text-xs text-neutral-400">Recebimento automático. As chaves ficam guardadas com segurança e não aparecem aqui.</p></div>
-          <span className={mpEnabled() ? "badge-green" : "badge-gray"}>{mpEnabled() ? "Conectado" : "Não conectado"}</span>
+          <div><p className="text-sm font-semibold">Pix (InfinitePay, sem taxa)</p><p className="text-xs text-neutral-400">Recebimento automático pela sua InfiniteTag. O aluno paga na página da InfinitePay e a baixa é feita sozinha.</p></div>
+          <span className={ipOn ? "badge-green" : "badge-gray"}>{ipOn ? "Conectado" : "Não conectado"}</span>
         </div>
         <label className="block max-w-xs"><span className="label">Taxa de entrega das marmitas (R$)</span><input name="marmita_delivery_fee" inputMode="decimal" defaultValue={String(Number(ts.marmita_delivery_fee ?? 10)).replace(".", ",")} className="input" /><span className="mt-1 block text-xs text-neutral-500">Cobrada só quando o cliente escolhe Entrega.</span></label>
         <div className="space-y-3 rounded-xl border border-neutral-800 bg-black/40 p-3">

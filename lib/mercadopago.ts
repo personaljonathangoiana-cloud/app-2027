@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { notifyStudents } from "@/lib/notify";
 import { money } from "@/lib/format";
-import { siteOrigin } from "@/lib/infinitepay";
+import { cents as ipCents, createCheckoutLink, getHandle, siteOrigin } from "@/lib/infinitepay";
 
 const API = "https://api.mercadopago.com";
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
@@ -28,8 +28,34 @@ export async function getPayment(id: string): Promise<MpPayment | null> {
   return r.ok ? (r.json as MpPayment) : null;
 }
 
-/** Cria a cobrança Pix (QR code + copia e cola) no Mercado Pago e guarda no pedido/cobrança. Null se não deu certo. */
+/** Cria a cobrança Pix pela InfinitePay (Pix sem taxa): gera a página de pagamento deles e guarda o endereço em ip_link e mp_qr (começa com https://), com validade de 24 h.
+ *  A baixa vem pelo aviso automático da InfinitePay (settleByNsu). O código do Mercado Pago abaixo continua no app, desligado. Null se não deu certo. */
 export async function createPixFor(p: { kind: "nm" | "pay"; id: string; amount: number; description: string; name?: string | null }): Promise<PixData | null> {
+  if (!(p.amount > 0)) return null;
+  const table = p.kind === "nm" ? "nutrition_orders" : "payments";
+  const refId = `${p.kind}-${p.id}`;
+  try {
+    const db = createServiceClient();
+    const { data } = await db.from(table).select(p.kind === "nm" ? "admin_id, student_id" : "admin_id").eq("id", p.id).maybeSingle();
+    const row = data as { admin_id: string; student_id?: string | null } | null;
+    if (!row) return null;
+    const handle = await getHandle(row.admin_id);
+    if (!handle) return null;
+    const origin = await siteOrigin();
+    const back = p.kind === "pay" ? "/aluno/inicio?pago=1" : row.student_id ? "/aluno/nutricao?pago=1" : "/marmitas/obrigado";
+    const url = await createCheckoutLink({
+      handle, orderNsu: refId, items: [{ description: `Jonathan Goiana Performance e Saúde - ${p.description}`.slice(0, 80), price: ipCents(p.amount), quantity: 1 }],
+      redirectUrl: `${origin}${back}`, webhookUrl: `${origin}/api/webhooks/infinitepay`, customerName: p.name
+    });
+    if (!url) return null;
+    const expires = new Date(Date.now() + 24 * 3_600_000);
+    await db.from(table).update({ ip_link: url, mp_payment_id: null, mp_qr: url, mp_qr_b64: null, mp_expires_at: expires.toISOString() }).eq("id", p.id);
+    return { refId, qr: url, qrB64: null, expiresAt: expires.toISOString() };
+  } catch (e) { console.error("[infinitepay] erro ao criar o Pix", e); return null; }
+}
+
+/** (Desligado) Pix do Mercado Pago, guardado para o caso de voltarmos a usá-lo. */
+export async function createPixMercadoPago(p: { kind: "nm" | "pay"; id: string; amount: number; description: string; name?: string | null }): Promise<PixData | null> {
   if (!mpEnabled() || !(p.amount > 0)) return null;
   const table = p.kind === "nm" ? "nutrition_orders" : "payments";
   const refId = `${p.kind}-${p.id}`;

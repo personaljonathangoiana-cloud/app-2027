@@ -21,6 +21,16 @@ export default function PixPanel({ refId, qr, qrB64, amountLabel, onPaid }: { re
     catch { const t = document.createElement("textarea"); t.value = qr; document.body.appendChild(t); t.select(); try { document.execCommand("copy"); } catch { /* ignore */ } t.remove(); }
     setCopied(true); setTimeout(() => setCopied(false), 2500);
   }
+  const isLink = /^https:\/\//i.test(qr);
+  if (isLink) return (
+    <div className="rounded-2xl border border-gold/35 bg-gradient-to-br from-[#1a150b] to-[#0c0c0c] p-4 text-center">
+      <p className="text-xs font-semibold uppercase tracking-[.2em] text-gold-soft">Pague com Pix</p>
+      <p className="gold-text mt-1 font-display text-3xl font-light">{amountLabel}</p>
+      <a href={qr} className="btn-gold jg-shine mt-3 flex w-full items-center justify-center">Pagar agora com Pix</a>
+      <p className="mt-3 text-xs text-neutral-400">{paid ? "Pagamento confirmado!" : "Vai abrir a página de pagamento, com o QR code e o Pix copia e cola. Depois de pagar, volte para cá."}</p>
+      {!paid && <p className="mt-2 flex items-center justify-center gap-2 text-xs text-gold-soft"><span className="h-2 w-2 animate-pulse rounded-full bg-gold" /> Aguardando o pagamento…</p>}
+    </div>
+  );
   return (
     <div className="rounded-2xl border border-gold/35 bg-gradient-to-br from-[#1a150b] to-[#0c0c0c] p-4 text-center">
       <p className="text-xs font-semibold uppercase tracking-[.2em] text-gold-soft">Pague com Pix</p>
