@@ -8,7 +8,7 @@ import MuscleMap from "@/components/muscle-map";
 
 export type RunnerItem = {
   id: string; exerciseId: string; name: string; description: string | null; equipment: string | null;
-  cardio?: boolean; extra?: string; sets: number; reps: string | null; load: string | null; rest: number | null; instructions: string | null;
+  cardio?: boolean; extra?: string; vars?: { label: string; value: string }[]; sets: number; reps: string | null; load: string | null; rest: number | null; instructions: string | null;
   videoUrl: string | null; externalUrl: string | null; primary: string[]; secondary: string[]; stabilizer: string[]; lastLoad: string | null;
 };
 type Saved = { start: number; done: Record<string, number[]>; loads: Record<string, string> };
@@ -33,7 +33,7 @@ function beep() {
 const TIMER_POS_KEY = "jg-rest-timer-pos";
 
 /** Temporizador flutuante: segure (meio segundo) e arraste para mudar de lugar. A posição fica guardada neste aparelho. */
-function FloatingTimer({ children }: { children: React.ReactNode }) {
+function FloatingTimer({ children, onClose }: { children: React.ReactNode; onClose?: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPosState] = useState<{ x: number; y: number } | null>(null);
   const posRef = useRef<{ x: number; y: number } | null>(null);
@@ -83,7 +83,10 @@ function FloatingTimer({ children }: { children: React.ReactNode }) {
       onClickCapture={e => { if (st.current.block) { e.stopPropagation(); e.preventDefault(); } }}
       className={`fixed z-[80] select-none ${drag ? "scale-[1.02]" : ""}`}
       style={{ ...place, width: "min(calc(100vw - 2rem), 32rem)", touchAction: "none", WebkitTouchCallout: "none" }}>
-      <div className={`card card-glow flex items-center gap-3 !bg-black/95 p-3.5 ${drag ? "!border-gold shadow-2xl" : ""}`}>{children}</div>
+      <div className={`card card-glow relative flex items-center gap-3 !bg-black/95 p-3.5 ${drag ? "!border-gold shadow-2xl" : ""}`}>
+        {children}
+        {onClose && <button type="button" aria-label="Fechar temporizador" onClick={onClose} className="absolute -right-2 -top-2 grid h-7 w-7 place-items-center rounded-full border border-gold/50 bg-black text-neutral-200 shadow-lg hover:text-white"><X size={14} /></button>}
+      </div>
       <p className="mt-1 text-center text-[10px] text-neutral-500">Segure e arraste para mover</p>
     </div>
   );
@@ -188,6 +191,12 @@ export default function WorkoutRunner({ planId, planName, notes, items, action, 
                   {!it.videoUrl && yt && <div className="aspect-video overflow-hidden rounded-xl"><iframe src={yt} title={it.name} className="h-full w-full" allow="encrypted-media; picture-in-picture" allowFullScreen /></div>}
                   {!it.videoUrl && !yt && it.externalUrl && <a href={it.externalUrl} target="_blank" rel="noreferrer" className="btn-outline w-full"><ExternalLink size={15} /> Ver vídeo do exercício</a>}
 
+                  {!track && it.vars && it.vars.length > 0 && (
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      {it.vars.map(v => <div key={v.label} className="rounded-xl border border-neutral-800 bg-black/40 px-3 py-2"><p className="text-[11px] text-neutral-400">{v.label}</p><p className="text-sm font-semibold text-gold-light">{v.value}</p></div>)}
+                    </div>
+                  )}
+
                   {it.instructions && <p className="rounded-xl border border-gold/25 bg-gold/5 p-3 text-sm text-gold-light">💡 {it.instructions}</p>}
 
                   {track && <div>
@@ -230,7 +239,7 @@ export default function WorkoutRunner({ planId, planName, notes, items, action, 
 
       {/* Cronômetro de descanso (fora da página, para ficar sempre por cima e poder ser arrastado) */}
       {track && mounted && rest && createPortal(
-        <FloatingTimer>
+        <FloatingTimer onClose={() => setRest(null)}>
           <Timer className="text-gold" size={22} />
           <div className="flex-1">
             <p className="text-[11px] uppercase tracking-wider text-neutral-400">Descanso</p>

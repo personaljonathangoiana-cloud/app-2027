@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { contractionLabel } from "@/lib/contraction";
 import { isCardio } from "@/lib/cardio";
 import { notFound } from "next/navigation";
 import { nextWorkout, planWorkouts, validWorkout, workoutFullTitle, workoutKey, workoutLetter, workoutNumbers } from "@/lib/plan-workouts";
@@ -54,6 +55,17 @@ export default async function StudentWorkout({ params, searchParams }: { params:
     description: i.exercises!.description,
     equipment: i.exercises!.equipment,
     cardio: isCardio(i.exercises!.category),
+    vars: [
+      isCardio(i.exercises!.category) ? ["Ciclos", i.sets ? String(i.sets) : ""] : ["Séries", i.sets ? String(i.sets) : ""],
+      isCardio(i.exercises!.category) ? ["Tempo de cada ciclo", i.reps || ""] : ["Repetições", i.reps || ""],
+      ["Carga", i.suggested_load || ""],
+      ["Descanso", i.rest_seconds ? `${i.rest_seconds}s` : ""],
+      ["HTZ", i.hz || ""],
+      ["Tempo ON", i.on_sec != null ? `${i.on_sec}s` : ""],
+      ["Tempo OFF", i.off_sec != null ? `${i.off_sec}s` : ""],
+      ["Isometria", i.iso_sec != null ? `${i.iso_sec}s` : ""],
+      ["Contração", contractionLabel(i.contraction_type) || ""]
+    ].filter(v => v[1]).map(v => ({ label: v[0], value: v[1] })),
     sets: i.sets || 1,
     reps: i.reps,
     load: i.suggested_load,
