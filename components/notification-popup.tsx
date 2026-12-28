@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Bell, Check } from "lucide-react";
 import { fetchPaymentPopups, markNotificationsSeen } from "@/app/aluno/actions";
@@ -13,14 +13,23 @@ export default function NotificationPopup({ items }: { items: PopupItem[] }) {
   const [done, setDone] = useState<string[]>([]);
   const [, start] = useTransition();
   const [extra, setExtra] = useState<PopupItem[]>([]);
-  // avisos de pagamento que chegam com o app aberto (ex.: Pix confirmado) aparecem na tela sem precisar sair e voltar
+  const known = useRef<Set<string>>(new Set(items.map(i => i.id)));
+  // avisos que chegam com o app aberto (Pix confirmado, check-in, mensagens...) aparecem na tela sem precisar sair e voltar
   useEffect(() => {
     let stop = false;
     const check = async () => {
       if (document.visibilityState !== "visible") return;
-      try { const r = await fetchPaymentPopups(); if (!stop && r.length) setExtra(prev => [...prev, ...r.filter(x => !prev.some(p => p.id === x.id))]); } catch { /* sem conexão */ }
+      try {
+        const r = await fetchPaymentPopups();
+        if (stop || !r.length) return;
+        const fresh = r.filter(x => !known.current.has(x.id));
+        if (!fresh.length) return;
+        fresh.forEach(x => known.current.add(x.id));
+        setExtra(prev => [...prev, ...fresh.filter(x => !prev.some(p => p.id === x.id))]);
+        router.refresh(); // atualiza o sininho com o número de avisos
+      } catch { /* sem conexão */ }
     };
-    const t = setInterval(check, 12000);
+    const t = setInterval(check, 5000);
     document.addEventListener("visibilitychange", check);
     return () => { stop = true; clearInterval(t); document.removeEventListener("visibilitychange", check); };
   }, []);

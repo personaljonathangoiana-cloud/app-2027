@@ -205,12 +205,12 @@ export async function claimWaitlistOffer(offerId: string) {
 }
 
 /** Marca avisos como vistos (usado ao fechar o pop-up). */
-/** Avisos de pagamento ainda não vistos: o pop-up consulta de tempos em tempos para aparecer assim que o pagamento é confirmado. */
+/** Avisos novos ainda não vistos (pagamento, check-in, mensagens...): o pop-up consulta a cada poucos segundos para aparecer na hora, com o app aberto. */
 export async function fetchPaymentPopups(): Promise<{ id: string; title: string; body: string; url: string; ref: string | null; kind: string | null }[]> {
   const ctx = await requireStudent();
   const since = new Date(Date.now() - 2 * 86_400_000).toISOString();
   const { data } = await createServiceClient().from("student_notifications").select("id, title, body, url, ref, kind")
-    .eq("student_id", ctx.student.id).is("seen_at", null).eq("popup", true).eq("kind", "pagamento").gte("created_at", since).order("created_at", { ascending: true }).limit(3);
+    .eq("student_id", ctx.student.id).is("seen_at", null).eq("popup", true).gte("created_at", since).order("created_at", { ascending: true }).limit(5);
   return (data || []) as { id: string; title: string; body: string; url: string; ref: string | null; kind: string | null }[];
 }
 
