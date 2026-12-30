@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { Plus, Dumbbell, Video, Search, Sparkles } from "lucide-react";
+import { Plus, Dumbbell, Video, Sparkles } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { EmptyState, PageHeader } from "@/components/ui";
 import TreinosTabs from "@/components/treinos-tabs";
+import ExerciseFilters from "@/components/exercise-filters";
 import { SubmitButton } from "@/components/confirm-button";
 import { muscleLabel, EXERCISE_CATEGORIES } from "@/lib/muscles";
 import { rows, type Exercise } from "@/lib/types";
@@ -23,11 +24,7 @@ export default async function ExercisesPage({ searchParams }: { searchParams: Pr
       <PageHeader title="Treinos" subtitle="Monte sua biblioteca com vídeo e musculatura de cada exercício."
         actions={<Link href="/admin/treinos/exercicios/novo" className="btn-gold"><Plus size={17} /> Novo exercício</Link>} />
       <TreinosTabs active="exercicios" />
-      <form className="card mb-4 flex flex-wrap gap-3 p-3">
-        <div className="relative min-w-[200px] flex-1"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" /><input name="q" defaultValue={q} placeholder="Buscar exercício..." className="input !pl-9" /></div>
-        <select name="cat" defaultValue={cat} className="input !w-auto"><option value="">Todas as categorias</option>{EXERCISE_CATEGORIES.map(c => <option key={c}>{c}</option>)}</select>
-        <button className="btn-ghost">Filtrar</button>
-      </form>
+      <ExerciseFilters q={q} cat={cat} categories={EXERCISE_CATEGORIES} />
       {exercises.length === 0 ? (
         <div className="card">
           <EmptyState Icon={Dumbbell} title={q || cat ? "Nenhum exercício encontrado" : "Sua biblioteca está vazia"}

@@ -19,12 +19,14 @@ export default function Flash() {
   }, [params]);
   if (!msg) return null;
   return (
-    <div className="fixed left-1/2 top-4 z-[60] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 animate-in" role="status">
+    <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+1rem)] z-[60] flex justify-center px-4" role="status">
+     <div className="pointer-events-auto w-full max-w-md animate-in">
       <div className={`flex items-start gap-3 rounded-xl border p-4 text-sm shadow-card backdrop-blur ${msg.kind === "ok" ? "border-emerald-500/40 bg-emerald-950/80 text-emerald-100" : "border-red-500/40 bg-red-950/85 text-red-100"}`}>
         {msg.kind === "ok" ? <CircleCheck size={18} className="mt-0.5 shrink-0" /> : <CircleAlert size={18} className="mt-0.5 shrink-0" />}
-        <p className="flex-1">{msg.text}</p>
+        <p className="min-w-0 flex-1 break-words">{msg.text}</p>
         <button className="tap relative" onClick={() => setMsg(null)} aria-label="Fechar"><X size={16} /></button>
       </div>
+     </div>
     </div>
   );
 }
