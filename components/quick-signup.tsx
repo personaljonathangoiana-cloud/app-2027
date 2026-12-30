@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Send, X, Zap } from "lucide-react";
 import { createQuickInvite } from "@/app/admin/cadastro-rapido-actions";
-import { DEFAULT_QUICK_MESSAGE, maskBrPhone } from "@/lib/quick-signup-shared";
+import { DEFAULT_QUICK_MESSAGE, maskBrPhone, normalizeBrPhone } from "@/lib/quick-signup-shared";
 
 /** Cartão "Cadastro rápido de aluno" do dashboard + janela para enviar o link de cadastro pelo WhatsApp. */
 export default function QuickSignup({ personalName, savedMessage, compact = false }: { personalName: string; savedMessage: string | null; compact?: boolean }) {
@@ -11,6 +11,7 @@ export default function QuickSignup({ personalName, savedMessage, compact = fals
   const [message, setMessage] = useState(savedMessage || DEFAULT_QUICK_MESSAGE);
   const [error, setError] = useState<string | null>(null);
   const [trial, setTrial] = useState(false);
+  const [phoneTouched, setPhoneTouched] = useState(false);
   const [pending, start] = useTransition();
   const phoneRef = useRef<HTMLInputElement>(null);
 
@@ -34,7 +35,7 @@ export default function QuickSignup({ personalName, savedMessage, compact = fals
       const w = window.open(wa, "_blank");
       if (!w) window.location.href = wa;
       setOpen(false);
-      setPhone(""); setTrial(false);
+      setPhone(""); setTrial(false); setPhoneTouched(false);
     });
   }
 
@@ -67,8 +68,9 @@ export default function QuickSignup({ personalName, savedMessage, compact = fals
 
             <label className="mt-5 block">
               <span className="label">WhatsApp do aluno</span>
-              <input ref={phoneRef} type="tel" inputMode="tel" autoComplete="off" value={phone} onChange={e => setPhone(maskBrPhone(e.target.value))}
+              <input ref={phoneRef} type="tel" inputMode="tel" autoComplete="off" value={phone} onChange={e => setPhone(maskBrPhone(e.target.value))} onBlur={() => setPhoneTouched(true)}
                 placeholder="(11) 99999-9999" className="input !border-gold/60 !py-3.5 text-lg" />
+              {phoneTouched && phone.trim() !== "" && !normalizeBrPhone(phone) && <span className="mt-1 block text-xs text-red-300" role="alert">Confira o número: DDD + telefone, por exemplo (11) 99999-8888.</span>}
             </label>
 
             <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-gold/40 bg-gold/[.06] p-3">

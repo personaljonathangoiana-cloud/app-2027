@@ -5,6 +5,7 @@ import { ArrowRight, Check, Copy, ExternalLink, X } from "lucide-react";
 import { newOrderPix, orderPack } from "@/app/aluno/nutricao/actions";
 import { orderPublic } from "@/app/marmitas/actions";
 import PixPanel from "@/components/pix-panel";
+import { maskBrPhone, normalizeBrPhone } from "@/lib/quick-signup-shared";
 import { ORDER_BADGE, ORDER_LABEL, type OrderStatus } from "@/lib/marmitas";
 
 export type StorePack = { id: string; name: string; quantity: number; price: number; priceLabel: string; unitLabel: string; description: string | null; photoUrl: string | null; kcal: number | null; protein: number | null; menu: string | null; badge: string | null; featured: boolean; savePct: number; saveLabel: string | null };
@@ -85,6 +86,7 @@ function Sheet({ p, fee, cardOptions, publicMode, pending, error, onClose, onOrd
   const [inst, setInst] = useState(1);
   const cardPct = (cardOptions.find(o => o.n === inst) || cardOptions[0] || { n: 1, pct: 0 }).pct;
   const [localErr, setLocalErr] = useState("");
+  const [phoneTouched, setPhoneTouched] = useState(false);
   const menu = (p.menu || "").split("\n").map(x => x.trim()).filter(Boolean);
   const base = p.price + (delivery === "entrega" ? fee : 0);
   const cardFee = method === "cartao" && cardPct > 0 ? Math.round((base / (1 - cardPct / 100) - base) * 100) / 100 : 0;
@@ -183,7 +185,7 @@ function Sheet({ p, fee, cardOptions, publicMode, pending, error, onClose, onOrd
         {publicMode && (
           <div className="mt-4 space-y-3">
             <label className="block"><span className="label">Seu nome</span><input value={name} onChange={e => setName(e.target.value)} className="input" autoComplete="name" maxLength={80} /></label>
-            <label className="block"><span className="label">WhatsApp com DDD</span><input value={phone} onChange={e => setPhone(e.target.value)} className="input" inputMode="tel" autoComplete="tel" placeholder="(11) 99999-9999" maxLength={20} /></label>
+            <label className="block"><span className="label">WhatsApp com DDD</span><input value={phone} onChange={e => setPhone(maskBrPhone(e.target.value))} onBlur={() => setPhoneTouched(true)} className={`input ${phoneTouched && phone.trim() !== "" && !normalizeBrPhone(phone) ? "!border-red-500/60" : ""}`} inputMode="tel" autoComplete="tel" placeholder="(11) 99999-9999" maxLength={20} />{phoneTouched && phone.trim() !== "" && !normalizeBrPhone(phone) && <span className="mt-1 block text-xs text-red-300" role="alert">Confira o número: DDD + telefone, por exemplo (11) 99999-8888.</span>}</label>
             {delivery === "entrega" && <label className="block"><span className="label">Endereço da entrega</span><textarea value={address} onChange={e => setAddress(e.target.value)} className="input min-h-[72px]" autoComplete="street-address" maxLength={240} placeholder="Rua, número, bairro e complemento" /></label>}
             <input value={website} onChange={e => setWebsite(e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden className="absolute -left-[9999px] h-0 w-0 opacity-0" name="website" />
           </div>
