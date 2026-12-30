@@ -189,10 +189,14 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
   const autoCheckin = async () => {
     if (ckBusy) return;
     setCkBusy(true); setExtraMode(false); setTrial(false);
+    openSheet(); // interface otimista: a ficha abre na hora; se o registro falhar, ela fecha e o motivo aparece
     const res = await checkInStudent(studentId, false, false).catch(() => null);
     setCkBusy(false);
-    if (!res || !res.ok) { setCkError(res && !res.ok ? res.error : "Não foi possível registrar o check-in agora. Tente novamente."); setConfirmOpen(true); return; }
-    setCheckinId(res.id); openSheet();
+    if (!res || !res.ok) {
+      closeSheet(); clearDraft(); setPlanId(null); setStage("pick");
+      setCkError(res && !res.ok ? res.error : "Não foi possível registrar o check-in agora. Tente novamente."); setConfirmOpen(true); return;
+    }
+    setCheckinId(res.id);
   };
   const confirmCheckin = async () => {
     setCkBusy(true); setCkError(null);

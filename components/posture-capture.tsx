@@ -60,6 +60,7 @@ export default function PostureCapture({ action, students, defaultStudent, admin
   const [tracking, setTracking] = useState(false);
   const [facingMode, setFacingMode] = useState<"environment" | "user">("environment");
   const [busy, setBusy] = useState("");
+  const cancelRef = useRef(false);
   const [modelState, setModelState] = useState<"loading" | "ok" | "erro">("loading");
   const [err, setErr] = useState("");
   const [analysis, setAnalysis] = useState("");
@@ -246,7 +247,9 @@ export default function PostureCapture({ action, students, defaultStudent, admin
       const step = Math.max(0.1, dur / 150);
       bestRef.current = null;
       let last = null as Pt[] | null;
+      cancelRef.current = false;
       for (let t = 0, n = 0; t < dur; t += step, n++) {
+        if (cancelRef.current) break;
         setBusy(`Analisando o vídeo... ${Math.round((t / dur) * 100)}%`);
         await new Promise<void>(ok => { const done = () => { v.removeEventListener("seeked", done); ok(); }; v.addEventListener("seeked", done); v.currentTime = t; setTimeout(done, 3000); });
         const c = sizeFrame(v.videoWidth, v.videoHeight);
@@ -254,6 +257,7 @@ export default function PostureCapture({ action, students, defaultStudent, admin
         const pts = await read(c);
         if (pts) { last = pts; considerBest(pts); }
       }
+      if (cancelRef.current) { cancelRef.current = false; setErr("Análise cancelada."); return; }
       const best = bestRef.current as Best | null;
       if (best) {
         const c = sizeFrame(best.canvas.width, best.canvas.height);
@@ -364,7 +368,7 @@ export default function PostureCapture({ action, students, defaultStudent, admin
         </div>
         {modelState === "loading" && <p className="flex items-center gap-2 text-xs text-neutral-400"><Loader2 size={13} className="animate-spin" /> Preparando o leitor do corpo (na primeira vez demora um pouco)...</p>}
         {modelState === "erro" && <p className="text-xs text-red-300">Não consegui carregar o leitor do corpo. Verifique a internet e recarregue a página.</p>}
-        {busy && <p className="flex items-center gap-2 text-sm text-gold-soft"><Loader2 size={15} className="animate-spin" /> {busy}</p>}
+        {busy && <p className="flex flex-wrap items-center gap-2 text-sm text-gold-soft"><Loader2 size={15} className="animate-spin" /> {busy}{busy.startsWith("Analisando") && <button type="button" className="btn-ghost btn-sm" onClick={() => { cancelRef.current = true; }}>Cancelar</button>}</p>}
         {err && <p className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">{err}</p>}
       </div>
 

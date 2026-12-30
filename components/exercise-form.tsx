@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Upload, Video, X, Loader2 } from "lucide-react";
 import MuscleMap from "@/components/muscle-map";
 import { SubmitButton } from "@/components/confirm-button";
@@ -23,6 +23,8 @@ export default function ExerciseForm({ action, exercise, adminId, videoPreviewUr
   const [preview, setPreview] = useState<string | null>(videoPreviewUrl || null);
   const [uploading, setUploading] = useState(0);
   const [uploadError, setUploadError] = useState("");
+  const upCancel = useRef(false);
+  const upTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const byRole = (r: MuscleRole) => Object.entries(roles).filter(([, v]) => v === r).map(([k]) => k);
   const setRole = (id: string, role: MuscleRole | null) => setRoles(prev => {
@@ -39,13 +41,15 @@ export default function ExerciseForm({ action, exercise, adminId, videoPreviewUr
     setUploadError("");
     if (!VIDEO_TYPES.includes(file.type)) return setUploadError("Formato não suportado. Use MP4, MOV ou WEBM.");
     if (file.size > MAX_VIDEO_MB * 1024 * 1024) return setUploadError(`O vídeo tem ${(file.size / 1048576).toFixed(0)} MB. O limite é ${MAX_VIDEO_MB} MB — comprima o vídeo (ex.: 720p) e tente de novo.`);
-    setUploading(1);
+    setUploading(1); upCancel.current = false;
     const ext = file.type === "video/quicktime" ? "mov" : file.type === "video/webm" ? "webm" : "mp4";
     const path = `${adminId}/${crypto.randomUUID()}.${ext}`;
-    const timer = setInterval(() => setUploading(p => (p < 90 ? p + 3 : p)), 400);
+    // tempo real decorrido (sem porcentagem inventada)
+    upTimer.current = setInterval(() => setUploading(p => p + 1), 1000);
     const supabase = createClient();
     const { error } = await supabase.storage.from("exercise-videos").upload(path, file, { contentType: file.type, upsert: false });
-    clearInterval(timer);
+    if (upTimer.current) clearInterval(upTimer.current);
+    if (upCancel.current) { if (!error) await supabase.storage.from("exercise-videos").remove([path]); return; } // cancelado: descarta o envio
     setUploading(0);
     if (error) return setUploadError("Falha no envio: " + error.message);
     // remove um envio anterior que ainda não foi salvo
@@ -83,11 +87,12 @@ export default function ExerciseForm({ action, exercise, adminId, videoPreviewUr
           ) : (
             <label className={`flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed border-gold/40 bg-gold/[.03] px-4 py-8 text-center transition hover:bg-gold/[.07] ${uploading ? "pointer-events-none opacity-70" : ""}`}>
               {uploading ? <Loader2 className="animate-spin text-gold" /> : <Upload className="text-gold" />}
-              <span className="text-sm font-semibold">{uploading ? `Enviando vídeo... ${uploading}%` : "Enviar vídeo do exercício"}</span>
+              <span className="text-sm font-semibold">{uploading ? `Enviando vídeo... ${uploading} s` : "Enviar vídeo do exercício"}</span>
               <span className="text-xs text-neutral-500">MP4, MOV ou WEBM · até {MAX_VIDEO_MB} MB · fica privado, só seus alunos veem</span>
               <input type="file" accept="video/mp4,video/quicktime,video/webm" className="hidden" onChange={onFile} disabled={!!uploading} />
             </label>
           )}
+          {uploading >= 10 && <button type="button" className="btn-ghost btn-sm" onClick={() => { upCancel.current = true; if (upTimer.current) clearInterval(upTimer.current); setUploading(0); setUploadError("Envio cancelado."); }}>Cancelar envio</button>}
           {uploadError && <p className="text-sm text-red-400">{uploadError}</p>}
           <label className="block"><span className="label">Ou link externo (YouTube, Vimeo, Instagram, Drive)</span><input name="video_url" type="url" defaultValue={exercise?.video_url || ""} className="input" placeholder="https://youtube.com/..." /></label>
         </div>

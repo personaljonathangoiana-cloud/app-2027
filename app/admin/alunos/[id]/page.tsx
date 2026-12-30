@@ -51,6 +51,11 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
   const devices = rows<{ id: string; user_agent: string | null; last_seen_at: string }>(sessRes.data);
   const plans = rows<WorkoutPlan>(plansRes.data);
   const payments = rows<Payment>(paysRes.data);
+  // Pacote sugerido: o tamanho que este aluno mais comprou (empate: o mais recente); sem histórico, 10 aulas.
+  const pkgCount = new Map<number, number>();
+  payments.forEach(p => { const c = Number(p.classes || 0); if (c > 0) pkgCount.set(c, (pkgCount.get(c) || 0) + 1); });
+  const suggestedClasses = [...pkgCount.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 10;
+  const suggestedAmount = payments.find(p => Number(p.classes || 0) === suggestedClasses && Number(p.amount) > 0)?.amount;
   const assessments = rows<Assessment>(assessRes.data);
   const workouts = rows<WorkoutSession>(workoutsRes.data);
   const appts = rows<Appointment>(apptRes.data);
@@ -145,10 +150,10 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
                   <input type="hidden" name="student_id" value={id} />
                   <input type="hidden" name="back" value={`/admin/alunos/${id}`} />
                   <label className="block"><span className="label">Quantidade de aulas *</span>
-                    <input name="classes" type="number" min={1} max={200} required list="pacotes" placeholder="10" className="input" />
+                    <input name="classes" type="number" min={1} max={200} required list="pacotes" placeholder="10" defaultValue={suggestedClasses} className="input" />
                     <datalist id="pacotes"><option value="10" /><option value="5" /><option value="4" /></datalist></label>
                   <label className="block"><span className="label">Valor do pacote (R$) *</span>
-                    <input name="amount" type="number" step="0.01" min={0} required placeholder="200" className="input" /></label>
+                    <input name="amount" type="number" step="0.01" min={0} required placeholder="200" defaultValue={suggestedAmount != null ? String(suggestedAmount) : undefined} className="input" /></label>
                   <label className="block"><span className="label">Data do pagamento *</span>
                     <input name="due_at" type="date" required defaultValue={today} className="input" /></label>
                   <label className="block"><span className="label">Forma de pagamento</span>
