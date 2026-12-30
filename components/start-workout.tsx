@@ -44,7 +44,7 @@ const PHRASES = [
 ];
 const DRAFT_TTL = 8 * 3600 * 1000;
 const EASE = "cubic-bezier(.22,1,.36,1)";
-const AUTO_MS = 5000; // cada exercício fica 5 segundos na tela e passa sozinho
+const AUTO_MS = 4000; // cada exercício fica 4 segundos na tela e passa sozinho
 
 const toNum = (v: string): number | null => {
   const t = v.trim().replace(",", ".");
