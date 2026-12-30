@@ -11,7 +11,7 @@ export function BrandBlock({ name, subtitle, compact = false }: { name: string; 
       <Monogram size={compact ? 52 : 76} />
       <div>
         <p className={`font-display font-extrabold uppercase tracking-wide gold-gradient-text ${compact ? "text-sm" : "text-[17px]"}`}>{name}</p>
-        <p className="text-[10px] font-semibold uppercase tracking-[.28em] text-neutral-300">{subtitle}</p>
+        <p className="text-[11px] font-semibold uppercase tracking-[.28em] text-neutral-300">{subtitle}</p>
       </div>
     </div>
   );

@@ -56,7 +56,7 @@ export default function TrialScheduler({ days, done }: { days: TrialDay[]; done:
                 <button key={j} type="button" disabled={!free} onClick={() => { setSel(d.date); setTime(null); }}
                   className={`rounded-xl border py-2 text-center transition ${on ? "border-gold gold-gradient text-black" : free ? "border-gold/30 bg-white/[.04] text-white" : "border-white/5 text-neutral-600"}`}>
                   <span className="block text-base font-bold leading-none">{dayNum(d.date)}</span>
-                  <span className="block text-[9px] uppercase opacity-70">{MONTHS[Number(d.date.slice(5, 7)) - 1]}</span>
+                  <span className="block text-[11px] uppercase opacity-70">{MONTHS[Number(d.date.slice(5, 7)) - 1]}</span>
                 </button>
               );
             })}

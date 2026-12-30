@@ -63,7 +63,7 @@ export default function QuickSignup({ personalName, savedMessage, compact = fals
                 <p className="mt-1 text-sm text-neutral-400">O aluno recebe um link no WhatsApp, faz o cadastro sozinho e já entra no app.</p>
               </div>
               <button type="button" onClick={() => setOpen(false)} aria-label="Fechar"
-                className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-neutral-700 bg-black/50 text-neutral-200 hover:border-gold/50"><X size={18} /></button>
+                className="tap relative grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-neutral-700 bg-black/50 text-neutral-200 hover:border-gold/50"><X size={18} /></button>
             </div>
 
             <label className="mt-5 block">

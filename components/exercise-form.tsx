@@ -82,7 +82,7 @@ export default function ExerciseForm({ action, exercise, adminId, videoPreviewUr
           {preview ? (
             <div className="relative overflow-hidden rounded-xl border border-neutral-800 bg-black">
               <video src={preview} controls playsInline className="max-h-[360px] w-full" />
-              <button type="button" onClick={() => { setVideoPath(""); setPreview(null); }} className="absolute right-2 top-2 rounded-full bg-black/80 p-1.5 text-neutral-300 hover:text-white" aria-label="Remover vídeo"><X size={16} /></button>
+              <button type="button" onClick={() => { setVideoPath(""); setPreview(null); }} className="tap absolute right-2 top-2 rounded-full bg-black/80 p-1.5 text-neutral-300 hover:text-white" aria-label="Remover vídeo"><X size={16} /></button>
             </div>
           ) : (
             <label className={`flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed border-gold/40 bg-gold/[.03] px-4 py-8 text-center transition hover:bg-gold/[.07] ${uploading ? "pointer-events-none opacity-70" : ""}`}>
@@ -116,7 +116,7 @@ export default function ExerciseForm({ action, exercise, adminId, videoPreviewUr
                     const on = roles[m.id] === r;
                     return (
                       <button type="button" key={r} title={ROLE_LABELS[r]} onClick={() => setRole(m.id, on ? null : r)}
-                        className="h-6 rounded-md border px-1.5 text-[10px] font-bold transition"
+                        className="h-6 rounded-md border px-1.5 text-[11px] font-bold transition"
                         style={on ? { background: ROLE_COLORS[r], borderColor: ROLE_COLORS[r], color: "#000" } : { borderColor: "#333", color: "#777" }}>
                         {ROLE_LABELS[r].slice(0, 3).toUpperCase()}
                       </button>

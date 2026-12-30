@@ -73,7 +73,7 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
     <div className="animate-in">
       <PageHeader title={st.full_name} back="/admin/alunos" actions={<>
         {st.phone && <a href={waLink(st.phone, `Olá, ${st.full_name.split(" ")[0]}!`)} target="_blank" rel="noreferrer" className="btn-ghost"><MessageCircle size={16} /> WhatsApp</a>}
-        <Link href={`/admin/comunicacao/${id}`} className="btn-ghost"><MessageSquare size={16} /> Mensagens{unreadRes.count ? <span className="rounded-full bg-red-600 px-1.5 text-[10px] text-white">{unreadRes.count}</span> : null}</Link>
+        <Link href={`/admin/comunicacao/${id}`} className="btn-ghost"><MessageSquare size={16} /> Mensagens{unreadRes.count ? <span className="rounded-full bg-red-600 px-1.5 text-[11px] text-white">{unreadRes.count}</span> : null}</Link>
         <Link href={`/admin/alunos/${id}/editar`} className="btn-outline"><Pencil size={16} /> Editar</Link>
       </>} />
 

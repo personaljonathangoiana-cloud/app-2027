@@ -6,7 +6,7 @@
 * { box-sizing: border-box; }
 html { -webkit-tap-highlight-color: transparent; }
 body {
-  margin: 0; color: #f5f5f5; min-height: 100vh;
+  margin: 0; color: #f5f5f5; min-height: 100vh; min-height: 100dvh;
   background:
     radial-gradient(1200px 500px at 85% -10%, rgba(214,168,79,.10), transparent 60%),
     radial-gradient(900px 600px at -10% 110%, rgba(214,168,79,.06), transparent 60%),
@@ -50,6 +50,7 @@ input, select, textarea { color-scheme: dark; }
   .btn-outline { @apply btn border border-gold/60 text-gold-soft hover:bg-gold/10; }
   .btn-ghost { @apply btn border border-neutral-800 bg-neutral-900/60 text-neutral-200 hover:border-gold/40 hover:text-white; }
   .btn-danger { @apply btn border border-red-900/70 bg-red-950/40 text-red-300 hover:bg-red-900/40; }
+  .tap::after { content: ""; position: absolute; inset: -11px; }
   .btn-sm { @apply px-3 py-1.5 text-xs rounded-lg; }
 
   .label { @apply mb-1.5 block text-[11px] font-semibold uppercase tracking-[.12em] text-neutral-400; }

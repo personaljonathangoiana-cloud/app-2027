@@ -16,7 +16,7 @@ export default function AlertPopup({ items }: { items: PopupAlert[] }) {
   return (
     <div className="fixed inset-0 z-[85] flex items-center justify-center bg-black/80 p-4" role="dialog" aria-modal="true">
       <div className="w-full max-w-sm rounded-3xl border border-gold/50 bg-[#12100a] p-5">
-        <div className="flex items-center justify-between"><p className="flex items-center gap-2 font-display text-xl font-bold"><BellRing className="text-gold" size={22} /> Renovação de pacote</p><button type="button" aria-label="Fechar" onClick={close} className="p-1 text-neutral-400"><X size={20} /></button></div>
+        <div className="flex items-center justify-between"><p className="flex items-center gap-2 font-display text-xl font-bold"><BellRing className="text-gold" size={22} /> Renovação de pacote</p><button type="button" aria-label="Fechar" onClick={close} className="tap relative p-1 text-neutral-400"><X size={20} /></button></div>
         <ul className="mt-3 space-y-2">
           {pending.map(a => (
             <li key={a.id} className="rounded-xl border border-white/10 bg-white/[.04] px-3 py-2.5">

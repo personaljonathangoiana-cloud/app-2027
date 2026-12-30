@@ -8,7 +8,7 @@ export const metadata = { title: "Entrar" };
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
   const { erro } = await searchParams;
   return (
-    <main className="relative grid min-h-screen place-items-center overflow-hidden p-5">
+    <main className="relative grid min-h-dvh place-items-center overflow-hidden p-5">
       <div className="gold-streaks" />
       <div className="card card-glow relative w-full max-w-md p-8 animate-in">
         <div className="mb-8"><BrandBlock name={PUBLIC_BRAND.name} subtitle={PUBLIC_BRAND.subtitle} /></div>

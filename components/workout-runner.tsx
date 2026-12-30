@@ -85,9 +85,9 @@ function FloatingTimer({ children, onClose }: { children: React.ReactNode; onClo
       style={{ ...place, width: "min(calc(100vw - 2rem), 32rem)", touchAction: "none", WebkitTouchCallout: "none" }}>
       <div className={`card card-glow relative flex items-center gap-3 !bg-black/95 p-3.5 ${drag ? "!border-gold shadow-2xl" : ""}`}>
         {children}
-        {onClose && <button type="button" aria-label="Fechar temporizador" onClick={onClose} className="absolute -right-2 -top-2 grid h-7 w-7 place-items-center rounded-full border border-gold/50 bg-black text-neutral-200 shadow-lg hover:text-white"><X size={14} /></button>}
+        {onClose && <button type="button" aria-label="Fechar temporizador" onClick={onClose} className="tap absolute -right-2 -top-2 grid h-7 w-7 place-items-center rounded-full border border-gold/50 bg-black text-neutral-200 shadow-lg hover:text-white"><X size={14} /></button>}
       </div>
-      <p className="mt-1 text-center text-[10px] text-neutral-500">Segure e arraste para mover</p>
+      <p className="mt-1 text-center text-[11px] text-neutral-500">Segure e arraste para mover</p>
     </div>
   );
 }
@@ -261,7 +261,7 @@ export default function WorkoutRunner({ planId, planName, notes, items, action, 
             className="card w-full max-w-lg space-y-5 rounded-b-none p-6 sm:rounded-2xl" style={{ paddingBottom: "calc(1.5rem + env(safe-area-inset-bottom))" }}>
             <div className="flex items-center justify-between">
               <h2 className="font-display text-xl font-bold">Treino concluído? 🏆</h2>
-              <button type="button" onClick={() => setFinishing(false)} aria-label="Fechar"><X size={20} /></button>
+              <button className="tap relative" type="button" onClick={() => setFinishing(false)} aria-label="Fechar"><X size={20} /></button>
             </div>
             <p className="text-sm text-neutral-400">{doneSets} de {totalSets} séries em {Math.max(1, Math.round(elapsed / 60))} minutos.</p>
             <input type="hidden" name="items" value={payload} />

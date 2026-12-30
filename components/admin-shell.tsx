@@ -27,7 +27,7 @@ export default async function AdminShell({ children }: { children: React.ReactNo
   const nav = { brand: settings.brand_name, subtitle: settings.brand_subtitle, unread: unread || 0 };
 
   return (
-    <div className="min-h-screen lg:flex">
+    <div className="min-h-dvh lg:flex">
       <DesktopNav {...nav} />
       <div className="relative min-w-0 flex-1">
         <div className="gold-streaks opacity-60" />
@@ -46,7 +46,7 @@ export default async function AdminShell({ children }: { children: React.ReactNo
             <div className="hidden h-9 w-px bg-gold/25 md:block" />
             <Link href="/admin/comunicacao" aria-label="Mensagens e alertas" className="relative p-1.5">
               <Bell size={24} className="fill-gold/90 text-gold" />
-              {!!bell && <span className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">{bell}</span>}
+              {!!bell && <span className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-red-600 px-1 text-[11px] font-bold text-white">{bell}</span>}
             </Link>
             <Link href="/admin/configuracoes" title={user.email || ""} className="grid h-11 w-11 place-items-center rounded-full border-2 border-gold/70 bg-gradient-to-br from-[#2a2112] to-black font-display text-sm font-bold text-gold-light">
               {initials(settings.display_name)}

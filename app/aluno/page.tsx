@@ -11,7 +11,7 @@ export default async function StudentLogin({ searchParams }: { searchParams: Pro
   const { sessao } = await searchParams;
   if (await getStudentSession()) redirect("/aluno/inicio");
   return (
-    <main className="relative grid min-h-screen place-items-center overflow-hidden p-5">
+    <main className="relative grid min-h-dvh place-items-center overflow-hidden p-5">
       <div className="gold-streaks" />
       <div className="card card-glow relative w-full max-w-md p-8 text-center animate-in">
         <BrandBlock name={PUBLIC_BRAND.name} subtitle={PUBLIC_BRAND.subtitle} />

@@ -5,7 +5,7 @@ export const dynamic = "force-static";
 
 export default function Offline() {
   return (
-    <main className="grid min-h-screen place-items-center p-6 text-center">
+    <main className="grid min-h-dvh place-items-center p-6 text-center">
       <div className="card max-w-sm p-8">
         <WifiOff className="mx-auto mb-4 text-gold" size={40} />
         <h1 className="font-display text-xl font-bold">Você está sem internet</h1>

@@ -12,7 +12,7 @@ export default async function WelcomePage() {
   const ctx = await requireStudent();
   const { data } = await createServiceClient().from("students").select("phone").eq("id", ctx.student.id).maybeSingle();
   return (
-    <main className="relative grid min-h-screen place-items-center overflow-hidden p-5" style={{ paddingTop: "calc(env(safe-area-inset-top) + 20px)" }}>
+    <main className="relative grid min-h-dvh place-items-center overflow-hidden p-5" style={{ paddingTop: "calc(env(safe-area-inset-top) + 20px)" }}>
       <div className="gold-streaks" />
       <div className="card card-glow relative w-full max-w-md p-7 animate-in">
         <BrandBlock name={PUBLIC_BRAND.name} subtitle={PUBLIC_BRAND.subtitle} />

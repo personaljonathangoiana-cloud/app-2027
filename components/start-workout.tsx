@@ -84,7 +84,7 @@ function Stepper({ value, onChange, step = 1, min = 0, max = 9999, suffix, label
         <div className="relative min-w-0 flex-1">
           <input value={value} onChange={e => onChange(e.target.value.replace(/[^\d.,]/g, "").slice(0, 7))} inputMode={decimals ? "decimal" : "numeric"} placeholder="—"
             className="h-11 w-full min-w-0 bg-transparent text-center font-display text-xl font-bold text-white outline-none placeholder:text-neutral-600" aria-label={label} />
-          {suffix && <span className="pointer-events-none absolute inset-x-0 -bottom-0.5 text-center text-[10px] font-semibold uppercase tracking-wider text-neutral-500">{suffix}</span>}
+          {suffix && <span className="pointer-events-none absolute inset-x-0 -bottom-0.5 text-center text-[11px] font-semibold uppercase tracking-wider text-neutral-500">{suffix}</span>}
         </div>
         <button type="button" aria-label={`Aumentar ${label}`} onClick={() => bump(step)} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-white/10 text-gold-light transition active:scale-95 hover:bg-gold/10"><Plus size={17} /></button>
       </div>
@@ -621,7 +621,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
                   {!viewOnly && plans.length > 1 && stage === "run" && step === "show" && !Object.keys(entries).length && <button type="button" onClick={() => { clearDraft(); setPlanId(null); setStage("pick"); }} className="mt-0.5 text-xs font-semibold text-gold-light underline underline-offset-2">Trocar treino</button>}
                 </div>
                 {viewOnly ? <div className="flex-1" /> : stepper}
-                <div className="flex flex-1 justify-end"><button type="button" onClick={closeSheet} aria-label="Fechar" className="grid h-10 w-10 place-items-center rounded-full border border-white/15 text-neutral-200 transition hover:border-gold/60 hover:text-gold-light"><X size={18} /></button></div>
+                <div className="flex flex-1 justify-end"><button type="button" onClick={closeSheet} aria-label="Fechar" className="tap relative grid h-10 w-10 place-items-center rounded-full border border-white/15 text-neutral-200 transition hover:border-gold/60 hover:text-gold-light"><X size={18} /></button></div>
               </div>
               {inRun && <div className="mt-2">{dots}</div>}
             </div>

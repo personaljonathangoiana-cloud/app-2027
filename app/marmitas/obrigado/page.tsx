@@ -19,7 +19,7 @@ export default async function Obrigado({ searchParams }: { searchParams: Promise
     if (adminId) { const { data: st } = await db.from("trainer_settings").select("whatsapp").eq("admin_id", adminId).maybeSingle(); const n = (st as { whatsapp: string | null } | null)?.whatsapp; if (n) wa = `https://wa.me/55${n.replace(/\D/g, "").replace(/^55/, "")}`; }
   }
   return (
-    <main className="mx-auto grid min-h-screen max-w-lg place-items-center px-4">
+    <main className="mx-auto grid min-h-dvh max-w-lg place-items-center px-4">
       <div className="card w-full space-y-4 p-6 text-center">
         <svg viewBox="0 0 60 60" className="mx-auto h-20 w-20" aria-hidden>
           <circle cx="30" cy="30" r="27" fill="none" stroke="#D6A84F" strokeWidth="2.5" strokeLinecap="round" className="jg-draw" style={{ "--len": 170 } as React.CSSProperties} />

@@ -15,7 +15,7 @@ export default function StudentHeader({ brand, subtitle, unseen }: { brand: stri
         <span className="h-9 w-px shrink-0 bg-white/20" aria-hidden="true" />
         <div className="min-w-0 flex-1 leading-tight">
           <p className="truncate font-display text-[13px] font-bold uppercase tracking-wide text-white">{brand}</p>
-          <p className="truncate text-[10px] font-semibold uppercase tracking-[.16em] text-neutral-400">{subtitle}</p>
+          <p className="truncate text-[11px] font-semibold uppercase tracking-[.16em] text-neutral-400">{subtitle}</p>
         </div>
         <Link href="/aluno/notificacoes" className="relative grid h-11 w-11 place-items-center rounded-full text-gold" aria-label="Notificações" title="Notificações">
           <Bell size={26} strokeWidth={1.7} />

@@ -37,7 +37,7 @@ export default function AdminInstallBanner() {
         </p>
       </div>
       {evt && <button className="btn-gold btn-sm shrink-0" onClick={async () => { await evt.prompt(); await evt.userChoice; setEvt(null); setShow(false); }}>Instalar</button>}
-      <button aria-label="Dispensar" onClick={dismiss} className="p-1 text-neutral-500"><X size={16} /></button>
+      <button aria-label="Dispensar" onClick={dismiss} className="tap relative p-1 text-neutral-500"><X size={16} /></button>
     </div>
   );
 }

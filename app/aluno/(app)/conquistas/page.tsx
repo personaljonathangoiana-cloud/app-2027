@@ -18,8 +18,8 @@ function BadgeTile({ b }: { b: Badge }) {
     <div className={`rounded-2xl border p-3 text-center ${b.earned ? "border-gold/50 bg-gold/10" : "border-white/10 bg-white/[.02]"}`}>
       <div className={`mx-auto grid h-12 w-12 place-items-center rounded-full ${b.earned ? "gold-gradient text-black pop-in" : "bg-neutral-800 text-neutral-600"}`}>{b.earned ? <Icon size={22} /> : <Lock size={16} />}</div>
       <p className={`mt-2 text-xs font-semibold leading-tight ${b.earned ? "text-gold-soft" : "text-neutral-400"}`}>{b.title}</p>
-      <p className="mt-0.5 text-[10px] leading-tight text-neutral-500">{b.desc}</p>
-      {!b.earned && b.goal > 1 && <div className="mt-2">{bar((b.have / b.goal) * 100)}<p className="mt-1 text-[10px] text-neutral-500">{b.have}/{b.goal}</p></div>}
+      <p className="mt-0.5 text-[11px] leading-tight text-neutral-500">{b.desc}</p>
+      {!b.earned && b.goal > 1 && <div className="mt-2">{bar((b.have / b.goal) * 100)}<p className="mt-1 text-[11px] text-neutral-500">{b.have}/{b.goal}</p></div>}
     </div>
   );
 }
@@ -44,13 +44,13 @@ export default async function Conquistas() {
           <Flame size={34} className={`mx-auto text-gold ${a.streak.current > 0 ? "flame-flicker" : "opacity-40"}`} />
           <p className="mt-1 font-display text-4xl font-bold leading-none">{a.streak.current}</p>
           <p className="mt-1 text-xs font-semibold text-gold-soft">{a.streak.current === 1 ? "semana seguida" : "semanas seguidas"}</p>
-          <p className="mt-0.5 text-[10px] text-neutral-500">{a.streak.current === 0 ? "Treine esta semana para começar" : `Recorde: ${a.streak.best}`}</p>
+          <p className="mt-0.5 text-[11px] text-neutral-500">{a.streak.current === 0 ? "Treine esta semana para começar" : `Recorde: ${a.streak.best}`}</p>
         </div>
         <div className="rounded-2xl border border-gold/30 bg-gradient-to-b from-gold/10 to-transparent p-4">
           <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-gold-soft"><Target size={14} /> Desafio de {ch.label}</p>
           <p className="mt-1 font-display text-2xl font-bold">{ch.count}<span className="text-base text-neutral-500">/{ch.goal}</span></p>
           <div className="mt-1">{bar(chPct)}</div>
-          <p className="mt-1.5 text-[10px] text-neutral-400">{ch.done ? "Desafio cumprido! Carta do mês conquistada." : `Faltam ${ch.goal - ch.count} ${ch.goal - ch.count === 1 ? "aula" : "aulas"} para a carta do mês`}</p>
+          <p className="mt-1.5 text-[11px] text-neutral-400">{ch.done ? "Desafio cumprido! Carta do mês conquistada." : `Faltam ${ch.goal - ch.count} ${ch.goal - ch.count === 1 ? "aula" : "aulas"} para a carta do mês`}</p>
         </div>
       </section>
 
@@ -61,7 +61,7 @@ export default async function Conquistas() {
             {a.manual.map(m => (
               <div key={m.id} className="flex items-start gap-3 rounded-2xl border border-gold/50 bg-gold/10 p-3">
                 <span className="pop-in grid h-11 w-11 shrink-0 place-items-center rounded-full gold-gradient text-black"><Award size={22} /></span>
-                <div className="min-w-0"><p className="font-display text-base font-bold">{m.title}</p>{m.message && <p className="text-xs text-neutral-300">{m.message}</p>}<p className="mt-0.5 text-[10px] text-neutral-500">{new Date(m.created_at).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</p></div>
+                <div className="min-w-0"><p className="font-display text-base font-bold">{m.title}</p>{m.message && <p className="text-xs text-neutral-300">{m.message}</p>}<p className="mt-0.5 text-[11px] text-neutral-500">{new Date(m.created_at).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</p></div>
               </div>
             ))}
           </div>
@@ -83,7 +83,7 @@ export default async function Conquistas() {
               <div key={m.at} className={`rounded-2xl border p-3 text-center ${got ? "border-gold/50 bg-gold/10" : "border-white/10 bg-white/[.02]"}`}>
                 <div className={`mx-auto grid h-14 w-14 place-items-center rounded-full ${got ? "gold-gradient text-black pop-in" : "bg-neutral-800 text-neutral-600"}`}>{got ? <span className="font-display text-xl font-bold">{m.at}</span> : <Lock size={18} />}</div>
                 <p className={`mt-2 text-xs font-semibold ${got ? "text-gold-soft" : "text-neutral-500"}`}>{m.at} aulas</p>
-                <p className="text-[10px] text-neutral-500">{got ? `+${m.xp} XP` : `faltam ${m.at - n}`}</p>
+                <p className="text-[11px] text-neutral-500">{got ? `+${m.xp} XP` : `faltam ${m.at - n}`}</p>
               </div>
             );
           })}

@@ -158,7 +158,7 @@ export default function WorkoutReportView({ report, plan, onHome }: { report: Re
                 <div key={i} className="flex items-center gap-2 text-sm">
                   <span className="min-w-0 flex-1 truncate text-neutral-200">{l.name}</span>
                   <span className="hidden shrink-0 text-[11px] text-neutral-500 sm:inline">{contractionLabel(l.kind)}{l.mult !== 1 ? ` ×${String(l.mult).replace(".", ",")}` : ""}</span>
-                  {l.bonus && <span className="shrink-0 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">+10% evolução</span>}
+                  {l.bonus && <span className="shrink-0 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">+10% evolução</span>}
                   <span className="w-14 shrink-0 text-right font-display font-bold text-gold-light">{n(l.points, 0)}</span>
                 </div>
               ))}

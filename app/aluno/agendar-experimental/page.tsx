@@ -18,7 +18,7 @@ export default async function AgendarExperimental() {
   const done = ex ? new Date((ex as { starts_at: string }).starts_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : null;
   const days = done ? [] : await getTrialDays(db, ctx.adminId);
   return (
-    <main className="relative grid min-h-screen place-items-center overflow-hidden p-5" style={{ paddingTop: "calc(env(safe-area-inset-top) + 20px)" }}>
+    <main className="relative grid min-h-dvh place-items-center overflow-hidden p-5" style={{ paddingTop: "calc(env(safe-area-inset-top) + 20px)" }}>
       <div className="gold-streaks" />
       <div className="card card-glow relative w-full max-w-md p-6 animate-in">
         <BrandBlock name={PUBLIC_BRAND.name} subtitle={PUBLIC_BRAND.subtitle} />

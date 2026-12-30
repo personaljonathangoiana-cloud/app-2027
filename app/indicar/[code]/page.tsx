@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <main className="relative grid min-h-screen place-items-center overflow-hidden p-5">
+    <main className="relative grid min-h-dvh place-items-center overflow-hidden p-5">
       <div className="gold-streaks" />
       <div className="card card-glow relative w-full max-w-md p-8 text-center animate-in">{children}</div>
     </main>

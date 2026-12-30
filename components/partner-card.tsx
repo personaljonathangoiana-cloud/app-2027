@@ -15,7 +15,7 @@ export default function PartnerCard({ d }: { d: PartnerData }) {
       <div className="flex items-start gap-3">
         <UtensilsCrossed size={28} className="mt-0.5 shrink-0 text-gold" strokeWidth={1.6} />
         <div className="min-w-0 flex-1">
-          <span className="rounded-full bg-gold/15 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-gold-light">{open ? "Disponível" : "Em breve"}</span>
+          <span className="rounded-full bg-gold/15 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-gold-light">{open ? "Disponível" : "Em breve"}</span>
           <h2 className="mt-1.5 font-display text-xl font-bold leading-tight">{d.title}</h2>
           {d.subtitle && <p className="text-sm text-gold-light">{d.subtitle}</p>}
           {d.description && <p className="mt-2 whitespace-pre-line text-sm text-neutral-300">{d.description}</p>}

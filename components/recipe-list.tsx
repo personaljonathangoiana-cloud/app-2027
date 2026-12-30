@@ -35,7 +35,7 @@ function Detail({ r, onClose }: { r: RecipeCard; onClose: () => void }) {
       <div className="card max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-b-none sm:rounded-b-2xl" onClick={e => e.stopPropagation()}>
         <div className="relative">
           <Photo r={r} className="aspect-video w-full" />
-          <button type="button" onClick={onClose} aria-label="Fechar" className="absolute right-3 top-3 rounded-full bg-black/70 p-2"><X size={16} /></button>
+          <button type="button" onClick={onClose} aria-label="Fechar" className="tap absolute right-3 top-3 rounded-full bg-black/70 p-2"><X size={16} /></button>
         </div>
         <div className="space-y-4 p-4 pb-8 sm:pb-4">
           <div>

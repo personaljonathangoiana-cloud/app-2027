@@ -82,7 +82,7 @@ export function MobileNav(props: NavProps) {
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true">
           <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setOpen(false)} />
           <div className="animate-in absolute inset-y-0 left-0 w-[280px] overflow-y-auto border-r border-gold/20 bg-[#0a0a0a] px-4">
-            <button aria-label="Fechar menu" onClick={() => setOpen(false)} className="absolute right-3 top-3 z-10 p-2 text-neutral-400"><X size={20} /></button>
+            <button aria-label="Fechar menu" onClick={() => setOpen(false)} className="tap absolute right-3 top-3 z-10 p-2 text-neutral-400"><X size={20} /></button>
             <NavContent {...props} onNavigate={() => setOpen(false)} />
           </div>
         </div>

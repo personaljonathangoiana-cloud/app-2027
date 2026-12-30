@@ -58,7 +58,7 @@ export function Player({ d, onClose }: { d: RetroData; onClose: () => void }) {
         <div className="absolute inset-x-3 top-3 z-10 flex gap-1.5">
           {slides.map((x, i) => <span key={x.id} className="h-1 flex-1 overflow-hidden rounded-full" style={{ background: s.dark ? "rgba(0,0,0,.2)" : "rgba(255,255,255,.2)" }}><span className="block h-full rounded-full" style={{ width: `${i < idx ? 100 : i === idx ? Math.min(100, (lt / x.ms) * 100) : 0}%`, background: fg }} /></span>)}
         </div>
-        <button type="button" onClick={onClose} aria-label="Fechar" className="absolute right-3 top-8 z-20 rounded-full p-2" style={{ color: fg }}><X size={22} /></button>
+        <button type="button" onClick={onClose} aria-label="Fechar" className="tap absolute right-3 top-8 z-20 rounded-full p-2" style={{ color: fg }}><X size={22} /></button>
         <button type="button" aria-label="Voltar" onClick={() => go(-1)} className="absolute inset-y-0 left-0 z-10 w-1/3" />
         <button type="button" aria-label="Avançar" onClick={() => go(1)} className="absolute inset-y-0 right-0 z-10 w-1/3" />
 

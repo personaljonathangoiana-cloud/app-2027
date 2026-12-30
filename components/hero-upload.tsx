@@ -29,7 +29,7 @@ export default function HeroUpload({ adminId, initial }: { adminId: string; init
           <div className="relative h-24 w-40 overflow-hidden rounded-xl border border-neutral-800">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={url} alt="Banner" className="h-full w-full object-cover" />
-            <button type="button" onClick={() => setUrl("")} className="absolute right-1 top-1 rounded-full bg-black/80 p-1" aria-label="Remover"><X size={12} /></button>
+            <button type="button" onClick={() => setUrl("")} className="tap absolute right-1 top-1 rounded-full bg-black/80 p-1" aria-label="Remover"><X size={12} /></button>
           </div>
         ) : <div className="grid h-24 w-40 place-items-center rounded-xl border border-dashed border-neutral-700 text-xs text-neutral-500">Sem imagem</div>}
         <label className={`btn-ghost cursor-pointer ${busy ? "pointer-events-none opacity-60" : ""}`}>

@@ -23,7 +23,7 @@ export default function Flash() {
       <div className={`flex items-start gap-3 rounded-xl border p-4 text-sm shadow-card backdrop-blur ${msg.kind === "ok" ? "border-emerald-500/40 bg-emerald-950/80 text-emerald-100" : "border-red-500/40 bg-red-950/85 text-red-100"}`}>
         {msg.kind === "ok" ? <CircleCheck size={18} className="mt-0.5 shrink-0" /> : <CircleAlert size={18} className="mt-0.5 shrink-0" />}
         <p className="flex-1">{msg.text}</p>
-        <button onClick={() => setMsg(null)} aria-label="Fechar"><X size={16} /></button>
+        <button className="tap relative" onClick={() => setMsg(null)} aria-label="Fechar"><X size={16} /></button>
       </div>
     </div>
   );

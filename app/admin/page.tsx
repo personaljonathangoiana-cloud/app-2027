@@ -278,9 +278,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-neutral-800"><div className="h-full rounded-full gold-gradient" style={{ width: `${goalPct}%` }} /></div>
           <p className="mt-2 text-xs text-neutral-400">{goal > revenue ? `Faltam ${money(goal - revenue)} para bater a meta.` : "Meta atingida! 🏆"}</p>
           <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-white/10 pt-3 text-center">
-            <div><dt className="text-[10px] uppercase tracking-wider text-neutral-500">Ticket médio</dt><dd className="text-sm font-semibold">{paidCount ? money(ticket) : "–"}</dd></div>
-            <div><dt className="text-[10px] uppercase tracking-wider text-neutral-500">A receber</dt><dd className="text-sm font-semibold">{money(toReceive)}</dd></div>
-            <div><dt className="text-[10px] uppercase tracking-wider text-neutral-500">Previsão</dt><dd className={`text-sm font-semibold ${goal && forecast >= goal ? "text-emerald-300" : ""}`}>{money(forecast)}</dd></div>
+            <div><dt className="text-[11px] uppercase tracking-wider text-neutral-500">Ticket médio</dt><dd className="text-sm font-semibold">{paidCount ? money(ticket) : "–"}</dd></div>
+            <div><dt className="text-[11px] uppercase tracking-wider text-neutral-500">A receber</dt><dd className="text-sm font-semibold">{money(toReceive)}</dd></div>
+            <div><dt className="text-[11px] uppercase tracking-wider text-neutral-500">Previsão</dt><dd className={`text-sm font-semibold ${goal && forecast >= goal ? "text-emerald-300" : ""}`}>{money(forecast)}</dd></div>
           </dl>
           {goal > 0 && toReceive > 0 && <p className="mt-2 text-[11px] text-neutral-500">{forecast >= goal ? "Com o que está a receber, a meta fecha no mês." : `Mesmo recebendo tudo, faltam ${money(goal - forecast)}.`}</p>}
         </Link>

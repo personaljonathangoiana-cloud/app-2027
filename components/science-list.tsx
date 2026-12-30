@@ -16,7 +16,7 @@ function Detail({ it, onClose }: { it: ScienceCard; onClose: () => void }) {
             <p className="text-[11px] uppercase tracking-wider text-gold-soft">{it.category}</p>
             <h3 className="font-display text-lg font-bold leading-snug">{it.title}</h3>
           </div>
-          <button type="button" onClick={onClose} aria-label="Fechar" className="btn-ghost btn-sm"><X size={16} /></button>
+          <button type="button" onClick={onClose} aria-label="Fechar" className="tap relative btn-ghost btn-sm"><X size={16} /></button>
         </div>
         {it.summary && <p className="text-sm text-neutral-400">{it.summary}</p>}
         {it.videoSrc ? (

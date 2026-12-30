@@ -63,7 +63,7 @@ export default function AssessmentForm({ action, students, defaultStudent, admin
               <img src={p.url} alt="" className="h-full w-full object-cover" />
               <input type="hidden" name="photo_paths" value={p.path} />
               <button type="button" onClick={() => { setPhotos(x => x.filter(y => y.path !== p.path)); createClient().storage.from("student-progress").remove([p.path]); }}
-                className="absolute right-1 top-1 rounded-full bg-black/80 p-1" aria-label="Remover"><X size={12} /></button>
+                className="tap absolute right-1 top-1 rounded-full bg-black/80 p-1" aria-label="Remover"><X size={12} /></button>
             </div>
           ))}
           {photos.length < 8 && (

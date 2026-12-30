@@ -61,7 +61,7 @@ export default function ClassReportButton({ report, className = "btn-outline btn
               <div className="flex shrink-0 items-start gap-1">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src="/jg-logo.png" alt="" className="h-10 w-auto" />
-                <button type="button" aria-label="Fechar" onClick={() => setOpen(false)} className="p-1 text-neutral-400"><X size={20} /></button>
+                <button type="button" aria-label="Fechar" onClick={() => setOpen(false)} className="tap relative p-1 text-neutral-400"><X size={20} /></button>
               </div>
             </div>
             <div className="relative mt-4 space-y-2">
@@ -72,14 +72,14 @@ export default function ClassReportButton({ report, className = "btn-outline btn
                   <div key={i} className="relative flex items-center gap-2">
                     <span className={`w-12 text-sm font-bold ${done ? "text-neutral-100" : "text-neutral-600"}`}>{report.dates[i] || "—"}</span>
                     <span className={`relative z-10 h-4 w-4 shrink-0 rounded-full border-[3px] ${done ? "border-gold" : "border-neutral-700"} ${end ? "bg-gold" : "bg-[#12100a]"}`} />
-                    <span className={`flex flex-1 items-center justify-between rounded-xl border px-3 py-2 text-sm font-bold ${end ? "border-gold text-gold-soft" : done ? "border-[#584a28] text-neutral-100" : "border-neutral-800 text-neutral-600"} bg-[#181409]`}>AULA {i + 1}{end && <span className="text-[10px] font-medium tracking-wide">CICLO COMPLETO</span>}</span>
+                    <span className={`flex flex-1 items-center justify-between rounded-xl border px-3 py-2 text-sm font-bold ${end ? "border-gold text-gold-soft" : done ? "border-[#584a28] text-neutral-100" : "border-neutral-800 text-neutral-600"} bg-[#181409]`}>AULA {i + 1}{end && <span className="text-[11px] font-medium tracking-wide">CICLO COMPLETO</span>}</span>
                   </div>
                 );
               })}
             </div>
             <p className="mt-3 text-center text-[11px] font-medium tracking-wider text-gold-soft">{SUB}</p>
             <button type="button" onClick={() => void download()} disabled={busy} className="btn-gold btn-sm mt-3 w-full"><Download size={16} /> {busy ? "Gerando…" : "Baixar imagem"}</button>
-            {!last && <p className="mt-2 text-center text-[10px] text-neutral-500">As aulas em cinza ainda serão feitas.</p>}
+            {!last && <p className="mt-2 text-center text-[11px] text-neutral-500">As aulas em cinza ainda serão feitas.</p>}
           </div>
         </div>
       )}

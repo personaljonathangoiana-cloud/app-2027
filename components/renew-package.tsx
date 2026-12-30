@@ -62,7 +62,7 @@ export default function RenewPackage({ code, amountLabel, classes, qrUrl, auto, 
       {qrOpen && qrUrl && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-black/85 p-4" onClick={() => setQrOpen(false)} role="dialog" aria-modal="true">
           <div className="w-full max-w-xs rounded-2xl bg-white p-4 text-center text-black" onClick={e => e.stopPropagation()}>
-            <div className="mb-2 flex items-center justify-between"><p className="text-sm font-semibold">QR code Pix · {amountLabel}</p><button type="button" aria-label="Fechar" onClick={() => setQrOpen(false)}><X size={18} /></button></div>
+            <div className="mb-2 flex items-center justify-between"><p className="text-sm font-semibold">QR code Pix · {amountLabel}</p><button className="tap relative" type="button" aria-label="Fechar" onClick={() => setQrOpen(false)}><X size={18} /></button></div>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={qrUrl} alt="QR code do Pix" className="mx-auto w-full rounded-lg" />
             <p className="mt-2 text-[11px] text-neutral-600">Abra o app do seu banco e escaneie o QR code. Se o QR não trouxer o valor, digite {amountLabel}.</p>

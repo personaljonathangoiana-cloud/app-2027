@@ -16,11 +16,11 @@ export default function LevelCard({ tier, locked = false, className = "" }: { ti
     <div className={`relative aspect-[9/13] overflow-hidden rounded-2xl ${className}`} style={{ background: locked ? "linear-gradient(160deg,#2a2720,#16140f)" : `linear-gradient(160deg,${tier.c1},${tier.c2})`, color: locked ? "#6b6552" : tier.ink, boxShadow: locked ? "none" : `0 8px 28px -8px ${tier.glow}99` }}>
       {!locked && <span className={`holo-shine ${tier.level >= 20 ? "holo-rainbow" : ""}`} />}
       <div className="absolute inset-[5px] rounded-[14px] border" style={{ borderColor: "currentColor", opacity: 0.35 }} />
-      <span className="absolute left-2.5 top-2.5 grid h-6 w-6 place-items-center rounded-full text-[9px] font-bold" style={{ background: locked ? "#3a362a" : tier.ink, color: locked ? "#8a826a" : tier.c1 }}>JG</span>
-      <span className="absolute right-3 top-3.5 text-[8px] font-semibold tracking-wider">{tier.rarity}</span>
+      <span className="absolute left-2.5 top-2.5 grid h-6 w-6 place-items-center rounded-full text-[11px] font-bold" style={{ background: locked ? "#3a362a" : tier.ink, color: locked ? "#8a826a" : tier.c1 }}>JG</span>
+      <span className="absolute right-3 top-3.5 text-[11px] font-semibold tracking-wider">{tier.rarity}</span>
       <svg viewBox="-100 -100 200 200" className="absolute left-1/2 top-[40%] w-[62%] -translate-x-1/2 -translate-y-1/2" style={{ opacity: locked ? 0.35 : 1 }}><Icon kind={tier.kind} ink={locked ? "#6b6552" : tier.ink} /></svg>
       {locked && <Lock size={20} className="absolute left-1/2 top-[40%] -translate-x-1/2 -translate-y-1/2" />}
-      <div className="absolute inset-x-3 bottom-3"><p className="text-[9px] font-medium tracking-wider opacity-80">NÍVEL {tier.level}</p><p className="font-display text-[17px] font-bold leading-tight">{tier.name}</p></div>
+      <div className="absolute inset-x-3 bottom-3"><p className="text-[11px] font-medium tracking-wider opacity-80">NÍVEL {tier.level}</p><p className="font-display text-[17px] font-bold leading-tight">{tier.name}</p></div>
     </div>
   );
 }

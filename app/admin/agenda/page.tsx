@@ -87,7 +87,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
                               </form>
                             </details>
                           )}
-                          {a.status !== "confirmed" && <form action={setAppointmentStatus.bind(null, a.id, "confirmed", back)}><button title="Reabrir" className="btn-ghost !px-2 !py-1 text-[10px]">Reabrir</button></form>}
+                          {a.status !== "confirmed" && <form action={setAppointmentStatus.bind(null, a.id, "confirmed", back)}><button title="Reabrir" className="btn-ghost !px-2 !py-1 text-[11px]">Reabrir</button></form>}
                           <form action={deleteAppointment.bind(null, a.id, back)}><ConfirmButton className="btn-ghost !p-1.5 hover:!text-red-300" message="Excluir este agendamento?"><Trash2 size={13} /></ConfirmButton></form>
                         </div>
                       </div>

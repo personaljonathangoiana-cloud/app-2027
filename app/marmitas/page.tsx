@@ -25,7 +25,7 @@ export default async function PublicMarmitas() {
   }
   const wa = whatsapp ? `https://wa.me/55${whatsapp.replace(/\D/g, "").replace(/^55/, "")}` : null;
   return (
-    <main className="mx-auto min-h-screen max-w-lg space-y-6 px-4 pb-16 pt-10">
+    <main className="mx-auto min-h-dvh max-w-lg space-y-6 px-4 pb-16 pt-10">
       <header className="text-center">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/jg-logo.png" alt="JG Performance" width={96} height={75} className="mx-auto h-auto w-24" />

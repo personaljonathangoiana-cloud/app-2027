@@ -85,7 +85,7 @@ export default async function DrePage({ searchParams }: { searchParams: Promise<
         <div className="space-y-5">
           <div className="card overflow-hidden">
             <p className="flex items-center gap-2 border-b border-neutral-800 px-5 py-4 font-semibold"><Landmark size={18} className="text-gold" /> Demonstração do resultado · <span className="capitalize">{monthLabel(month, true)}</span></p>
-            <table className="w-full text-sm"><tbody>
+            <div className="overflow-x-auto"><table className="w-full text-sm"><tbody>
               <Line label="Receita recebida" value={cur.received} strong note="Pagamentos marcados como pagos no mês" />
               <Line label="Custos fixos" value={cur.fixed} minus />
               <Line label="Despesas variáveis" value={cur.variable} minus />
@@ -94,7 +94,7 @@ export default async function DrePage({ searchParams }: { searchParams: Promise<
               <Line label="Lucro líquido" value={cur.net} strong />
               <Line label="Investimentos do mês" value={cur.invest} minus note="Equipamentos e afins, à parte do resultado" />
               <Line label="Caixa do mês" value={cur.cash} strong note="O que realmente sobrou depois de tudo" />
-            </tbody></table>
+            </tbody></table></div>
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-neutral-800 px-5 py-3 text-sm">
               <span className="text-neutral-400">A receber neste mês (pendente/atrasado)</span><b className="text-amber-300">{money(cur.toReceive, true)}</b>
             </div>
@@ -129,7 +129,7 @@ export default async function DrePage({ searchParams }: { searchParams: Promise<
                     <div className="flex items-center gap-3">
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-medium">{e.description}</p>
-                        <p className="text-xs text-neutral-500">{fmtDate(e.spent_on)} · {e.category}{e.is_investment && <span className="ml-2 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-semibold text-gold-light">Investimento</span>}</p>
+                        <p className="text-xs text-neutral-500">{fmtDate(e.spent_on)} · {e.category}{e.is_investment && <span className="ml-2 rounded-full bg-gold/15 px-2 py-0.5 text-[11px] font-semibold text-gold-light">Investimento</span>}</p>
                       </div>
                       <b className="shrink-0">{money(e.amount, true)}</b>
                       <form action={deleteExpense.bind(null, e.id, month)}><ConfirmButton message="Excluir esta despesa?" className="btn-ghost !p-2 text-red-400"><Trash2 size={15} /></ConfirmButton></form>

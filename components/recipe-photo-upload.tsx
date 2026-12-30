@@ -29,7 +29,7 @@ export default function RecipePhotoUpload({ adminId, initial, name = "photo_url"
           <div className="relative h-20 w-32 overflow-hidden rounded-xl border border-neutral-800">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={url} alt={noun} className="h-full w-full object-cover" />
-            <button type="button" onClick={() => setUrl("")} className="absolute right-1 top-1 rounded-full bg-black/80 p-1" aria-label="Remover"><X size={12} /></button>
+            <button type="button" onClick={() => setUrl("")} className="tap absolute right-1 top-1 rounded-full bg-black/80 p-1" aria-label="Remover"><X size={12} /></button>
           </div>
         ) : <div className="grid h-20 w-32 place-items-center rounded-xl border border-dashed border-neutral-700 text-xs text-neutral-500">Sem foto</div>}
         <label className={`btn-ghost cursor-pointer ${busy ? "pointer-events-none opacity-60" : ""}`}>

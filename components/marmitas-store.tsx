@@ -123,7 +123,7 @@ function Sheet({ p, fee, cardOptions, publicMode, pending, error, onClose, onOrd
       style={{ background: shown ? "rgba(0,0,0,.72)" : "rgba(0,0,0,0)", transition: "background .35s ease" }}>
       <div onClick={e => e.stopPropagation()} className="relative max-h-[94dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-[28px] border border-b-0 border-gold/40 bg-[#101010] px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-20px_60px_-20px_rgba(0,0,0,.9)]"
         style={{ transform: shown ? "none" : "translateY(100%)", transition: "transform .45s cubic-bezier(.2,.8,.2,1)" }}>
-        <button type="button" aria-label="Fechar" onClick={onClose} className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full text-neutral-400 hover:text-white"><X size={18} /></button>
+        <button type="button" aria-label="Fechar" onClick={onClose} className="tap absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full text-neutral-400 hover:text-white"><X size={18} /></button>
         <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-neutral-600" />
         <div className="flex items-center gap-4">
           <Ornament n={p.quantity} size={76} photo={p.photoUrl} />
@@ -254,7 +254,7 @@ export default function MarmitasStore({ packs, orders, deliveryFee, cardOptions 
                 <Chips p={p} />
                 <div className="flex items-end justify-between gap-2">
                   <Price label={p.priceLabel} className="text-[26px]" />
-                  {(p.badge || p.savePct > 0) && <span className="shrink-0 rounded-full bg-gold-soft px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider text-black">{p.badge || `Economize ${p.savePct}%`}</span>}
+                  {(p.badge || p.savePct > 0) && <span className="shrink-0 rounded-full bg-gold-soft px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-black">{p.badge || `Economize ${p.savePct}%`}</span>}
                 </div>
               </div>
             </button>
