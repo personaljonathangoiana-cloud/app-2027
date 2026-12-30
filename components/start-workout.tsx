@@ -4,7 +4,7 @@ import { isCardio } from "@/lib/cardio";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { Activity, ArrowLeft, ArrowRight, Check, ChevronRight, Clock, Dumbbell, Heart, Info, Minus, Play, Plus, Repeat, SkipForward, Timer, TrendingDown, TrendingUp, Trophy, X } from "lucide-react";
+import { Activity, ArrowLeft, ArrowRight, Check, ChevronRight, Clock, Dumbbell, Heart, Info, Minus, Pause, Play, Plus, Repeat, SkipForward, Timer, TrendingDown, TrendingUp, Trophy, X } from "lucide-react";
 import ExerciseDemo from "@/components/exercise-demo";
 import WorkoutReportView from "@/components/workout-report-view";
 import WorkoutFinishIntro from "@/components/workout-finish-intro";
@@ -44,6 +44,7 @@ const PHRASES = [
 ];
 const DRAFT_TTL = 8 * 3600 * 1000;
 const EASE = "cubic-bezier(.22,1,.36,1)";
+const AUTO_MS = 5000; // cada exercício fica 5 segundos na tela e passa sozinho
 
 const toNum = (v: string): number | null => {
   const t = v.trim().replace(",", ".");
@@ -130,6 +131,9 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
   const [ckError, setCkError] = useState<string | null>(null);
   const [trial, setTrial] = useState(false);
   const [extraMode, setExtraMode] = useState(false);
+  const [auto, setAuto] = useState(true);
+  const autoLeft = useRef(AUTO_MS);
+  const autoT0 = useRef(0);
   const touch = useRef<{ x: number; y: number } | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const draftKey = `jg-trainer-draft-${studentId}`;
@@ -294,6 +298,17 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, stage, step, idx, total]);
 
+  // avanço automático: cada exercício fica AUTO_MS na tela e passa sozinho (pausar guarda o tempo que faltava)
+  useEffect(() => { if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) setAuto(false); }, []);
+  useEffect(() => { autoLeft.current = AUTO_MS; }, [idx, step, stage]);
+  useEffect(() => {
+    if (!open || stage !== "run" || step !== "show" || !auto) return;
+    autoT0.current = Date.now();
+    const id = window.setTimeout(() => slideNext(), autoLeft.current);
+    return () => { window.clearTimeout(id); autoLeft.current = Math.max(0, autoLeft.current - (Date.now() - autoT0.current)); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, stage, step, idx, auto]);
+
   const finalize = () => { clearDraft(); setStage("pick"); setPlanId(null); setReport(null); closeSheet(); router.refresh(); };
 
   // ----- conteúdo por estágio -----
@@ -301,8 +316,13 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
   const dots = (
     <div className="flex items-center gap-1">
       {Array.from({ length: total + 1 }).map((_, i) => {
-        const st = i === cur && step !== "log" ? "bg-gold-light" : i < cur || step === "log" ? "bg-gold" : "bg-white/15";
-        return <button key={i} type="button" onClick={() => (i === total ? goto(total - 1, "ready") : goto(i, "show"))} aria-label={i === total ? "Iniciar treino" : `Exercício ${i + 1}`} className="group flex h-6 flex-1 items-center"><span className={`h-1.5 w-full rounded-full transition-all duration-500 ${st} ${i === cur && step !== "log" ? "shadow-[0_0_10px_rgba(243,212,139,.7)]" : "group-hover:bg-gold/60"}`} /></button>;
+        const isCur = i === cur && step !== "log";
+        const st = isCur ? "bg-white/15" : i < cur || step === "log" ? "bg-gold" : "bg-white/15";
+        return <button key={i} type="button" onClick={() => (i === total ? goto(total - 1, "ready") : goto(i, "show"))} aria-label={i === total ? "Iniciar treino" : `Exercício ${i + 1}`} className="group flex h-6 flex-1 items-center"><span className={`relative h-1.5 w-full overflow-hidden rounded-full transition-all duration-500 ${st} ${isCur ? "shadow-[0_0_10px_rgba(243,212,139,.7)]" : "group-hover:bg-gold/60"}`}>
+          {isCur && (step === "show"
+            ? <span key={`fill-${idx}`} className="absolute inset-y-0 left-0 rounded-full bg-gold-light" style={{ animation: `jg-fill ${AUTO_MS}ms linear forwards`, animationPlayState: auto ? "running" : "paused" }} />
+            : <span className="absolute inset-0 rounded-full bg-gold-light" />)}
+        </span></button>;
       })}
     </div>
   );
@@ -374,52 +394,56 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
     </div>
   );
 
+  const soft = step !== "log"; // exercícios e tela final: transição leve (some e aparece); registro: desliza
   const slide = (leaving !== null
-    ? { animation: `${leaving === 1 ? "jg-out-left" : "jg-out-right"} .21s ease-in both`, pointerEvents: "none" }
-    : { animation: `${dir === 1 ? "jg-in-right" : "jg-in-left"} .34s ${EASE} both` }) as CSSProperties;
+    ? { animation: soft ? ".21s ease-in both jg-soft-out" : `${leaving === 1 ? "jg-out-left" : "jg-out-right"} .21s ease-in both`, pointerEvents: "none" }
+    : { animation: soft ? `jg-soft-in .5s ${EASE} both` : `${dir === 1 ? "jg-in-right" : "jg-in-left"} .34s ${EASE} both` }) as CSSProperties;
 
+  const hasText = !!(ex && (ex.instructions || ex.description || plan?.notes));
   const showView = plan && ex && (
-    <div key={`show-${idx}`} className="space-y-4 p-4 sm:p-6" style={slide}>
-      <div className="grid gap-4 lg:grid-cols-[1.05fr_1fr]">
-        <ExerciseDemo primary={ex.primary} secondary={ex.secondary} stabilizer={ex.stabilizer} isTime={ex.isTime} videoUrl={ex.videoUrl} externalUrl={ex.externalUrl} />
-        <div className="space-y-4">
-          <div>
-            <div className="text-xs font-semibold uppercase tracking-wider text-gold-soft">Exercício {idx + 1} de {total} · deslize para o lado</div>
-            <h2 className="font-display text-2xl font-bold leading-tight text-white sm:text-3xl">{ex.name}</h2>
-            {(ex.equipment || ex.category) && <div className="mt-0.5 text-xs text-neutral-400">{[ex.category, ex.equipment].filter(Boolean).join(" · ")}</div>}
-          </div>
-          <div className="grid grid-cols-2 gap-2.5">
-            <Tile icon={<Repeat size={13} />} label={isCardio(ex.category) ? "Ciclos" : "Séries"} value={String(ex.sets)} />
-            <Tile icon={ex.isTime ? <Timer size={13} /> : <Dumbbell size={13} />} label={ex.isTime ? "Tempo" : "Repetições"} value={ex.reps || "—"} sub={ex.isTime ? (isCardio(ex.category) ? "por ciclo" : "isometria") : undefined} />
-            <Tile icon={<Clock size={13} />} label="Descanso" value={ex.rest ? `${ex.rest}s` : "—"} />
-            <Tile icon={<Dumbbell size={13} />} label="Carga" value={ex.load || "—"} sub={ex.last?.loadKg != null ? `última vez: ${kg(ex.last.loadKg)}` : undefined} />
-            <Tile icon={<Activity size={13} />} label="HTZ" value={ex.hz || "—"} />
-          </div>
-          <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[.025] p-3.5">
-            {roleChips(ex.primary, "border-[#FF4A1C]/60 bg-[#FF4A1C]/15 text-[#FFB59F]", "Principais")}
-            {roleChips(ex.secondary, "border-[#E0735A]/60 bg-[#E0735A]/15 text-[#F5C2B6]", "Secundários")}
-            {roleChips(ex.stabilizer, "border-[#1E88FF]/60 bg-[#1E88FF]/15 text-[#A9D2FF]", "Estabilizadores")}
-            {ex.primary.length + ex.secondary.length + ex.stabilizer.length === 0 && <div className="text-xs text-neutral-500">Nenhum músculo cadastrado neste exercício.</div>}
-          </div>
+    <div key={`show-${idx}`} className="flex flex-col gap-3 p-4 sm:p-6 md:min-h-full md:p-4 lg:p-5" style={slide}>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <div className="text-xs font-semibold uppercase tracking-wider text-gold-soft">Exercício {idx + 1} de {total}</div>
+          <h2 className="font-display text-2xl font-bold leading-tight text-white sm:text-3xl">{ex.name}</h2>
+          {(ex.equipment || ex.category) && <div className="mt-0.5 text-xs text-neutral-400">{[ex.category, ex.equipment].filter(Boolean).join(" · ")}</div>}
+        </div>
+        <div className="grid w-full grid-cols-3 gap-2 sm:grid-cols-5 md:flex md:w-auto [&>*]:md:min-w-[7.5rem]">
+          <Tile icon={<Repeat size={13} />} label={isCardio(ex.category) ? "Ciclos" : "Séries"} value={String(ex.sets)} />
+          <Tile icon={ex.isTime ? <Timer size={13} /> : <Dumbbell size={13} />} label={ex.isTime ? "Tempo" : "Repetições"} value={ex.reps || "—"} sub={ex.isTime ? (isCardio(ex.category) ? "por ciclo" : "isometria") : undefined} />
+          <Tile icon={<Clock size={13} />} label="Descanso" value={ex.rest ? `${ex.rest}s` : "—"} />
+          {(ex.load || ex.last?.loadKg != null) && <Tile icon={<Dumbbell size={13} />} label="Carga" value={ex.load || "—"} sub={ex.last?.loadKg != null ? `última vez: ${kg(ex.last.loadKg)}` : undefined} />}
+          {ex.hz && <Tile icon={<Activity size={13} />} label="HTZ" value={ex.hz} />}
         </div>
       </div>
-      {(ex.instructions || ex.description || plan.notes) && (
-        <div className="grid gap-3 md:grid-cols-2">
-          {(ex.instructions || ex.description) && (
-            <div className="rounded-2xl border border-gold/20 bg-gold/[.05] p-4">
-              <div className="mb-1 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-gold-light"><Info size={13} /> Orientações</div>
-              {ex.instructions && <p className="whitespace-pre-line text-sm leading-relaxed text-neutral-100">{ex.instructions}</p>}
-              {ex.description && <p className="mt-2 whitespace-pre-line text-xs leading-relaxed text-neutral-400">{ex.description}</p>}
-            </div>
-          )}
-          {plan.notes && (
-            <div className="rounded-2xl border border-white/10 bg-white/[.03] p-4">
-              <div className="mb-1 text-xs font-bold uppercase tracking-wider text-neutral-300">Observações da ficha</div>
-              <p className="whitespace-pre-line text-sm leading-relaxed text-neutral-200">{plan.notes}</p>
-            </div>
-          )}
+      <div className="md:min-h-[250px] md:flex-1">
+        <ExerciseDemo fill primary={ex.primary} secondary={ex.secondary} stabilizer={ex.stabilizer} isTime={ex.isTime} videoUrl={ex.videoUrl} externalUrl={ex.externalUrl} />
+      </div>
+      <div className={`grid gap-3 ${hasText ? "md:grid-cols-[.85fr_1.4fr]" : ""}`}>
+        {hasText && (
+          <div className="space-y-3">
+            {(ex.instructions || ex.description) && (
+              <div className="rounded-2xl border border-gold/20 bg-gold/[.05] p-3.5">
+                <div className="mb-1 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-gold-light"><Info size={13} /> Orientações</div>
+                {ex.instructions && <p className="whitespace-pre-line text-sm leading-relaxed text-neutral-100">{ex.instructions}</p>}
+                {ex.description && <p className="mt-2 whitespace-pre-line text-xs leading-relaxed text-neutral-400">{ex.description}</p>}
+              </div>
+            )}
+            {plan.notes && (
+              <div className="rounded-2xl border border-white/10 bg-white/[.03] p-3.5">
+                <div className="mb-1 text-xs font-bold uppercase tracking-wider text-neutral-300">Observações da ficha</div>
+                <p className="whitespace-pre-line text-sm leading-relaxed text-neutral-200">{plan.notes}</p>
+              </div>
+            )}
+          </div>
+        )}
+        <div className="flex flex-wrap content-start gap-x-6 gap-y-3 rounded-2xl border border-white/10 bg-white/[.025] p-3.5">
+          {roleChips(ex.primary, "border-[#FF4A1C]/60 bg-[#FF4A1C]/15 text-[#FFB59F]", "Principais")}
+          {roleChips(ex.secondary, "border-[#E0735A]/60 bg-[#E0735A]/15 text-[#F5C2B6]", "Secundários")}
+          {roleChips(ex.stabilizer, "border-[#1E88FF]/60 bg-[#1E88FF]/15 text-[#A9D2FF]", "Estabilizadores")}
+          {ex.primary.length + ex.secondary.length + ex.stabilizer.length === 0 && <div className="text-xs text-neutral-500">Nenhum músculo cadastrado neste exercício.</div>}
         </div>
-      )}
+      </div>
     </div>
   );
 
@@ -518,7 +542,10 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
       <button type="button" className="btn-ghost" onClick={() => (step === "log" ? goto(total - 1, "show") : slidePrev())} disabled={step === "show" && idx === 0} aria-label="Voltar">
         <ArrowLeft size={16} /> <span className="hidden sm:inline">Voltar</span>
       </button>
-      <div className="flex-1 text-center text-[11px] font-semibold text-neutral-500">{step === "log" ? "Registro" : `${step === "ready" ? total + 1 : idx + 1} / ${total + 1}`}</div>
+      <div className="flex flex-1 items-center justify-center gap-2 text-[11px] font-semibold text-neutral-500">
+        {step === "show" && <button type="button" onClick={() => setAuto(a => !a)} aria-pressed={!auto} aria-label={auto ? "Pausar a apresentação automática" : "Continuar a apresentação automática"} className="tap relative grid h-10 w-10 place-items-center rounded-full border border-gold/40 text-gold-light transition hover:bg-gold/10 active:scale-95">{auto ? <Pause size={16} /> : <Play size={16} className="fill-current" />}</button>}
+        <span>{step === "log" ? "Registro" : `${step === "ready" ? total + 1 : idx + 1} / ${total + 1}`}</span>
+      </div>
       {step === "show"
         ? <button type="button" className="btn-gold px-6" onClick={slideNext}>Próximo <ArrowRight size={16} /></button>
         : step === "log"
@@ -586,6 +613,10 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
             @keyframes jg-in-left{from{opacity:0;transform:translateX(-34px)}to{opacity:1;transform:none}}
             @keyframes jg-out-left{from{opacity:1;transform:none}to{opacity:0;transform:translateX(-40px)}}
             @keyframes jg-out-right{from{opacity:1;transform:none}to{opacity:0;transform:translateX(40px)}}
+            @keyframes jg-soft-in{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:none}}
+            @keyframes jg-soft-out{from{opacity:1;transform:none}to{opacity:0;transform:translateY(-8px) scale(.99)}}
+            @keyframes jg-fill{from{width:0}to{width:100%}}
+            @media (prefers-reduced-motion: reduce){@keyframes jg-soft-in{from{opacity:0}to{opacity:1}}@keyframes jg-soft-out{from{opacity:1}to{opacity:0}}}
             @keyframes jg-pop{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:none}}
             @keyframes jg-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
             @keyframes jg-ring{0%{box-shadow:0 0 0 0 rgba(214,168,79,.55)}70%,100%{box-shadow:0 0 0 16px rgba(214,168,79,0)}}

@@ -29,8 +29,10 @@ function Seg<T extends string>({ value, onChange, items, label }: { value: T; on
 }
 
 /** Demonstração do exercício: o boneco 2D com os músculos pulsando no ritmo do movimento (ou o vídeo cadastrado). */
-export default function ExerciseDemo({ primary, secondary, stabilizer, isTime, videoUrl, externalUrl }: {
+export default function ExerciseDemo({ primary, secondary, stabilizer, isTime, videoUrl, externalUrl, fill = false }: {
   primary: string[]; secondary: string[]; stabilizer: string[]; isTime: boolean; videoUrl: string | null; externalUrl: string | null;
+  /** em telas maiores, vídeo e músculos ficam lado a lado e ocupam a altura disponível (sem rolar); no celular continua empilhado */
+  fill?: boolean;
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const [gender, setGender] = useState<Gender>("m");
@@ -65,7 +67,7 @@ export default function ExerciseDemo({ primary, secondary, stabilizer, isTime, v
   }, [key, primary, secondary, stabilizer]);
 
   const bodyPanel = (
-    <div className="relative overflow-hidden rounded-3xl border border-gold/20"
+    <div className={`relative overflow-hidden rounded-3xl border border-gold/20${fill ? " flex flex-col md:h-full" : ""}`}
       style={{ background: "radial-gradient(70% 55% at 50% 36%, rgba(214,168,79,.18), transparent 72%), linear-gradient(180deg,#141210 0%,#0a0a0a 100%)" }}>
       <div className="absolute inset-x-0 top-0 z-10 flex flex-wrap items-center justify-between gap-2 p-3">
         <span className="rounded-full border border-gold/30 bg-black/60 px-3 py-1 text-[11px] font-semibold text-gold-soft backdrop-blur">Músculos</span>
@@ -77,7 +79,7 @@ export default function ExerciseDemo({ primary, secondary, stabilizer, isTime, v
         )}
       </div>
 
-      <div className="relative h-[330px] w-full sm:h-[440px]">
+      <div className={fill ? "relative h-[300px] w-full sm:h-[400px] md:h-auto md:min-h-0 md:flex-1" : "relative h-[330px] w-full sm:h-[440px]"}>
         {(
           <>
             <svg viewBox={`0 0 ${BODY_W} ${BODY_H}`} preserveAspectRatio="xMidYMax meet" className="absolute inset-0 h-full w-full pt-12" role="img" aria-label="Boneco 2D com os músculos trabalhados">
@@ -121,20 +123,20 @@ export default function ExerciseDemo({ primary, secondary, stabilizer, isTime, v
     </div>
   );
 
-  if (!hasVideo) return bodyPanel;
+  if (!hasVideo) return fill ? <div className="md:h-full">{bodyPanel}</div> : bodyPanel;
   return (
-    <div className="grid gap-3">
-      {bodyPanel}
-      <div className="relative overflow-hidden rounded-3xl border border-gold/20 bg-black">
+    <div className={`grid gap-3${fill ? " md:h-full md:grid-cols-2" : ""}`}>
+      {fill ? <div className="md:order-2 md:h-full">{bodyPanel}</div> : bodyPanel}
+      <div className={`relative overflow-hidden rounded-3xl border border-gold/20 bg-black${fill ? " md:order-1 md:h-full" : ""}`}>
         <div className="absolute inset-x-0 top-0 z-10 flex items-center p-3">
           <span className="rounded-full border border-gold/30 bg-black/60 px-3 py-1 text-[11px] font-semibold text-gold-soft backdrop-blur">Vídeo do exercício</span>
         </div>
-        <div className="relative h-[260px] w-full sm:h-[300px]">
+        <div className={fill ? "relative h-[240px] w-full sm:h-[300px] md:h-full" : "relative h-[260px] w-full sm:h-[300px]"}>
           <div className="absolute inset-0 grid place-items-center p-3 pt-14">
             {videoUrl ? (
-              <video src={videoUrl} controls playsInline loop muted preload="metadata" className="h-full w-full rounded-2xl bg-black object-contain" />
+              <video src={videoUrl} controls playsInline loop muted autoPlay={fill} preload={fill ? "auto" : "metadata"} className="h-full w-full rounded-2xl bg-black object-contain" />
             ) : embed ? (
-              <iframe src={embed} title="Vídeo do exercício" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowFullScreen className="h-full w-full rounded-2xl border-0 bg-black" />
+              <iframe src={fill ? `${embed}&autoplay=1&mute=1` : embed} title="Vídeo do exercício" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowFullScreen className="h-full w-full rounded-2xl border-0 bg-black" />
             ) : externalUrl ? (
               <a href={externalUrl} target="_blank" rel="noreferrer" className="btn-gold"><Video size={16} /> Abrir vídeo do exercício</a>
             ) : null}
