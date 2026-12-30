@@ -97,7 +97,7 @@ function Tile({ icon, label, value, sub }: { icon: React.ReactNode; label: strin
   return (
     <div className="rounded-2xl border border-gold/20 bg-gradient-to-b from-white/[.05] to-white/[.015] p-3">
       <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-gold-soft/90">{icon}{label}</div>
-      <div className="mt-1 font-display text-xl font-bold leading-tight text-white">{value}</div>
+      <div className="mt-1 font-display text-xl font-bold leading-tight text-white md:text-3xl">{value}</div>
       {sub && <div className="text-[11px] text-neutral-400">{sub}</div>}
     </div>
   );
@@ -408,7 +408,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
           <h2 className="font-display text-2xl font-bold leading-tight text-white sm:text-3xl">{ex.name}</h2>
           {(ex.equipment || ex.category) && <div className="mt-0.5 text-xs text-neutral-400">{[ex.category, ex.equipment].filter(Boolean).join(" · ")}</div>}
         </div>
-        <div className="grid w-full grid-cols-3 gap-2 sm:grid-cols-5 md:flex md:w-auto [&>*]:md:min-w-[7.5rem]">
+        <div className="grid w-full grid-cols-3 gap-2 sm:grid-cols-5 md:flex md:w-auto [&>*]:md:min-w-[10rem]">
           <Tile icon={<Repeat size={13} />} label={isCardio(ex.category) ? "Ciclos" : "Séries"} value={String(ex.sets)} />
           <Tile icon={ex.isTime ? <Timer size={13} /> : <Dumbbell size={13} />} label={ex.isTime ? "Tempo" : "Repetições"} value={ex.reps || "—"} sub={ex.isTime ? (isCardio(ex.category) ? "por ciclo" : "isometria") : undefined} />
           <Tile icon={<Clock size={13} />} label="Descanso" value={ex.rest ? `${ex.rest}s` : "—"} />
@@ -419,7 +419,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
       <div className="md:min-h-[250px] md:flex-1">
         <ExerciseDemo fill primary={ex.primary} secondary={ex.secondary} stabilizer={ex.stabilizer} isTime={ex.isTime} videoUrl={ex.videoUrl} externalUrl={ex.externalUrl} />
       </div>
-      <div className={`grid gap-3 ${hasText ? "md:grid-cols-[.85fr_1.4fr]" : ""}`}>
+      <div className={`grid gap-3 ${hasText ? "md:grid-cols-[.7fr_1.4fr]" : ""}`}>
         {hasText && (
           <div className="space-y-3">
             {(ex.instructions || ex.description) && (
@@ -437,7 +437,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
             )}
           </div>
         )}
-        <div className="flex flex-wrap content-start gap-x-6 gap-y-3 rounded-2xl border border-white/10 bg-white/[.025] p-3.5">
+        <div className="flex flex-wrap content-start justify-between gap-x-6 gap-y-3 rounded-2xl border border-white/10 bg-white/[.025] p-3.5">
           {roleChips(ex.primary, "border-[#FF4A1C]/60 bg-[#FF4A1C]/15 text-[#FFB59F]", "Principais")}
           {roleChips(ex.secondary, "border-[#E0735A]/60 bg-[#E0735A]/15 text-[#F5C2B6]", "Secundários")}
           {roleChips(ex.stabilizer, "border-[#1E88FF]/60 bg-[#1E88FF]/15 text-[#A9D2FF]", "Estabilizadores")}
