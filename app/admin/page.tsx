@@ -4,7 +4,7 @@ import {
   Wallet, Dumbbell, Zap, Heart, CircleCheck, ChevronDown, CircleAlert, Cake
 } from "lucide-react";
 import { requireAdmin, getSettings } from "@/lib/auth";
-import { RevenueChart } from "@/components/charts";
+import { RevenueChart } from "@/components/charts-lazy";
 import QuickSignup from "@/components/quick-signup";
 import { Avatar, StatCard, Trend } from "@/components/ui";
 import {
@@ -102,15 +102,21 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const goal = Number(settings.monthly_goal || 0);
   const goalPct = goal ? Math.min(100, Math.round((revenue / goal) * 100)) : 0;
   const { hour } = spParts();
-  const { data: bdRows } = await supabase.from("students").select("id, full_name, birth_date").eq("status", "active").not("birth_date", "is", null).limit(2000);
-  const { data: renewAl } = await supabase.from("admin_alerts").select("id, student_id, title, created_at").eq("admin_id", user.id).eq("kind", "renovacao").is("read_at", null).order("created_at", { ascending: false }).limit(12);
+  const [{ data: bdRows }, { data: renewAl }] = await Promise.all([
+    supabase.from("students").select("id, full_name, birth_date").eq("status", "active").not("birth_date", "is", null).limit(2000),
+    supabase.from("admin_alerts").select("id, student_id, title, created_at").eq("admin_id", user.id).eq("kind", "renovacao").is("read_at", null).order("created_at", { ascending: false }).limit(12),
+  ]);
   // só mostra quem continua pendente (se já renovou, o saldo volta a ter aulas e o aviso some)
   const renewals: { id: string; student_id: string; title: string }[] = [];
+  const renewUnique: { id: string; student_id: string; title: string }[] = [];
   for (const a of (renewAl || []) as { id: string; student_id: string; title: string }[]) {
-    if (renewals.some(r => r.student_id === a.student_id)) continue;
-    const b = await getClassBalance(supabase, a.student_id).catch(() => null);
-    if (b && b.hasPackages && b.used >= b.credits) renewals.push(a);
+    if (!renewUnique.some(r => r.student_id === a.student_id)) renewUnique.push(a);
   }
+  const renewBalances = await Promise.all(renewUnique.map(a => getClassBalance(supabase, a.student_id).catch(() => null)));
+  renewUnique.forEach((a, i) => {
+    const b = renewBalances[i];
+    if (b && b.hasPackages && b.used >= b.credits) renewals.push(a);
+  });
   const birthdays = upcomingBirthdays((bdRows || []) as { id: string; full_name: string; birth_date: string | null }[], today, 30).slice(0, 6);
 
   return (

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Download, Users, CircleDollarSign, Activity, Receipt, Trophy } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { Avatar, PageHeader } from "@/components/ui";
-import { BarsChart } from "@/components/charts";
+import { BarsChart } from "@/components/charts-lazy";
 import { addDaysISO, money, monthISO, monthLabel, spDateOf, spMidnight, todayISO } from "@/lib/format";
 import { rows } from "@/lib/types";
 

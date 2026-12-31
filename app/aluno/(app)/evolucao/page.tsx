@@ -1,7 +1,7 @@
 import { History, Scale, Activity } from "lucide-react";
 import { requireStudent } from "@/lib/student-session";
 import { createServiceClient } from "@/lib/supabase/admin";
-import { TrendLine } from "@/components/charts";
+import { TrendLine } from "@/components/charts-lazy";
 import { fmtDate } from "@/lib/format";
 import { MEASUREMENTS } from "@/lib/measurements";
 import { rows, type Assessment, type WorkoutSession } from "@/lib/types";

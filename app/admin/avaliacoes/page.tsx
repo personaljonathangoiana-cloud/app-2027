@@ -3,7 +3,7 @@ import { ClipboardList, Plus, ScanLine, Trash2 } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { Avatar, EmptyState, PageHeader } from "@/components/ui";
 import { ConfirmButton } from "@/components/confirm-button";
-import { TrendLine } from "@/components/charts";
+import { TrendLine } from "@/components/charts-lazy";
 import { deleteAssessment } from "./actions";
 import { fmtDate } from "@/lib/format";
 import { isUuid } from "@/lib/forms";

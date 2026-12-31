@@ -13,14 +13,16 @@ import { initials, TZ } from "@/lib/format";
 
 export default async function AdminShell({ children }: { children: React.ReactNode }) {
   const { supabase, user } = await requireAdmin();
-  const settings = await getSettings();
-  const { count: unread } = await supabase.from("messages").select("id", { count: "exact", head: true })
-    .eq("admin_id", user.id).eq("sender", "student").is("read_at", null);
-  const { count: alerts } = await supabase.from("admin_alerts").select("id", { count: "exact", head: true }).eq("admin_id", user.id).is("read_at", null);
-  const bell = (unread || 0) + (alerts || 0);
-  const { data: renewRows } = await supabase.from("admin_alerts").select("id, title, body, url").eq("admin_id", user.id).eq("kind", "renovacao").is("read_at", null).gte("created_at", new Date(Date.now() - 5 * 86_400_000).toISOString()).order("created_at", { ascending: false }).limit(5);
   const todayStr = todayISO();
-  const { data: bdRows } = await supabase.from("students").select("id, full_name, birth_date").eq("status", "active").not("birth_date", "is", null).limit(2000);
+  const [settings, { count: unread }, { count: alerts }, { data: renewRows }, { data: bdRows }] = await Promise.all([
+    getSettings(),
+    supabase.from("messages").select("id", { count: "exact", head: true })
+      .eq("admin_id", user.id).eq("sender", "student").is("read_at", null),
+    supabase.from("admin_alerts").select("id", { count: "exact", head: true }).eq("admin_id", user.id).is("read_at", null),
+    supabase.from("admin_alerts").select("id, title, body, url").eq("admin_id", user.id).eq("kind", "renovacao").is("read_at", null).gte("created_at", new Date(Date.now() - 5 * 86_400_000).toISOString()).order("created_at", { ascending: false }).limit(5),
+    supabase.from("students").select("id, full_name, birth_date").eq("status", "active").not("birth_date", "is", null).limit(2000),
+  ]);
+  const bell = (unread || 0) + (alerts || 0);
   const bdays = upcomingBirthdays((bdRows || []) as { id: string; full_name: string; birth_date: string | null }[], todayStr, 7).filter(b => b.daysUntil === 7 || b.daysUntil === 1 || b.daysUntil === 0);
   const today = new Date().toLocaleDateString("pt-BR", { weekday: "short", day: "numeric", month: "long", year: "numeric", timeZone: TZ })
     .replace(/^\w/, c => c.toUpperCase()).replace(".", "").replace(/ de (\w)/, (_m, c: string) => ` de ${c.toUpperCase()}`);
