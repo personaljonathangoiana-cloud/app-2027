@@ -54,9 +54,9 @@ export default function QuickSignup({ personalName, savedMessage, compact = fals
       )}
 
       {open && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/80" role="dialog" aria-modal="true" aria-label="Cadastro rápido" style={{ scrollbarColor: "#D6A84F #1a1a1a", scrollbarWidth: "auto" }}>
-          <div className="flex min-h-full items-start justify-center p-4 sm:items-center" onMouseDown={e => { if (e.target === e.currentTarget) setOpen(false); }}>
-          <div className="relative w-full max-w-lg rounded-2xl border border-gold/40 bg-[#0e0e0e] p-6 shadow-[0_20px_60px_-20px_rgba(0,0,0,.9)]">
+        <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/80 p-4 sm:items-center" role="dialog" aria-modal="true" aria-label="Cadastro rápido" onMouseDown={e => { if (e.target === e.currentTarget) setOpen(false); }}>
+          <div className="relative flex max-h-full w-full max-w-lg flex-col rounded-2xl border border-gold/40 bg-[#0e0e0e] shadow-[0_20px_60px_-20px_rgba(0,0,0,.9)]">
+          <div className="shrink-0 border-b border-white/10 px-6 pb-3 pt-6">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h3 className="flex items-center gap-2 text-[17px] font-semibold text-white"><Zap size={18} className="text-gold" /> Cadastro rápido</h3>
@@ -65,7 +65,8 @@ export default function QuickSignup({ personalName, savedMessage, compact = fals
               <button type="button" onClick={() => setOpen(false)} aria-label="Fechar"
                 className="tap relative grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-neutral-700 bg-black/50 text-neutral-200 hover:border-gold/50"><X size={18} /></button>
             </div>
-
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-4">
             <label className="mt-5 block">
               <span className="label">WhatsApp do aluno</span>
               <input ref={phoneRef} type="tel" inputMode="tel" autoComplete="off" value={phone} onChange={e => setPhone(maskBrPhone(e.target.value))} onBlur={() => setPhoneTouched(true)}
@@ -88,7 +89,10 @@ export default function QuickSignup({ personalName, savedMessage, compact = fals
 
             {error && <p className="mt-3 rounded-xl border border-red-500/40 bg-red-950/60 p-3 text-sm text-red-100" role="alert">{error}</p>}
 
-            <button type="button" onClick={send} disabled={pending} className="btn-gold mt-5 w-full !py-3.5 text-base">
+
+          </div>
+          <div className="shrink-0 border-t border-white/10 px-6 pb-6 pt-3">
+            <button type="button" onClick={send} disabled={pending} className="btn-gold w-full !py-3.5 text-base">
               <Send size={18} /> {pending ? "Gerando link..." : "Enviar pelo WhatsApp"}
             </button>
           </div>

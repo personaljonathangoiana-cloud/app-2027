@@ -235,10 +235,12 @@ function Sheet({ p, dishes, fee, cardOptions, publicMode, pending, error, onClos
           {cardFee > 0 && <div className="flex justify-between text-neutral-400"><span>Taxa do cartão</span><span className="text-neutral-200">{brl(cardFee)}</span></div>}
           <div className="flex items-baseline justify-between pt-2"><span className="font-medium">Total</span><Price label={brl(total)} className="text-[34px]" /></div>
         </div>
-        {(localErr || error) && <p className="mt-3 text-sm text-red-300">{localErr || error}</p>}
-        <button type="button" disabled={pending} onClick={submit} className="btn-gold jg-shine mt-4 w-full !rounded-2xl !py-4 !text-base">
-          {pending ? "Abrindo o pagamento…" : <>{p.custom ? "Quero montar este pack" : "Quero este pack"} <ArrowRight size={18} /></>}
-        </button>
+        <div className="sticky bottom-0 z-10 -mx-5 mt-4 -mb-[calc(1.5rem+env(safe-area-inset-bottom))] border-t border-white/10 bg-[#101010] px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3">
+          {(localErr || error) && <p className="mb-2 text-sm text-red-300">{localErr || error}</p>}
+          <button type="button" disabled={pending} onClick={submit} className="btn-gold jg-shine w-full !rounded-2xl !py-4 !text-base">
+            {pending ? "Abrindo o pagamento…" : <>{p.custom ? "Quero montar este pack" : "Quero este pack"} <ArrowRight size={18} /></>}
+          </button>
+        </div>
       </div>
     </div>
   );

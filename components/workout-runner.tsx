@@ -258,7 +258,7 @@ export default function WorkoutRunner({ planId, planName, notes, items, action, 
       {track && mounted && finishing && createPortal(
         <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center" role="dialog" aria-modal="true">
           <form action={action} onSubmit={() => { try { localStorage.removeItem(key); } catch { /* ignore */ } }}
-            className="card w-full max-w-lg space-y-5 rounded-b-none p-6 sm:rounded-2xl" style={{ paddingBottom: "calc(1.5rem + env(safe-area-inset-bottom))" }}>
+            className="card max-h-[100dvh] w-full max-w-lg space-y-5 overflow-y-auto overscroll-contain rounded-b-none p-6 sm:rounded-2xl" style={{ paddingBottom: "calc(1.5rem + env(safe-area-inset-bottom))" }}>
             <div className="flex items-center justify-between">
               <h2 className="font-display text-xl font-bold">Treino concluído? 🏆</h2>
               <button className="tap relative" type="button" onClick={() => setFinishing(false)} aria-label="Fechar"><X size={20} /></button>
