@@ -4,7 +4,7 @@ import { createServiceClient } from "@/lib/supabase/admin";
 import { requireStudent } from "@/lib/student-session";
 import { flash, intOrNull, isUuid, s } from "@/lib/forms";
 import { CANCEL_LIMIT_HOURS, getClassBalance } from "@/lib/class-balance";
-import { createPixFor } from "@/lib/mercadopago";
+import { createPixFor } from "@/lib/pix-infinitepay";
 import { pushToStudents } from "@/lib/push";
 import { todayISO } from "@/lib/format";
 import { validWorkout, workoutFullTitle, type WorkoutsPlan } from "@/lib/plan-workouts";
@@ -233,7 +233,7 @@ export async function sendTestPush(): Promise<{ ok: boolean; devices: number; se
   return { ok: sent > 0, devices, sent };
 }
 
-/** Renovação do pacote pelo app: gera o Pix (QR code + copia e cola) no Mercado Pago. A baixa das aulas é automática quando o pagamento cai. */
+/** Renovação do pacote pelo app: gera o link de Pix na InfinitePay. A baixa das aulas é automática quando o pagamento cai. */
 export async function startRenewalPayment(): Promise<{ ok: boolean; pix?: { refId: string; qr: string; qrB64: string | null } }> {
   const ctx = await requireStudent();
   const db = createServiceClient();

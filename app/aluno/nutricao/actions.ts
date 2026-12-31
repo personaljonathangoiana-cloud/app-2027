@@ -7,7 +7,7 @@ import { money } from "@/lib/format";
 import { choicesLabel, effectivePrice } from "@/lib/marmitas";
 import { todayISO } from "@/lib/format";
 import { validateChoices } from "@/lib/marmita-choices";
-import type { PixData } from "@/lib/mercadopago";
+import type { PixData } from "@/lib/pix-infinitepay";
 import { asDelivery, attachPix, deliveryFee } from "@/lib/marmita-order";
 
 /** O aluno registra interesse nas marmitas fitness: o personal vê a lista e recebe uma mensagem. */

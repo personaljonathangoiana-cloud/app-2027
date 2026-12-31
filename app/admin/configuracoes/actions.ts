@@ -73,7 +73,7 @@ export async function savePix(fd: FormData) {
   flash("/admin/configuracoes", "Pix e link de pagamento salvos.");
 }
 
-/** Pagamentos e loja: taxa de entrega das marmitas, cartão e parcelamento (o Pix do Mercado Pago não tem chave aqui). */
+/** Pagamentos e loja: taxa de entrega das marmitas, cartão e parcelamento (o Pix da InfinitePay não tem chave aqui). */
 export async function savePaymentsStore(fd: FormData) {
   const { supabase, user } = await requireAdmin();
   const fee = Math.min(500, Math.max(0, nOrNull(fd, "marmita_delivery_fee") ?? 0));

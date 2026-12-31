@@ -1,7 +1,7 @@
 "use server";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { isUuid } from "@/lib/forms";
-import type { PixData } from "@/lib/mercadopago";
+import type { PixData } from "@/lib/pix-infinitepay";
 import { validateChoices } from "@/lib/marmita-choices";
 import { effectivePrice } from "@/lib/marmitas";
 import { todayISO } from "@/lib/format";

@@ -9,7 +9,7 @@ import type { ClassReport } from "@/lib/class-report";
 
 type Mp = { refId: string; qr: string; qrB64: string | null };
 
-/** Cartão "Renovar pacote": Pix automático (Mercado Pago, com baixa sozinha) ou, se indisponível, o Pix copia e cola do personal. */
+/** Cartão "Renovar pacote": Pix automático (InfinitePay, com baixa sozinha) ou, se indisponível, o Pix copia e cola do personal. */
 export default function RenewPackage({ code, amountLabel, classes, qrUrl, auto, mp, report, title = "Renovar pacote", sub, payId }: { code: string; amountLabel: string; classes: number | null; qrUrl: string | null; auto: boolean; mp: Mp | null; left?: number; report?: ClassReport | null; title?: string; sub?: string; payId?: string }) {
   const router = useRouter();
   const [pendingRaw, start] = useTransition(), [gone, setGone] = useState(false), [slow, setSlow] = useState(false), runId = useRef(0), [err, setErr] = useState(""), [pix, setPix] = useState<Mp | null>(mp), [view, setView] = useState<"pix" | "qr">("pix");
