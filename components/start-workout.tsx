@@ -132,6 +132,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
   const [trial, setTrial] = useState(false);
   const [extraMode, setExtraMode] = useState(false);
   const [auto, setAuto] = useState(true);
+  const [videoHold, setVideoHold] = useState(false); // aluno tocou no vídeo: espera ele terminar para seguir
   const autoLeft = useRef(AUTO_MS);
   const autoT0 = useRef(0);
   const touch = useRef<{ x: number; y: number } | null>(null);
@@ -300,14 +301,14 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
 
   // avanço automático: cada exercício fica AUTO_MS na tela e passa sozinho (pausar guarda o tempo que faltava)
   useEffect(() => { if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) setAuto(false); }, []);
-  useEffect(() => { autoLeft.current = AUTO_MS; }, [idx, step, stage]);
+  useEffect(() => { autoLeft.current = AUTO_MS; setVideoHold(false); }, [idx, step, stage]);
   useEffect(() => {
-    if (!open || stage !== "run" || step !== "show" || !auto) return;
+    if (!open || stage !== "run" || step !== "show" || !auto || videoHold) return;
     autoT0.current = Date.now();
     const id = window.setTimeout(() => slideNext(), autoLeft.current);
     return () => { window.clearTimeout(id); autoLeft.current = Math.max(0, autoLeft.current - (Date.now() - autoT0.current)); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, stage, step, idx, auto]);
+  }, [open, stage, step, idx, auto, videoHold]);
 
   const finalize = () => { clearDraft(); setStage("pick"); setPlanId(null); setReport(null); closeSheet(); router.refresh(); };
 
@@ -320,7 +321,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
         const st = isCur ? "bg-white/15" : i < cur || step === "log" ? "bg-gold" : "bg-white/15";
         return <button key={i} type="button" onClick={() => (i === total ? goto(total - 1, "ready") : goto(i, "show"))} aria-label={i === total ? "Iniciar treino" : `Exercício ${i + 1}`} className="group flex h-6 flex-1 items-center"><span className={`relative h-1.5 w-full overflow-hidden rounded-full transition-all duration-500 ${st} ${isCur ? "shadow-[0_0_10px_rgba(243,212,139,.7)]" : "group-hover:bg-gold/60"}`}>
           {isCur && (step === "show"
-            ? <span key={`fill-${idx}`} className="absolute inset-y-0 left-0 rounded-full bg-gold-light" style={{ animation: `jg-fill ${AUTO_MS}ms linear forwards`, animationPlayState: auto ? "running" : "paused" }} />
+            ? <span key={`fill-${idx}`} className="absolute inset-y-0 left-0 rounded-full bg-gold-light" style={{ animation: `jg-fill ${AUTO_MS}ms linear forwards`, animationPlayState: auto && !videoHold ? "running" : "paused" }} />
             : <span className="absolute inset-0 rounded-full bg-gold-light" />)}
         </span></button>;
       })}
@@ -417,7 +418,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
         </div>
       </div>
       <div className="md:min-h-[250px] md:flex-1">
-        <ExerciseDemo fill primary={ex.primary} secondary={ex.secondary} stabilizer={ex.stabilizer} isTime={ex.isTime} videoUrl={ex.videoUrl} externalUrl={ex.externalUrl} />
+        <ExerciseDemo fill onVideoHold={h => { setVideoHold(h); if (!h) autoLeft.current = Math.max(autoLeft.current, 1500); }} primary={ex.primary} secondary={ex.secondary} stabilizer={ex.stabilizer} isTime={ex.isTime} videoUrl={ex.videoUrl} externalUrl={ex.externalUrl} />
       </div>
       <div className={`grid gap-3 ${hasText ? "md:grid-cols-[.7fr_1.4fr]" : ""}`}>
         {hasText && (

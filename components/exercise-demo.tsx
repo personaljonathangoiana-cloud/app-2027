@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Maximize2, Minimize2, Play, Video } from "lucide-react";
 import { BODY_ANCHORS, BODY_H, BODY_PATHS, BODY_W, type ViewKey } from "@/components/muscle-map-data";
 
@@ -29,10 +29,12 @@ function Seg<T extends string>({ value, onChange, items, label }: { value: T; on
 }
 
 /** Demonstração do exercício: o boneco 2D com os músculos pulsando no ritmo do movimento (ou o vídeo cadastrado). */
-export default function ExerciseDemo({ primary, secondary, stabilizer, isTime, videoUrl, externalUrl, fill = false }: {
+export default function ExerciseDemo({ primary, secondary, stabilizer, isTime, videoUrl, externalUrl, fill = false, onVideoHold }: {
   primary: string[]; secondary: string[]; stabilizer: string[]; isTime: boolean; videoUrl: string | null; externalUrl: string | null;
   /** em telas maiores, vídeo e músculos ficam lado a lado e ocupam a altura disponível (sem rolar); no celular continua empilhado */
   fill?: boolean;
+  /** só no modo lado a lado: avisa quando o aluno toca no vídeo (true, segura o avanço automático) e quando ele termina (false) */
+  onVideoHold?: (hold: boolean) => void;
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const [gender, setGender] = useState<Gender>("m");
@@ -44,6 +46,17 @@ export default function ExerciseDemo({ primary, secondary, stabilizer, isTime, v
   const frontN = count("f"), backN = count("b");
   const [side, setSide] = useState<Side>(backN > frontN ? "b" : "f");
   const [zoom, setZoom] = useState(false);
+  const vref = useRef<HTMLVideoElement>(null);
+  const [held, setHeld] = useState(false);
+  // toque no vídeo: ele deixa de repetir e roda até o final; o avanço automático espera
+  const holdVideo = () => {
+    const v = vref.current;
+    if (!v || held) return;
+    setHeld(true); onVideoHold?.(true);
+    v.loop = false;
+    if (v.paused || v.ended) void v.play().catch(() => { /* sem permissão para tocar */ });
+  };
+  const releaseVideo = () => { setHeld(false); onVideoHold?.(false); };
 
   const key = `${gender}${side}` as ViewKey;
   const paths = BODY_PATHS[key];
@@ -134,7 +147,14 @@ export default function ExerciseDemo({ primary, secondary, stabilizer, isTime, v
         <div className={fill ? "relative h-[240px] w-full sm:h-[300px] md:h-full" : "relative h-[260px] w-full sm:h-[300px]"}>
           <div className="absolute inset-0 grid place-items-center p-3 pt-14">
             {videoUrl ? (
-              <video src={videoUrl} controls playsInline loop muted autoPlay={fill} preload={fill ? "auto" : "metadata"} className="h-full w-full rounded-2xl bg-black object-contain" />
+              fill ? (
+              <button type="button" onClick={holdVideo} aria-label={held ? "Vídeo rodando até o fim" : "Tocar para ver o vídeo até o fim"} className="relative h-full w-full cursor-pointer overflow-hidden rounded-2xl bg-black">
+                <video ref={vref} src={videoUrl} playsInline loop muted autoPlay preload="auto" onEnded={releaseVideo} className="h-full w-full object-contain" />
+                <span className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-white/10 bg-black/70 px-3 py-1 text-[11px] font-semibold text-gold-light backdrop-blur">{held ? "Rodando até o fim" : "Toque para ver até o fim"}</span>
+              </button>
+            ) : (
+              <video src={videoUrl} controls playsInline loop muted preload="metadata" className="h-full w-full rounded-2xl bg-black object-contain" />
+            )
             ) : embed ? (
               <iframe src={fill ? `${embed}&autoplay=1&mute=1` : embed} title="Vídeo do exercício" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowFullScreen className="h-full w-full rounded-2xl border-0 bg-black" />
             ) : externalUrl ? (
