@@ -2,9 +2,10 @@
 import { createServiceClient } from "@/lib/supabase/admin";
 import { isUuid } from "@/lib/forms";
 import type { PixData } from "@/lib/mercadopago";
+import { validateChoices } from "@/lib/marmita-choices";
 import { asDelivery, attachPix, deliveryFee } from "@/lib/marmita-order";
 
-export type PublicOrderInput = { packId: string; delivery: string; name: string; phone: string; address: string; website?: string; method?: string; installments?: number };
+export type PublicOrderInput = { packId: string; delivery: string; name: string; phone: string; address: string; website?: string; method?: string; installments?: number; choices?: unknown };
 
 /** Pedido de quem não é aluno (vem do Instagram). Sem login: valida tudo no servidor e limita abusos. */
 export async function orderPublic(input: PublicOrderInput): Promise<{ ok: boolean; url?: string | null; error?: string; pix?: PixData & { total: number } }> {
@@ -18,9 +19,11 @@ export async function orderPublic(input: PublicOrderInput): Promise<{ ok: boolea
   if (phone.length < 10 || phone.length > 11) return { ok: false, error: "Digite seu WhatsApp com DDD." };
   if (delivery === "entrega" && address.length < 8) return { ok: false, error: "Digite o endereço para a entrega." };
   const db = createServiceClient();
-  const { data } = await db.from("nutrition_packs").select("id, admin_id, name, quantity, price, active").eq("id", input.packId).maybeSingle();
-  const p = data as { id: string; admin_id: string; name: string; quantity: number; price: number | string; active: boolean } | null;
+  const { data } = await db.from("nutrition_packs").select("id, admin_id, name, quantity, price, active, custom").eq("id", input.packId).maybeSingle();
+  const p = data as { id: string; admin_id: string; name: string; quantity: number; price: number | string; active: boolean; custom: boolean } | null;
   if (!p || !p.active) return { ok: false, error: "Este pack não está disponível." };
+  let choices: { name: string; qty: number }[] | null = null;
+  if (p.custom) { const v = await validateChoices(p.admin_id, p.quantity, input.choices); if (!v.ok) return { ok: false, error: v.error }; choices = v.choices; }
   const { data: part } = await db.from("nutrition_partner").select("enabled, status").eq("admin_id", p.admin_id).maybeSingle();
   const pt = part as { enabled: boolean; status: string } | null;
   if (!pt?.enabled || pt.status !== "aberto") return { ok: false, error: "As vendas estão fechadas no momento." };
@@ -31,7 +34,7 @@ export async function orderPublic(input: PublicOrderInput): Promise<{ ok: boolea
   ]);
   if ((byPhone || 0) >= 5 || (all || 0) >= 60) return { ok: false, error: "Muitos pedidos agora. Tente novamente em alguns minutos." };
   const fee = delivery === "entrega" ? await deliveryFee(p.admin_id) : 0;
-  const { data: ins, error } = await db.from("nutrition_orders").insert({ admin_id: p.admin_id, student_id: null, pack_id: p.id, pack_name: p.name, quantity: p.quantity, price: p.price, delivery_method: delivery, delivery_fee: fee, customer_name: name, customer_phone: phone, customer_address: delivery === "entrega" ? address : null }).select("id").maybeSingle();
+  const { data: ins, error } = await db.from("nutrition_orders").insert({ admin_id: p.admin_id, student_id: null, pack_id: p.id, pack_name: p.name, quantity: p.quantity, price: p.price, delivery_method: delivery, delivery_fee: fee, customer_name: name, customer_phone: phone, customer_address: delivery === "entrega" ? address : null, choices }).select("id").maybeSingle();
   const orderId = (ins as { id: string } | null)?.id;
   if (error || !orderId) return { ok: false, error: "Não foi possível criar o pedido agora. Tente de novo." };
   const pix = await attachPix({ orderId, packName: p.name, price: Number(p.price), fee, name });

@@ -7,9 +7,9 @@ import ScienceForm, { type ScienceRow } from "@/components/science-form";
 import { NUTRITION_CATEGORIES } from "@/lib/nutrition";
 import { rows } from "@/lib/types";
 import { deleteNutrition, saveNutrition, savePartner, togglePublished } from "./actions";
-import { ORDER_BADGE, ORDER_LABEL, ORDER_STATUS, type Order, type OrderStatus, type Pack } from "@/lib/marmitas";
+import { ORDER_BADGE, ORDER_LABEL, ORDER_STATUS, choicesLabel, type Dish, type Order, type OrderStatus, type Pack } from "@/lib/marmitas";
 import { money } from "@/lib/format";
-import { deletePack, savePack, setOrderStatus } from "./pack-actions";
+import { deleteDish, deletePack, saveDish, savePack, setOrderStatus } from "./pack-actions";
 import { SubmitButton } from "@/components/confirm-button";
 import RecipePhotoUpload from "@/components/recipe-photo-upload";
 import RecipeForm, { type RecipeRow } from "@/components/recipe-form";
@@ -30,10 +30,12 @@ export default async function NutricaoPage() {
     supabase.from("nutrition_partner").select("*").maybeSingle(),
     supabase.from("nutrition_interest").select("student_id, created_at, students(full_name)").order("created_at")
   ]);
-  const [{ data: pk }, { data: od }] = await Promise.all([
+  const [{ data: pk }, { data: od }, { data: dsh }] = await Promise.all([
     supabase.from("nutrition_packs").select("*").order("sort_order").order("quantity"),
-    supabase.from("nutrition_orders").select("*, students(full_name)").order("created_at", { ascending: false }).limit(60)
+    supabase.from("nutrition_orders").select("*, students(full_name)").order("created_at", { ascending: false }).limit(60),
+    supabase.from("nutrition_dishes").select("*").order("sort_order").order("created_at")
   ]);
+  const dishList = rows<Dish>(dsh);
   const packs = rows<Pack>(pk);
   const orders = ((od || []) as unknown as (Order & { paid_at: string | null; students: { full_name: string } | { full_name: string }[] | null })[]).map(o => ({ ...o, who: (Array.isArray(o.students) ? o.students[0] : o.students)?.full_name || o.customer_name || "Aluno" }));
   const openOrders = orders.filter(o => o.status === "aguardando" || o.status === "pago" || o.status === "preparo").length;
@@ -87,6 +89,7 @@ export default async function NutricaoPage() {
             <label className="block sm:col-span-2"><span className="label">Cardápio (o que vem no pack, um item por linha)</span><textarea name="menu" maxLength={2000} defaultValue="" className="input min-h-[80px]" placeholder={"Frango grelhado com batata-doce\nCarne moída com arroz integral"} /></label>
             <label className="block"><span className="label">Selo (opcional, ex.: Mais vendido)</span><input name="badge" maxLength={24} defaultValue="" className="input" /></label>
             <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="featured" defaultChecked={false} className="h-4 w-4 accent-[#D6A84F]" /> Pack em destaque</label>
+            <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" name="custom" defaultChecked={false} className="h-4 w-4 accent-[#D6A84F]" /> Marmitas personalizadas (o aluno escolhe os pratos)</label>
             <label className="block"><span className="label">Ordem</span><input name="sort_order" type="number" defaultValue={0} className="input" /></label>
             <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="active" defaultChecked className="h-4 w-4 accent-[#D6A84F]" /> Ativo (visível quando as vendas abrirem)</label>
             <div className="sm:col-span-2"><SubmitButton className="btn-gold w-full">Salvar pack</SubmitButton></div>
@@ -94,7 +97,7 @@ export default async function NutricaoPage() {
           {packs.length > 0 && <ul className="mt-4 divide-y divide-neutral-900">{packs.map(p => (
             <li key={p.id} className="py-3">
               <div className="flex items-start gap-3">
-                <div className="min-w-0 flex-1"><p className="font-medium">{p.name} <span className={p.active ? "badge-green" : "badge-gray"}>{p.active ? "Ativo" : "Inativo"}</span></p><p className="text-xs text-neutral-500">{p.quantity} marmitas · {money(p.price, true)}</p></div>
+                <div className="min-w-0 flex-1"><p className="font-medium">{p.name} <span className={p.active ? "badge-green" : "badge-gray"}>{p.active ? "Ativo" : "Inativo"}</span>{p.custom && <> <span className="badge-gold">Personalizado</span></>}</p><p className="text-xs text-neutral-500">{p.quantity} marmitas · {money(p.price, true)}</p></div>
                 <details className="inline-block align-top"><summary className="btn-ghost btn-sm cursor-pointer list-none">Excluir</summary><form action={deletePack.bind(null, p.id)} className="mt-1"><button className="btn-danger btn-sm">Confirmar exclusão</button></form></details>
               </div>
               <details className="mt-2 rounded-xl border border-neutral-800"><summary className="cursor-pointer list-none px-3 py-2 text-xs text-gold-light"><Pencil size={13} className="mr-1 inline" /> Editar</summary>
@@ -111,6 +114,7 @@ export default async function NutricaoPage() {
             <label className="block sm:col-span-2"><span className="label">Cardápio (o que vem no pack, um item por linha)</span><textarea name="menu" maxLength={2000} defaultValue={p.menu || ""} className="input min-h-[80px]" placeholder={"Frango grelhado com batata-doce\nCarne moída com arroz integral"} /></label>
             <label className="block"><span className="label">Selo (opcional, ex.: Mais vendido)</span><input name="badge" maxLength={24} defaultValue={p.badge || ""} className="input" /></label>
             <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="featured" defaultChecked={p.featured} className="h-4 w-4 accent-[#D6A84F]" /> Pack em destaque</label>
+            <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" name="custom" defaultChecked={!!p.custom} className="h-4 w-4 accent-[#D6A84F]" /> Marmitas personalizadas (o aluno escolhe os pratos)</label>
                   <label className="block"><span className="label">Ordem</span><input name="sort_order" type="number" defaultValue={p.sort_order} className="input" /></label>
                   <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="active" defaultChecked={p.active} className="h-4 w-4 accent-[#D6A84F]" /> Ativo</label>
                   <div className="sm:col-span-2"><SubmitButton className="btn-gold w-full">Salvar alterações</SubmitButton></div>
@@ -124,7 +128,7 @@ export default async function NutricaoPage() {
             <ul className="divide-y divide-neutral-900">{orders.map(o => (
               <li key={o.id} className="px-5 py-3">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0"><p className="font-medium">{o.who}</p><p className="text-xs text-neutral-500">{o.pack_name} · {o.quantity} marmitas · {money(Number(o.price) + Number(o.delivery_fee || 0), true)} · {o.delivery_method === "entrega" ? "Entrega" : "Retirada"}{o.student_paid_at && o.status === "aguardando" ? " · aluno avisou que pagou" : ""}{o.paid_at ? " · pago pelo app" : ""}</p>{!o.student_id && <p className="text-xs text-gold-soft">Cliente externo · WhatsApp {o.customer_phone}{o.customer_address ? ` · ${o.customer_address}` : ""}</p>}</div>
+                  <div className="min-w-0"><p className="font-medium">{o.who}</p><p className="text-xs text-neutral-500">{o.pack_name} · {o.quantity} marmitas · {money(Number(o.price) + Number(o.delivery_fee || 0), true)} · {o.delivery_method === "entrega" ? "Entrega" : "Retirada"}{o.student_paid_at && o.status === "aguardando" ? " · aluno avisou que pagou" : ""}{o.paid_at ? " · pago pelo app" : ""}</p>{o.choices && o.choices.length > 0 && <p className="text-xs text-gold-light">Pratos: {choicesLabel(o.choices)}</p>}{!o.student_id && <p className="text-xs text-gold-soft">Cliente externo · WhatsApp {o.customer_phone}{o.customer_address ? ` · ${o.customer_address}` : ""}</p>}</div>
                   <span className={ORDER_BADGE[o.status as OrderStatus]}>{ORDER_LABEL[o.status as OrderStatus]}</span>
                 </div>
                 <div className="mt-2 flex flex-wrap gap-1.5">
@@ -135,6 +139,41 @@ export default async function NutricaoPage() {
               </li>))}</ul>)}
         </div>
       </div>
+      <details className="card mb-5">
+        <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 px-5 py-4 font-semibold text-gold-light">
+          <UtensilsCrossed size={18} /> Pratos das marmitas personalizadas ({dishList.length})
+          <span className="ml-auto text-xs font-normal text-neutral-400">O aluno escolhe entre estes pratos</span>
+        </summary>
+        <div className="grid gap-5 border-t border-neutral-800 p-5 xl:grid-cols-[420px_1fr]">
+          <form action={saveDish} className="grid h-fit gap-3">
+            <h3 className="card-title">Novo prato</h3>
+            <label className="block"><span className="label">Nome do prato</span><input name="name" required maxLength={80} className="input" placeholder="Ex.: Tilápia com legumes" /></label>
+            <label className="block"><span className="label">Acompanhamento (opcional)</span><input name="detail" maxLength={120} className="input" placeholder="Ex.: Arroz integral e cenoura" /></label>
+            <label className="block"><span className="label">Ordem</span><input name="sort_order" type="number" defaultValue={0} className="input" /></label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="active" defaultChecked className="h-4 w-4 accent-[#D6A84F]" /> Disponível para escolha</label>
+            <SubmitButton className="btn-gold w-full">Salvar prato</SubmitButton>
+          </form>
+          <div>
+            {dishList.length === 0 ? <p className="text-sm text-neutral-500">Nenhum prato ainda. Cadastre o primeiro ao lado.</p> : (
+              <ul className="divide-y divide-neutral-900">{dishList.map(d => (
+                <li key={d.id} className="py-3">
+                  <div className="flex items-start gap-3">
+                    <div className="min-w-0 flex-1"><p className="font-medium">{d.name} <span className={d.active ? "badge-green" : "badge-gray"}>{d.active ? "Disponível" : "Escondido"}</span></p>{d.detail && <p className="text-xs text-neutral-500">{d.detail}</p>}</div>
+                    <form action={deleteDish.bind(null, d.id)}><ConfirmButton message={`Excluir "${d.name}"?`}>Excluir</ConfirmButton></form>
+                  </div>
+                  <details className="mt-2 rounded-xl border border-neutral-800"><summary className="cursor-pointer list-none px-3 py-2 text-xs text-gold-light"><Pencil size={13} className="mr-1 inline" /> Editar</summary>
+                    <form action={saveDish} className="grid gap-3 p-3 sm:grid-cols-2">
+                      <input type="hidden" name="id" value={d.id} />
+                      <label className="block"><span className="label">Nome</span><input name="name" required maxLength={80} defaultValue={d.name} className="input" /></label>
+                      <label className="block"><span className="label">Acompanhamento</span><input name="detail" maxLength={120} defaultValue={d.detail || ""} className="input" /></label>
+                      <label className="block"><span className="label">Ordem</span><input name="sort_order" type="number" defaultValue={d.sort_order} className="input" /></label>
+                      <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="active" defaultChecked={d.active} className="h-4 w-4 accent-[#D6A84F]" /> Disponível</label>
+                      <div className="sm:col-span-2"><SubmitButton className="btn-gold w-full">Salvar alterações</SubmitButton></div>
+                    </form></details>
+                </li>))}</ul>)}
+          </div>
+        </div>
+      </details>
       <details className="card mb-5">
         <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 px-5 py-4 font-semibold text-gold-light">
           <ChefHat size={18} /> Receitas fit ({recipes.length})
