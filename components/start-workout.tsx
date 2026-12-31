@@ -402,7 +402,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
 
   const hasText = !!(ex && (ex.instructions || ex.description || plan?.notes));
   const showView = plan && ex && (
-    <div key={`show-${idx}`} className="flex flex-col gap-3 p-4 sm:p-6 md:min-h-full md:p-4 lg:p-5" style={slide}>
+    <div key={`show-${idx}`} className="flex flex-col gap-3 p-4 sm:p-6 md:h-full md:p-4 lg:p-5" style={slide}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <div className="text-xs font-semibold uppercase tracking-wider text-gold-soft">Exercício {idx + 1} de {total}</div>
@@ -417,8 +417,10 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
           {ex.hz && <Tile icon={<Activity size={13} />} label="HTZ" value={ex.hz} />}
         </div>
       </div>
-      <div className="md:min-h-[250px] md:flex-1">
+      <div className="md:relative md:min-h-[250px] md:flex-1">
+        <div className="md:absolute md:inset-0">
         <ExerciseDemo fill onVideoHold={h => { setVideoHold(h); if (!h) autoLeft.current = Math.max(autoLeft.current, 1500); }} primary={ex.primary} secondary={ex.secondary} stabilizer={ex.stabilizer} isTime={ex.isTime} videoUrl={ex.videoUrl} externalUrl={ex.externalUrl} />
+        </div>
       </div>
       <div className={`grid gap-3 ${hasText ? "md:grid-cols-[.7fr_1.4fr]" : ""}`}>
         {hasText && (
