@@ -4,7 +4,8 @@ import { createServiceClient } from "@/lib/supabase/admin";
 import { requireStudent } from "@/lib/student-session";
 import { isUuid } from "@/lib/forms";
 import { money } from "@/lib/format";
-import { choicesLabel } from "@/lib/marmitas";
+import { choicesLabel, effectivePrice } from "@/lib/marmitas";
+import { todayISO } from "@/lib/format";
 import { validateChoices } from "@/lib/marmita-choices";
 import type { PixData } from "@/lib/mercadopago";
 import { asDelivery, attachPix, deliveryFee } from "@/lib/marmita-order";
@@ -24,22 +25,23 @@ export async function orderPack(packId: string, deliveryChoice?: string, payMeth
   const ctx = await requireStudent();
   if (!isUuid(packId)) return { ok: false };
   const db = createServiceClient();
-  const { data } = await db.from("nutrition_packs").select("id, name, quantity, price, active, custom").eq("id", packId).eq("admin_id", ctx.adminId).maybeSingle();
-  const p = data as { id: string; name: string; quantity: number; price: number | string; active: boolean; custom: boolean } | null;
+  const { data } = await db.from("nutrition_packs").select("id, name, quantity, price, active, custom, promo_price, promo_until").eq("id", packId).eq("admin_id", ctx.adminId).maybeSingle();
+  const p = data as { id: string; name: string; quantity: number; price: number | string; active: boolean; custom: boolean; promo_price: number | string | null; promo_until: string | null } | null;
   if (!p || !p.active) return { ok: false };
+  const price = effectivePrice(p, todayISO());
   let choices: { name: string; qty: number }[] | null = null;
   if (p.custom) { const v = await validateChoices(ctx.adminId, p.quantity, rawChoices); if (!v.ok) return { ok: false, error: v.error }; choices = v.choices; }
   const delivery = asDelivery(deliveryChoice);
   const fee = delivery === "entrega" ? await deliveryFee(ctx.adminId) : 0;
   // um pedido em aberto do mesmo pack é substituído pelo novo (o cliente pode ter mudado entrega/retirada)
   await db.from("nutrition_orders").update({ status: "cancelado", updated_at: new Date().toISOString() }).eq("student_id", ctx.student.id).eq("pack_id", p.id).eq("status", "aguardando");
-  const { data: ins, error } = await db.from("nutrition_orders").insert({ admin_id: ctx.adminId, student_id: ctx.student.id, pack_id: p.id, pack_name: p.name, quantity: p.quantity, price: p.price, delivery_method: delivery, delivery_fee: fee, choices }).select("id").maybeSingle();
+  const { data: ins, error } = await db.from("nutrition_orders").insert({ admin_id: ctx.adminId, student_id: ctx.student.id, pack_id: p.id, pack_name: p.name, quantity: p.quantity, price, delivery_method: delivery, delivery_fee: fee, choices }).select("id").maybeSingle();
   const orderId = (ins as { id: string } | null)?.id;
   if (error || !orderId) return { ok: false };
-  const pix = await attachPix({ orderId, packName: p.name, price: Number(p.price), fee, name: ctx.student.full_name });
-  await db.from("messages").insert({ admin_id: ctx.adminId, student_id: ctx.student.id, sender: "student", body: `Fiz um pedido de marmitas: ${p.name} (${p.quantity} marmitas, ${money(Number(p.price) + fee, true)}, ${delivery === "entrega" ? "entrega" : "retirada"})${choices ? `. Escolhas: ${choicesLabel(choices)}` : ""}.` });
+  const pix = await attachPix({ orderId, packName: p.name, price: price, fee, name: ctx.student.full_name });
+  await db.from("messages").insert({ admin_id: ctx.adminId, student_id: ctx.student.id, sender: "student", body: `Fiz um pedido de marmitas: ${p.name} (${p.quantity} marmitas, ${money(price + fee, true)}, ${delivery === "entrega" ? "entrega" : "retirada"})${choices ? `. Escolhas: ${choicesLabel(choices)}` : ""}.` });
   revalidatePath("/aluno/nutricao"); revalidatePath("/admin/nutricao"); revalidatePath("/admin");
-  return { ok: true, pix: pix ? { ...pix, total: Number(p.price) + fee } : undefined };
+  return { ok: true, pix: pix ? { ...pix, total: price + fee } : undefined };
 }
 
 /** O aluno avisa que pagou; a confirmação do pagamento continua sendo do personal. */

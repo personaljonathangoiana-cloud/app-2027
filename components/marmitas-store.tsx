@@ -8,7 +8,7 @@ import PixPanel from "@/components/pix-panel";
 import { maskBrPhone, normalizeBrPhone } from "@/lib/quick-signup-shared";
 import { ORDER_BADGE, ORDER_LABEL, type OrderStatus } from "@/lib/marmitas";
 
-export type StorePack = { id: string; name: string; quantity: number; price: number; priceLabel: string; unitLabel: string; description: string | null; photoUrl: string | null; kcal: number | null; protein: number | null; menu: string | null; badge: string | null; featured: boolean; custom?: boolean; savePct: number; saveLabel: string | null };
+export type StorePack = { id: string; name: string; quantity: number; price: number; priceLabel: string; unitLabel: string; description: string | null; photoUrl: string | null; kcal: number | null; protein: number | null; menu: string | null; badge: string | null; featured: boolean; custom?: boolean; savePct: number; saveLabel: string | null; oldPriceLabel?: string | null; promoPct?: number; promoUntil?: string | null };
 export type StoreDish = { id: string; name: string; detail: string | null };
 export type StoreOrder = { id: string; packName: string; quantity: number; choicesLabel?: string; priceLabel: string; status: OrderStatus; paid: boolean; pix: string | null; payUrl: string | null; deliveryLabel: string; mpQr?: string | null; mpQrB64?: string | null };
 
@@ -184,7 +184,9 @@ function Sheet({ p, dishes, fee, cardOptions, publicMode, pending, error, onClos
           </div>
         )}
         <div className="mt-5 border-t border-white/10 pt-5">
+          {p.oldPriceLabel && <p className="text-base text-neutral-500 line-through">{p.oldPriceLabel}</p>}
           <Price label={p.priceLabel} className="text-[40px]" />
+          {p.oldPriceLabel && <p className="mt-2 text-sm font-semibold text-gold-light">Promoção, {p.promoPct}% de desconto{p.promoUntil ? `, até ${p.promoUntil.split("-").reverse().slice(0, 2).join("/")}` : ""}</p>}
           {p.saveLabel && <p className="mt-2 text-sm text-gold-soft">Você economiza {p.saveLabel}</p>}
         </div>
         <div className="mt-5">
@@ -285,8 +287,8 @@ export default function MarmitasStore({ packs, customPacks = [], dishes = [], or
                 </div>
                 <Chips p={p} />
                 <div className="flex items-end justify-between gap-2">
-                  <Price label={p.priceLabel} className="text-[26px]" />
-                  {(p.badge || p.savePct > 0) && <span className="shrink-0 rounded-full bg-gold-soft px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-black">{p.badge || `Economize ${p.savePct}%`}</span>}
+                  <div>{p.oldPriceLabel && <p className="text-xs text-neutral-500 line-through">{p.oldPriceLabel}</p>}<Price label={p.priceLabel} className="text-[26px]" /></div>
+                  {(p.oldPriceLabel || p.badge || p.savePct > 0) && <span className="shrink-0 rounded-full bg-gold-soft px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-black">{p.oldPriceLabel ? `Promoção ${p.promoPct}% off` : p.badge || `Economize ${p.savePct}%`}</span>}
                 </div>
               </div>
             </button>

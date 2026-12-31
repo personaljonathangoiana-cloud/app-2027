@@ -8,7 +8,7 @@ import { NUTRITION_CATEGORIES } from "@/lib/nutrition";
 import { rows } from "@/lib/types";
 import { deleteNutrition, saveNutrition, savePartner, togglePublished } from "./actions";
 import { ORDER_BADGE, ORDER_LABEL, ORDER_STATUS, choicesLabel, type Dish, type Order, type OrderStatus, type Pack } from "@/lib/marmitas";
-import { money } from "@/lib/format";
+import { money, todayISO } from "@/lib/format";
 import { deleteDish, deletePack, saveDish, savePack, setOrderStatus } from "./pack-actions";
 import { SubmitButton } from "@/components/confirm-button";
 import RecipePhotoUpload from "@/components/recipe-photo-upload";
@@ -90,6 +90,14 @@ export default async function NutricaoPage() {
             <label className="block"><span className="label">Selo (opcional, ex.: Mais vendido)</span><input name="badge" maxLength={24} defaultValue="" className="input" /></label>
             <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="featured" defaultChecked={false} className="h-4 w-4 accent-[#D6A84F]" /> Pack em destaque</label>
             <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" name="custom" defaultChecked={false} className="h-4 w-4 accent-[#D6A84F]" /> Marmitas personalizadas (o aluno escolhe os pratos)</label>
+            <div className="grid gap-3 rounded-xl border border-gold/25 p-3 sm:col-span-2 sm:grid-cols-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-gold-soft sm:col-span-2">Promoção (opcional)</p>
+              <label className="block"><span className="label">Preço promocional (R$)</span><input name="promo_price" inputMode="decimal" defaultValue="" className="input" placeholder="Ex.: 100,00" /></label>
+              <label className="block"><span className="label">Vale até (inclusive)</span><input name="promo_until" type="date" defaultValue="" className="input" /></label>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="notify_popup" className="h-4 w-4 accent-[#D6A84F]" /> Avisar com pop-up</label>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="notify_push" className="h-4 w-4 accent-[#D6A84F]" /> Avisar no celular</label>
+              <p className="text-xs text-neutral-500 sm:col-span-2">Deixe o preço promocional vazio para não ter promoção. Ao passar a data, o preço normal volta sozinho. O aviso vai ao salvar, só para alunos ativos.</p>
+            </div>
             <label className="block"><span className="label">Ordem</span><input name="sort_order" type="number" defaultValue={0} className="input" /></label>
             <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="active" defaultChecked className="h-4 w-4 accent-[#D6A84F]" /> Ativo (visível quando as vendas abrirem)</label>
             <div className="sm:col-span-2"><SubmitButton className="btn-gold w-full">Salvar pack</SubmitButton></div>
@@ -97,7 +105,7 @@ export default async function NutricaoPage() {
           {packs.length > 0 && <ul className="mt-4 divide-y divide-neutral-900">{packs.map(p => (
             <li key={p.id} className="py-3">
               <div className="flex items-start gap-3">
-                <div className="min-w-0 flex-1"><p className="font-medium">{p.name} <span className={p.active ? "badge-green" : "badge-gray"}>{p.active ? "Ativo" : "Inativo"}</span>{p.custom && <> <span className="badge-gold">Personalizado</span></>}</p><p className="text-xs text-neutral-500">{p.quantity} marmitas · {money(p.price, true)}</p></div>
+                <div className="min-w-0 flex-1"><p className="font-medium">{p.name} <span className={p.active ? "badge-green" : "badge-gray"}>{p.active ? "Ativo" : "Inativo"}</span>{p.custom && <> <span className="badge-gold">Personalizado</span></>}{p.promo_price != null && (!p.promo_until || p.promo_until >= todayISO()) && <> <span className="badge-gold">Promoção {String(p.promo_price).replace(".", ",")}{p.promo_until ? ` até ${p.promo_until.split("-").reverse().slice(0, 2).join("/")}` : ""}</span></>}</p><p className="text-xs text-neutral-500">{p.quantity} marmitas · {money(p.price, true)}</p></div>
                 <details className="inline-block align-top"><summary className="btn-ghost btn-sm cursor-pointer list-none">Excluir</summary><form action={deletePack.bind(null, p.id)} className="mt-1"><button className="btn-danger btn-sm">Confirmar exclusão</button></form></details>
               </div>
               <details className="mt-2 rounded-xl border border-neutral-800"><summary className="cursor-pointer list-none px-3 py-2 text-xs text-gold-light"><Pencil size={13} className="mr-1 inline" /> Editar</summary>
@@ -115,6 +123,14 @@ export default async function NutricaoPage() {
             <label className="block"><span className="label">Selo (opcional, ex.: Mais vendido)</span><input name="badge" maxLength={24} defaultValue={p.badge || ""} className="input" /></label>
             <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="featured" defaultChecked={p.featured} className="h-4 w-4 accent-[#D6A84F]" /> Pack em destaque</label>
             <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" name="custom" defaultChecked={!!p.custom} className="h-4 w-4 accent-[#D6A84F]" /> Marmitas personalizadas (o aluno escolhe os pratos)</label>
+            <div className="grid gap-3 rounded-xl border border-gold/25 p-3 sm:col-span-2 sm:grid-cols-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-gold-soft sm:col-span-2">Promoção (opcional)</p>
+              <label className="block"><span className="label">Preço promocional (R$)</span><input name="promo_price" inputMode="decimal" defaultValue={p.promo_price != null ? String(p.promo_price).replace(".", ",") : ""} className="input" placeholder="Ex.: 100,00" /></label>
+              <label className="block"><span className="label">Vale até (inclusive)</span><input name="promo_until" type="date" defaultValue={p.promo_until || ""} className="input" /></label>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="notify_popup" className="h-4 w-4 accent-[#D6A84F]" /> Avisar com pop-up</label>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="notify_push" className="h-4 w-4 accent-[#D6A84F]" /> Avisar no celular</label>
+              <p className="text-xs text-neutral-500 sm:col-span-2">Deixe o preço promocional vazio para não ter promoção. Ao passar a data, o preço normal volta sozinho. O aviso vai ao salvar, só para alunos ativos.</p>
+            </div>
                   <label className="block"><span className="label">Ordem</span><input name="sort_order" type="number" defaultValue={p.sort_order} className="input" /></label>
                   <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="active" defaultChecked={p.active} className="h-4 w-4 accent-[#D6A84F]" /> Ativo</label>
                   <div className="sm:col-span-2"><SubmitButton className="btn-gold w-full">Salvar alterações</SubmitButton></div>
