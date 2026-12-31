@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Maximize2, Minimize2, Play, Video } from "lucide-react";
+import { Maximize2, Minimize2, Play, Video, X } from "lucide-react";
 import { BODY_ANCHORS, BODY_H, BODY_PATHS, BODY_W, type ViewKey } from "@/components/muscle-map-data";
 
 type Gender = "m" | "f";
@@ -47,16 +47,24 @@ export default function ExerciseDemo({ primary, secondary, stabilizer, isTime, v
   const [side, setSide] = useState<Side>(backN > frontN ? "b" : "f");
   const [zoom, setZoom] = useState(false);
   const vref = useRef<HTMLVideoElement>(null);
-  const [held, setHeld] = useState(false);
-  // toque no vídeo: ele deixa de repetir e roda até o final; o avanço automático espera
-  const holdVideo = () => {
+  const [expanded, setExpanded] = useState(false);
+  // toque no vídeo: ele abre em tela cheia, deixa de repetir e roda até o final; o avanço automático espera
+  const openVideo = () => {
+    if (expanded) return;
+    setExpanded(true); onVideoHold?.(true);
     const v = vref.current;
-    if (!v || held) return;
-    setHeld(true); onVideoHold?.(true);
+    if (!v) return;
     v.loop = false;
     if (v.paused || v.ended) void v.play().catch(() => { /* sem permissão para tocar */ });
   };
-  const releaseVideo = () => { setHeld(false); onVideoHold?.(false); };
+  // fechar (ou o vídeo terminar): volta ao tamanho normal, repetindo, e a apresentação continua
+  const closeVideo = () => {
+    setExpanded(false); onVideoHold?.(false);
+    const v = vref.current;
+    if (!v) return;
+    v.loop = true;
+    if (v.paused) void v.play().catch(() => { /* sem permissão para tocar */ });
+  };
 
   const key = `${gender}${side}` as ViewKey;
   const paths = BODY_PATHS[key];
@@ -137,26 +145,56 @@ export default function ExerciseDemo({ primary, secondary, stabilizer, isTime, v
   );
 
   if (!hasVideo) return fill ? <div className="md:h-full">{bodyPanel}</div> : bodyPanel;
+  if (fill) {
+    return (
+      <div className="grid gap-3 md:h-full md:grid-cols-2">
+        <div className="md:order-2 md:h-full">{bodyPanel}</div>
+        <div className="relative overflow-hidden rounded-3xl bg-black md:order-1 md:h-full">
+          <div className={expanded ? "fixed inset-0 z-[70] bg-black" : "relative h-[240px] w-full sm:h-[300px] md:h-full"}>
+            {videoUrl ? (
+              <div className={`absolute inset-0 ${expanded ? "" : "cursor-pointer"}`} role={expanded ? undefined : "button"} tabIndex={expanded ? undefined : 0} aria-label={expanded ? undefined : "Expandir o vídeo e ver até o fim"}
+                onClick={openVideo} onKeyDown={e => { if (!expanded && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openVideo(); } }}>
+                <video ref={vref} src={videoUrl} playsInline loop muted autoPlay controls={expanded} preload="auto" onEnded={closeVideo}
+                  className={`h-full w-full bg-black ${expanded ? "object-contain" : "object-cover"}`} />
+              </div>
+            ) : embed ? (
+              <iframe src={`${embed}&autoplay=1&mute=1`} title="Vídeo do exercício" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowFullScreen className="absolute inset-0 h-full w-full border-0 bg-black" />
+            ) : externalUrl ? (
+              <div className="absolute inset-0 grid place-items-center"><a href={externalUrl} target="_blank" rel="noreferrer" className="btn-gold"><Video size={16} /> Abrir vídeo do exercício</a></div>
+            ) : null}
+            {!expanded && (
+              <>
+                <span className="pointer-events-none absolute left-3 top-3 rounded-full border border-gold/30 bg-black/60 px-3 py-1 text-[11px] font-semibold text-gold-soft backdrop-blur">Vídeo do exercício</span>
+                {(videoUrl || embed) && (
+                  <button type="button" onClick={openVideo} aria-label="Expandir o vídeo" className="absolute bottom-3 right-3 grid h-10 w-10 place-items-center rounded-full border border-gold/40 bg-black/70 text-gold-light backdrop-blur transition hover:bg-gold/15"><Maximize2 size={17} /></button>
+                )}
+              </>
+            )}
+            {expanded && (
+              <>
+                <button type="button" onClick={closeVideo} aria-label="Fechar o vídeo" className="absolute right-3 top-3 z-10 grid h-11 w-11 place-items-center rounded-full border border-white/20 bg-black/70 text-white backdrop-blur transition hover:border-gold/60"><X size={20} /></button>
+                <span className="pointer-events-none absolute left-3 top-3 rounded-full border border-white/10 bg-black/70 px-3 py-1 text-[11px] font-semibold text-gold-light backdrop-blur">{videoUrl ? "Rodando até o fim" : "Vídeo expandido"}</span>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className={`grid gap-3${fill ? " md:h-full md:grid-cols-2" : ""}`}>
-      {fill ? <div className="md:order-2 md:h-full">{bodyPanel}</div> : bodyPanel}
-      <div className={`relative overflow-hidden rounded-3xl border border-gold/20 bg-black${fill ? " md:order-1 md:h-full" : ""}`}>
+    <div className="grid gap-3">
+      {bodyPanel}
+      <div className="relative overflow-hidden rounded-3xl border border-gold/20 bg-black">
         <div className="absolute inset-x-0 top-0 z-10 flex items-center p-3">
           <span className="rounded-full border border-gold/30 bg-black/60 px-3 py-1 text-[11px] font-semibold text-gold-soft backdrop-blur">Vídeo do exercício</span>
         </div>
-        <div className={fill ? "relative h-[240px] w-full sm:h-[300px] md:h-full" : "relative h-[260px] w-full sm:h-[300px]"}>
+        <div className="relative h-[260px] w-full sm:h-[300px]">
           <div className="absolute inset-0 grid place-items-center p-3 pt-14">
             {videoUrl ? (
-              fill ? (
-              <button type="button" onClick={holdVideo} aria-label={held ? "Vídeo rodando até o fim" : "Tocar para ver o vídeo até o fim"} className="relative h-full w-full cursor-pointer overflow-hidden rounded-2xl bg-black">
-                <video ref={vref} src={videoUrl} playsInline loop muted autoPlay preload="auto" onEnded={releaseVideo} className="h-full w-full object-contain" />
-                <span className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-white/10 bg-black/70 px-3 py-1 text-[11px] font-semibold text-gold-light backdrop-blur">{held ? "Rodando até o fim" : "Toque para ver até o fim"}</span>
-              </button>
-            ) : (
               <video src={videoUrl} controls playsInline loop muted preload="metadata" className="h-full w-full rounded-2xl bg-black object-contain" />
-            )
             ) : embed ? (
-              <iframe src={fill ? `${embed}&autoplay=1&mute=1` : embed} title="Vídeo do exercício" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowFullScreen className="h-full w-full rounded-2xl border-0 bg-black" />
+              <iframe src={embed} title="Vídeo do exercício" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowFullScreen className="h-full w-full rounded-2xl border-0 bg-black" />
             ) : externalUrl ? (
               <a href={externalUrl} target="_blank" rel="noreferrer" className="btn-gold"><Video size={16} /> Abrir vídeo do exercício</a>
             ) : null}
