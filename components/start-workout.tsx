@@ -525,7 +525,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
   );
 
   const readyView = plan && (
-    <div key="ready" className="relative grid min-h-[58vh] place-items-center overflow-hidden px-6 py-10 text-center" style={slide}>
+    <div key="ready" className="relative grid min-h-[58dvh] place-items-center overflow-hidden px-6 py-10 text-center" style={slide}>
       <div className="pointer-events-none absolute inset-0 jg-ready-glow" style={{ background: "radial-gradient(55% 45% at 50% 38%, rgba(214,168,79,.28), transparent 70%)" }} />
       <div className="relative flex flex-col items-center">
         <div className="jg-ready-logo">
@@ -645,7 +645,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
             @media (prefers-reduced-motion: reduce){.jg-demo-pulse,.jg-demo-pulse-sec,.jg-demo-dash,.jg-demo-phase-a,.jg-demo-phase-b{animation:none}.jg-demo-pulse,.jg-demo-pulse-sec{opacity:.9}.jg-demo-phase-b{opacity:0}.jg-demo-phase-a{opacity:1}}
           `}</style>
           <div onClick={closeSheet} className="absolute inset-0 bg-black/55 backdrop-blur-md" style={{ opacity: shown ? 1 : 0, transition: "opacity .4s ease" }} />
-          <div className="absolute inset-x-0 bottom-0 top-3 mx-auto flex max-w-[980px] flex-col overflow-hidden rounded-t-[28px] border border-gold/40 bg-[#0a0908] shadow-[0_-10px_80px_rgba(214,168,79,.18)] sm:top-6 sm:bottom-6 sm:rounded-[28px]"
+          <div className="absolute inset-x-0 bottom-0 top-[calc(env(safe-area-inset-top)+0.75rem)] mx-auto flex max-w-[980px] flex-col overflow-hidden rounded-t-[28px] border border-gold/40 bg-[#0a0908] shadow-[0_-10px_80px_rgba(214,168,79,.18)] sm:top-6 sm:bottom-6 sm:rounded-[28px]"
             style={{ transform: shown ? "translateY(0) scale(1)" : "translateY(7%) scale(.97)", opacity: shown ? 1 : 0, transition: `transform .42s ${EASE}, opacity .3s ease` }}>
             <div className="border-b border-gold/15 px-3 pb-2 pt-3 sm:px-6">
               <div className="flex items-center gap-3">

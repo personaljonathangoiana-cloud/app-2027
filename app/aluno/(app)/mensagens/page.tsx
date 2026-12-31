@@ -26,7 +26,7 @@ export default async function StudentMessages() {
         <h1 className="font-display text-2xl font-bold">Fale com {firstName(trainer.display_name)}</h1>
         {trainer.whatsapp && <a href={waLink(trainer.whatsapp, "Olá! ")} target="_blank" rel="noreferrer" className="btn-ghost btn-sm"><MessageCircle size={14} /> WhatsApp</a>}
       </div>
-      <div className="card flex min-h-[50vh] flex-col">
+      <div className="card flex min-h-[50dvh] flex-col">
         <div className="flex-1 p-4"><ChatThread messages={rows<Message>(mRes.data)} me="student" /></div>
         <div className="border-t border-neutral-800 p-3"><ChatComposer action={sendStudentMessage} placeholder="Dúvidas, como foi o treino..." /></div>
       </div>

@@ -143,3 +143,21 @@ img, video, canvas, svg { max-width: 100%; }
 .jg-shine { position: relative; overflow: hidden; }
 .jg-shine::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 28%; background: rgba(255,255,255,.35); animation: jg-shine 3.2s ease-in-out infinite; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .jg-rise, .jg-draw, .jg-draw-2, .jg-shine::after { animation: none; } }
+
+/* ===== iPhone / Android: áreas do sistema (notch, Dynamic Island, barra inferior) e campos de data ===== */
+/* telas cheias reservam o topo e, se rolam, a barra inferior do iPhone.
+   :where() deixa a regra sem peso: se a tela já define o próprio padding (pt-10, p-4...), o dela vale. No computador, env() vale 0. */
+:where([role="dialog"].fixed.inset-0:not([style*="safe-area"]), [role="alertdialog"].fixed.inset-0:not([style*="safe-area"])) {
+  padding-top: env(safe-area-inset-top);
+}
+:where([role="dialog"].fixed.inset-0.overflow-y-auto:not([style*="safe-area"])) {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+@media (pointer: coarse) {
+  /* campos de data/hora do Safari ganham largura e altura previsíveis e não estouram a coluna */
+  input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"] {
+    -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; min-height: 2.75rem; display: block;
+  }
+  input[type="date"]::-webkit-date-and-time-value, input[type="time"]::-webkit-date-and-time-value,
+  input[type="datetime-local"]::-webkit-date-and-time-value, input[type="month"]::-webkit-date-and-time-value { text-align: left; min-height: 1.2em; }
+}

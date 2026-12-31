@@ -31,6 +31,7 @@ export default async function AdminShell({ children }: { children: React.ReactNo
       <DesktopNav {...nav} />
       <div className="relative min-w-0 flex-1">
         <div className="gold-streaks opacity-60" />
+        <div aria-hidden="true" style={{ height: "env(safe-area-inset-top)" }} />
         <header className="relative z-10 flex items-center justify-between gap-4 px-4 pb-2 pt-5 sm:px-6 lg:px-8 lg:pt-7">
           <div className="flex min-w-0 items-center gap-3">
             <MobileNav {...nav} />

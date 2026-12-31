@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import { Home, Dumbbell, CalendarDays, User, FlaskConical, Apple } from "lucide-react";
 
 const ITEMS = [
@@ -14,8 +15,19 @@ const ITEMS = [
 
 export default function StudentNav() {
   const path = usePathname();
+  // celular: enquanto o teclado está aberto, a barra inferior sai da frente do campo e do botão de enviar
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia("(pointer: coarse)").matches) return;
+    const isField = (el: EventTarget | null) => el instanceof HTMLElement && (el.tagName === "TEXTAREA" || el.tagName === "SELECT" || (el.tagName === "INPUT" && !["checkbox", "radio", "button", "submit", "range", "file", "color"].includes((el as HTMLInputElement).type)));
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const on = (e: FocusEvent) => { if (isField(e.target)) { clearTimeout(t); setTyping(true); } };
+    const off = () => { clearTimeout(t); t = setTimeout(() => setTyping(false), 150); };
+    document.addEventListener("focusin", on); document.addEventListener("focusout", off);
+    return () => { clearTimeout(t); document.removeEventListener("focusin", on); document.removeEventListener("focusout", off); };
+  }, []);
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-gold/20 bg-black/95 print:hidden" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
+    <nav className={`fixed inset-x-0 bottom-0 z-40 border-t border-gold/20 bg-black/95 print:hidden ${typing ? "hidden" : ""}`} style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
       <div className="mx-auto grid max-w-lg grid-cols-6">
         {ITEMS.map(({ href, label, Icon }) => {
           const active = path === href || path.startsWith(href + "/");

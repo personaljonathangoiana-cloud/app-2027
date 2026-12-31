@@ -15,7 +15,7 @@ export default function ChatComposer({ action, placeholder = "Escreva uma mensag
     <form ref={ref} action={async fd => { await action(fd); ref.current?.reset(); }} className="flex items-end gap-2">
       <textarea name="body" required maxLength={2000} rows={1} placeholder={placeholder}
         onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ref.current?.requestSubmit(); } }}
-        className="input max-h-40 min-h-[46px] flex-1 resize-none" />
+        className="input max-h-40 min-h-[46px] flex-1 resize-none scroll-mb-28" />
       <SendBtn />
     </form>
   );
