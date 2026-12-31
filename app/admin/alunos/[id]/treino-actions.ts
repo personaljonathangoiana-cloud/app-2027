@@ -19,6 +19,7 @@ export type SaveInput = {
     sets: number | null; loadKg: number | null; reps: number | null; isTime: boolean;
     hr: number | null; speed: string | null; rpe: number | null; notes: string | null; contraction?: string | null;
     onSec?: number | null; offSec?: number | null; isoSec?: number | null;
+    series?: { n: number; load: number | null; reps: number | null; hz: number | null; on: number | null; off: number | null; iso: number | null; done: boolean }[] | null;
   }[];
 };
 export type SaveResult = { ok: true; report: Report; retro?: RetroData | null } | { ok: false; error: string };
@@ -66,7 +67,11 @@ export async function saveTrainerWorkout(studentId: string, input: SaveInput): P
         contraction: typeof raw.contraction === "string" && CONTRACTION_VALUES.includes(raw.contraction) ? raw.contraction : null,
         onSec: clampNum(raw.onSec, 0, 600), offSec: clampNum(raw.offSec, 0, 600), isoSec: clampNum(raw.isoSec, 0, 3600),
         hr: clampNum(raw.hr, 1, 400), speed: typeof raw.speed === "string" && SPEEDS.includes(raw.speed) ? raw.speed : null,
-        rpe: clampNum(raw.rpe, 1, 10), notes: text(raw.notes, 500), planned: prescribed.get(raw.exerciseId)
+        rpe: clampNum(raw.rpe, 1, 10), notes: text(raw.notes, 500), planned: prescribed.get(raw.exerciseId),
+        series: Array.isArray(raw.series) ? raw.series.slice(0, 50).map((s, k) => ({
+          n: k + 1, load: clampNum(s?.load, 0, 2000, 2), reps: clampNum(s?.reps, 0, 3600), hz: clampNum(s?.hz, 1, 400),
+          on: clampNum(s?.on, 0, 600), off: clampNum(s?.off, 0, 600), iso: clampNum(s?.iso, 0, 3600), done: s?.done === true
+        })) : null
       };
       if (it.sets === null && it.loadKg === null && it.reps === null && it.hr === null && it.rpe === null && !it.speed && !it.notes) continue;
       items.push(it);
@@ -82,7 +87,7 @@ export async function saveTrainerWorkout(studentId: string, input: SaveInput): P
 
     // histórico (antes de inserir a sessão nova)
     const { data: histData } = await supabase.from("workout_sessions")
-      .select("id, plan_id, workout_no, completed_at, duration_minutes, effort, workout_session_items(exercise_id, exercise_name, completed, actual_load, actual_reps, sets_done, load_kg, reps_done, is_time, hr_bpm, speed, rpe, contraction_type)")
+      .select("id, plan_id, workout_no, completed_at, duration_minutes, effort, workout_session_items(exercise_id, exercise_name, completed, actual_load, actual_reps, sets_done, load_kg, reps_done, is_time, hr_bpm, speed, rpe, contraction_type, sets_detail)")
       .eq("student_id", studentId).order("completed_at", { ascending: false }).limit(60);
     // Treino A se compara com Treino A, B com B...
     const history = ((histData || []) as unknown as (HistSession & { workout_no: number | null })[]).map(h => ({ ...h, plan_id: h.plan_id ? workoutKey(h.plan_id, h.workout_no) : null }));
@@ -102,7 +107,7 @@ export async function saveTrainerWorkout(studentId: string, input: SaveInput): P
       actual_reps: i.reps !== null ? `${i.reps}${i.isTime ? "s" : ""}` : null,
       sets_done: i.sets, load_kg: i.loadKg, reps_done: i.reps, is_time: i.isTime, hr_bpm: i.hr, speed: i.speed, rpe: i.rpe, contraction_type: i.contraction ?? null,
       on_sec: i.onSec ?? null, off_sec: i.offSec ?? null, iso_sec: i.isoSec ?? null,
-      notes: i.notes,
+      notes: i.notes, sets_detail: i.series && i.series.length ? i.series : null,
       planned_sets: i.planned?.sets ?? null, planned_reps: i.planned?.reps ?? null, planned_load: i.planned?.load ?? null,
       planned_rest: i.planned?.rest ?? null, planned_hz: i.planned?.hz ?? null
     })));

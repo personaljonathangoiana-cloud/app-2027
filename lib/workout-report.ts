@@ -7,6 +7,8 @@ export type SaveItem = {
   sets: number | null; loadKg: number | null; reps: number | null; isTime: boolean;
   hr: number | null; speed: string | null; rpe: number | null; notes: string | null; contraction?: string | null;
   onSec?: number | null; offSec?: number | null; isoSec?: number | null;
+  /** séries lançadas uma a uma (opcional) */
+  series?: { n: number; load: number | null; reps: number | null; hz: number | null; on: number | null; off: number | null; iso: number | null; done: boolean }[] | null;
   planned?: Planned | null;
 };
 export type Planned = { sets: number | null; reps: string | null; load: string | null; rest: number | null; hz: string | null; onSec?: number | null; offSec?: number | null; isoSec?: number | null };
@@ -17,6 +19,7 @@ export type HistItem = {
   actual_load?: string | null; actual_reps?: string | null;
   sets_done?: number | null; load_kg?: number | string | null; reps_done?: number | null; is_time?: boolean | null;
   hr_bpm?: number | null; speed?: string | null; rpe?: number | null; contraction_type?: string | null;
+  sets_detail?: { n: number; load: number | null; reps: number | null; done?: boolean }[] | null;
 };
 export type HistSession = {
   id: string; plan_id: string | null; completed_at: string; duration_minutes: number | null; effort: number | null;

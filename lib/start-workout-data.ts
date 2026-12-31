@@ -11,7 +11,7 @@ export type SheetExercise = {
   itemId: string; exerciseId: string; name: string; description: string | null; equipment: string | null; category: string | null;
   sets: number; reps: string | null; isTime: boolean; load: string | null; rest: number | null; hz: string | null; onSec: number | null; offSec: number | null; isoSec: number | null; contraction: string | null; instructions: string | null;
   videoUrl: string | null; externalUrl: string | null; primary: string[]; secondary: string[]; stabilizer: string[];
-  last: { loadKg: number | null; reps: number | null; sets: number | null; date: string } | null;
+  last: { loadKg: number | null; reps: number | null; sets: number | null; date: string; series: { load: number | null; reps: number | null }[] | null } | null;
 };
 export type SheetPlan = {
   id: string; /** ficha e treino (1 = A, 2 = B...); `id` junta os dois */ planId: string; workoutNo: number; name: string; /** nome curto: "Treino A — Peito" */ title: string; focus: string | null; weekday: string | null; notes: string | null;
@@ -28,7 +28,7 @@ export async function buildStartPlans(supabase: ServerSupabase, studentId: strin
   const [itemsRes, histRes, done] = await Promise.all([
     supabase.from("workout_plan_items").select("*, exercises(*)").in("plan_id", plans.map(p => p.id)).order("sort_order").order("created_at"),
     supabase.from("workout_sessions")
-      .select("plan_id, completed_at, workout_session_items(exercise_id, actual_load, actual_reps, sets_done, load_kg, reps_done)")
+      .select("plan_id, completed_at, workout_session_items(exercise_id, actual_load, actual_reps, sets_done, load_kg, reps_done, sets_detail)")
       .eq("student_id", studentId).gte("completed_at", spMidnight(addDaysISO(todayISO(), -120))).order("completed_at", { ascending: false }).limit(60),
     doneWorkouts(supabase, studentId, plans.map(p => p.id))
   ]);
@@ -43,7 +43,8 @@ export async function buildStartPlans(supabase: ServerSupabase, studentId: strin
       if (!it.exercise_id || lastByExercise.has(it.exercise_id)) continue;
       const loadKg = itemLoad(it), reps = itemReps(it);
       if (loadKg === null && reps === null) continue;
-      lastByExercise.set(it.exercise_id, { loadKg, reps, sets: it.sets_done ?? null, date: s.completed_at });
+      const det = Array.isArray(it.sets_detail) ? it.sets_detail.filter(d => d.done !== false).map(d => ({ load: d.load ?? null, reps: d.reps ?? null })) : [];
+      lastByExercise.set(it.exercise_id, { loadKg, reps, sets: it.sets_done ?? null, date: s.completed_at, series: det.length ? det : null });
     }
   }
 

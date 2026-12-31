@@ -4,18 +4,20 @@ import { isCardio } from "@/lib/cardio";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { Activity, ArrowLeft, ArrowRight, Check, ChevronRight, Clock, Dumbbell, Heart, Info, Minus, Pause, Play, Plus, Repeat, SkipForward, Timer, TrendingDown, TrendingUp, Trophy, X } from "lucide-react";
+import { Activity, ArrowLeft, ArrowRight, Check, ChevronRight, Clock, Dumbbell, Heart, Info, Pause, Play, Plus, Repeat, SkipForward, Timer, TrendingDown, TrendingUp, Trophy, X } from "lucide-react";
 import ExerciseDemo from "@/components/exercise-demo";
 import WorkoutReportView from "@/components/workout-report-view";
 import WorkoutFinishIntro from "@/components/workout-finish-intro";
 import { Player as RetroPlayer } from "@/components/retrospective";
 import type { RetroData } from "@/lib/retrospective";
+import SetLog from "@/components/set-log";
+import { aggregateRows, effectiveRows, rowsToDetail, type SetRow } from "@/lib/set-log";
 import { checkInStudent, saveTrainerWorkout } from "@/app/admin/alunos/[id]/treino-actions";
 import type { Report } from "@/lib/workout-report";
 import { CONTRACTION_OPTIONS } from "@/lib/contraction";
 import type { SheetExercise, SheetPlan } from "@/lib/start-workout-data";
 
-type Entry = { sets: string; load: string; reps: string; hr: string; on: string; off: string; iso: string; speed: string; rpe: string; notes: string; done: boolean; skipped: boolean; contraction?: string };
+type Entry = { sets: string; load: string; reps: string; hr: string; on: string; off: string; iso: string; speed: string; rpe: string; notes: string; done: boolean; skipped: boolean; contraction?: string; series?: SetRow[] };
 type Stage = "pick" | "run" | "summary";
 type Draft = { planId: string; idx: number; step: "show" | "ready" | "log"; startedAt: number; entries: Record<string, Entry>; savedAt: number; checkinId?: string | null };
 
@@ -59,6 +61,19 @@ const pct = (n: number) => `${n > 0 ? "+" : ""}${n.toLocaleString("pt-BR", { max
 const fmtShort = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
+/** Uma linha por série prevista; começa com o que foi feito na última vez (ou o previsto na ficha). */
+function buildSeries(ex: SheetExercise, e: Pick<Entry, "load" | "reps" | "hr" | "on" | "off" | "iso">): SetRow[] {
+  const n = Math.max(1, toNum(((e as Entry).sets) ?? "") ?? ex.sets ?? 3);
+  return Array.from({ length: Math.min(n, 50) }, (_, i) => {
+    const ls = ex.last?.series?.[i];
+    return {
+      load: ls?.load != null ? String(ls.load).replace(".", ",") : e.load,
+      reps: ex.isTime ? e.reps : ls?.reps != null ? String(ls.reps) : e.reps,
+      hr: e.hr, on: e.on, off: e.off, iso: e.iso, done: false
+    };
+  });
+}
+
 function defaults(ex: SheetExercise): Entry {
   return {
     sets: String(ex.sets || 3),
@@ -67,30 +82,6 @@ function defaults(ex: SheetExercise): Entry {
     hr: firstInt(ex.hz), on: ex.onSec != null ? String(ex.onSec) : "", off: ex.offSec != null ? String(ex.offSec) : "", iso: ex.isoSec != null ? String(ex.isoSec) : "", speed: "", rpe: "", notes: "", done: false, skipped: false,
     contraction: ex.contraction || (ex.isTime ? "iso" : "conc_exc")
   };
-}
-
-function Stepper({ value, onChange, step = 1, min = 0, max = 9999, suffix, label, decimals = false }: {
-  value: string; onChange: (v: string) => void; step?: number; min?: number; max?: number; suffix?: string; label: string; decimals?: boolean;
-}) {
-  const bump = (d: number) => {
-    const cur = toNum(value) ?? 0;
-    const next = Math.min(max, Math.max(min, Math.round((cur + d) * 100) / 100));
-    onChange(String(next).replace(".", ","));
-  };
-  return (
-    <div>
-      <span className="label">{label}</span>
-      <div className="flex items-center gap-1.5 rounded-2xl border border-gold/25 bg-black/50 p-1.5">
-        <button type="button" aria-label={`Diminuir ${label}`} onClick={() => bump(-step)} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-white/10 text-gold-light transition active:scale-95 hover:bg-gold/10"><Minus size={17} /></button>
-        <div className="relative min-w-0 flex-1">
-          <input value={value} onChange={e => onChange(e.target.value.replace(/[^\d.,]/g, "").slice(0, 7))} inputMode={decimals ? "decimal" : "numeric"} placeholder="—"
-            className="h-11 w-full min-w-0 bg-transparent text-center font-display text-xl font-bold text-white outline-none placeholder:text-neutral-600" aria-label={label} />
-          {suffix && <span className="pointer-events-none absolute inset-x-0 -bottom-0.5 text-center text-[11px] font-semibold uppercase tracking-wider text-neutral-500">{suffix}</span>}
-        </div>
-        <button type="button" aria-label={`Aumentar ${label}`} onClick={() => bump(step)} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-white/10 text-gold-light transition active:scale-95 hover:bg-gold/10"><Plus size={17} /></button>
-      </div>
-    </div>
-  );
 }
 
 function Tile({ icon, label, value, sub }: { icon: React.ReactNode; label: string; value: string; sub?: string }) {
@@ -116,6 +107,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
   const [leaving, setLeaving] = useState<1 | -1 | null>(null);
   const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [entries, setEntries] = useState<Record<string, Entry>>({});
+  const [openEx, setOpenEx] = useState(0);
   const [startedAt, setStartedAt] = useState(0);
   const [report, setReport] = useState<Report | null>(null);
   const [saving, setSaving] = useState(false);
@@ -260,10 +252,13 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
     setStage("summary"); setSaving(true); setError(null);
     const items = p.items.filter(i => !(ents[i.itemId]?.skipped)).map(i => {
       const e = ents[i.itemId] || defaults(i);
+      const rows: SetRow[] = e.series && e.series.length ? e.series : buildSeries(i, e);
+      const agg = aggregateRows(rows), first = effectiveRows(rows)[0];
       return {
         planItemId: i.itemId, exerciseId: i.exerciseId, name: i.name, setsPlanned: i.sets,
-        sets: toNum(e.sets), loadKg: toNum(e.load), reps: toNum(e.reps), isTime: i.isTime, contraction: e.contraction || (i.isTime ? "iso" : "conc_exc"),
-        onSec: toNum(e.on), offSec: toNum(e.off), isoSec: toNum(e.iso), hr: toNum(e.hr), speed: e.speed || null, rpe: toNum(e.rpe), notes: e.notes.trim() || null
+        sets: agg.sets, loadKg: agg.loadKg, reps: agg.reps, isTime: i.isTime, contraction: e.contraction || (i.isTime ? "iso" : "conc_exc"),
+        onSec: toNum(first?.on ?? ""), offSec: toNum(first?.off ?? ""), isoSec: toNum(first?.iso ?? ""), hr: toNum(first?.hr ?? ""), speed: e.speed || null, rpe: toNum(e.rpe), notes: e.notes.trim() || null,
+        series: rowsToDetail(rows)
       };
     });
     if (items.length === 0) { setSaving(false); setError("Todos os exercícios estão marcados como não realizados. Volte e ajuste a lista."); return; }
@@ -455,35 +450,42 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
       <div>
         <div className="text-xs font-semibold uppercase tracking-wider text-gold-soft">Registro do treino de hoje</div>
         <h2 className="font-display text-2xl font-bold text-white">Dados reais da execução</h2>
-        <p className="text-xs text-neutral-400">Os campos já vêm com o previsto na ficha. Altere o que foi diferente e toque em “Terminar treino”.</p>
+        <p className="text-xs text-neutral-400">Lance série a série: carga, repetições e eletro. Se não marcar nenhuma série, vale o previsto.</p>
       </div>
       {plan.items.map((it, n) => {
-        const e = entries[it.itemId] || defaults(it);
+        const e0 = entries[it.itemId] || defaults(it);
+        const rows: SetRow[] = e0.series && e0.series.length ? e0.series : buildSeries(it, e0);
+        const e: Entry = { ...e0, series: rows };
         const cont = e.contraction || (it.isTime ? "iso" : "conc_exc");
         const iso = cont === "iso";
+        const base = defaults(it);
+        const open = openEx === n && !e.skipped;
+        const doneN = rows.filter(r => r.done).length;
+        const allDone = rows.length > 0 && doneN === rows.length;
+        const loads = rows.map(r => r.load.trim()).filter(Boolean);
+        const evalRows = doneN ? rows.filter(r => r.done) : rows;
+        const l0 = toNum(evalRows[0]?.load ?? ""), l1 = toNum(evalRows[evalRows.length - 1]?.load ?? "");
+        const delta = l0 && l1 !== null && l0 > 0 ? Math.round(((l1 - l0) / l0) * 100) : null;
         const prevLine = [`${it.sets} ${isCardio(it.category) ? "ciclos" : "séries"}`, it.reps ? (it.isTime ? `${it.reps}` : `${it.reps} reps`) : null, it.load, it.hz ? `HTZ ${it.hz}` : null, it.onSec != null || it.offSec != null ? `ON/OFF ${it.onSec ?? "—"}s/${it.offSec ?? "—"}s` : null, it.isoSec != null ? `Isometria ${it.isoSec}s` : null, it.rest ? `${it.rest}s descanso` : null].filter(Boolean).join(" · ");
+        const lastLine = it.last ? `Última vez (${fmtShort(it.last.date)}): ${it.last.series ? it.last.series.map(x => (x.load != null ? `${x.load}` : "—")).join(" · ") + " kg" : [it.last.sets ? `${it.last.sets} séries` : null, it.last.loadKg != null ? kg(it.last.loadKg) : null, it.last.reps != null ? (it.isTime ? `${it.last.reps}s` : `${it.last.reps} reps`) : null].filter(Boolean).join(" · ")}` : null;
         return (
-          <div key={it.itemId} className={`rounded-2xl border border-gold/20 bg-white/[.025] p-4 transition ${e.skipped ? "opacity-50" : ""}`}>
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-gold-soft">Exercício {n + 1}</div>
-                <div className="font-display text-lg font-bold leading-tight text-white">{it.name}</div>
-                <div className="mt-0.5 text-[11px] text-neutral-400">Previsto: {prevLine}</div>
-                {it.last && <div className="text-[11px] text-neutral-500">Última vez ({fmtShort(it.last.date)}): {[it.last.sets ? `${it.last.sets} séries` : null, it.last.loadKg != null ? kg(it.last.loadKg) : null, it.last.reps != null ? (it.isTime ? `${it.last.reps}s` : `${it.last.reps} reps`) : null].filter(Boolean).join(" · ")}</div>}
-              </div>
+          <div key={it.itemId} className={`overflow-hidden rounded-2xl border transition ${open ? "border-gold-light bg-gradient-to-b from-[#1b150a] to-[#0f0f0f] shadow-[0_0_26px_rgba(214,168,79,.14)]" : "border-gold/20 bg-white/[.025]"} ${e.skipped ? "opacity-50" : ""}`}>
+            <div className="flex items-center gap-3 p-3.5">
+              <button type="button" onClick={() => setOpenEx(open ? -1 : n)} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border text-sm font-extrabold ${allDone && !e.skipped ? "border-gold-light bg-gold-light text-black" : "border-gold/40 text-gold-light"}`}>{allDone && !e.skipped ? <Check size={16} /> : n + 1}</span>
+                <span className="min-w-0">
+                  <span className="block truncate font-display text-base font-bold leading-tight text-white">{it.name}</span>
+                  <span className="block truncate text-[11px] text-neutral-400">{doneN}/{rows.length} séries{loads.length ? ` · ${loads.join(" → ")} kg` : ""}</span>
+                </span>
+                {!e.skipped && <span className={`ml-auto shrink-0 text-xs font-extrabold ${delta !== null && delta > 0 ? "text-emerald-300" : "text-neutral-500"}`}>{delta !== null && delta > 0 ? `▲ +${delta}%` : doneN ? "carga igual" : "pendente"}</span>}
+              </button>
               <button type="button" aria-pressed={e.skipped} onClick={() => toggleSkip(it.itemId, e)} className={`shrink-0 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition ${e.skipped ? "border-rose-400/60 bg-rose-500/15 text-rose-200" : "border-white/15 text-neutral-300 hover:border-gold/50"}`}>{e.skipped ? "Não realizado" : "Realizado"}</button>
             </div>
-            {!e.skipped && (
-              <div className="mt-3 space-y-3">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <Stepper label="Séries feitas" value={e.sets} onChange={v => setField(it.itemId, e, { sets: v })} max={50} />
-                  <Stepper label="Carga" suffix="kg" value={e.load} onChange={v => setField(it.itemId, e, { load: v })} step={2.5} max={2000} decimals />
-                  <Stepper label={iso ? "Tempo / isometria" : "Repetições"} suffix={iso ? "segundos" : "por série"} value={e.reps} onChange={v => setField(it.itemId, e, { reps: v })} step={iso ? 5 : 1} max={3600} />
-                  <Stepper label="HTZ" suffix="Hz" value={e.hr} onChange={v => setField(it.itemId, e, { hr: v })} step={5} min={1} max={400} />
-                  <Stepper label="Tempo ON" suffix="segundos" value={e.on} onChange={v => setField(it.itemId, e, { on: v })} step={1} max={600} />
-                  <Stepper label="Tempo OFF" suffix="segundos" value={e.off} onChange={v => setField(it.itemId, e, { off: v })} step={1} max={600} />
-                  <Stepper label="Tempo isometria" suffix="segundos" value={e.iso} onChange={v => setField(it.itemId, e, { iso: v })} step={5} max={3600} />
-                </div>
+            {open && (
+              <div className="space-y-3 px-3.5 pb-4">
+                <SetLog rows={rows} onRows={r => setField(it.itemId, e, { series: r })} base={{ hr: base.hr, on: base.on, off: base.off, iso: base.iso }} timeMode={iso || it.isTime}
+                  prevLine={prevLine} lastLine={lastLine} last={it.last ? { loadKg: it.last.loadKg, series: it.last.series } : null}
+                  onAllDone={() => setOpenEx(n + 1 < plan.items.length ? n + 1 : -1)} />
                 <label className="block"><span className="label">Contração realizada</span>
                   <select className="input" value={cont} onChange={ev => setField(it.itemId, e, { contraction: ev.target.value })} aria-label={`Contração de ${it.name}`}>
                     {CONTRACTION_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
