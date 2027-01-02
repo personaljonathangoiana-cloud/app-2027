@@ -19,7 +19,7 @@ export type PlanItem = {
   primary_muscles?: string[] | null; secondary_muscles?: string[] | null; stabilizer_muscles?: string[] | null; // ajuste só desta ficha (null = biblioteca)
 };
 export type Payment = {
-  classes?: number | null;
+  classes?: number | null; student_informed_at?: string | null;
   id: string; student_id: string; amount: number; due_at: string | null; paid_at: string | null; payment_method: string | null;
   status: "pending" | "paid" | "overdue" | "cancelled"; notes: string | null; reference_month: string | null;
   students?: { full_name: string } | null;

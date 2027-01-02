@@ -19,7 +19,8 @@ import ConquestCelebration from "@/components/conquest-celebration";
 import StudentPromotions from "@/components/student-promotions";
 import { benefitLabel, type Promotion } from "@/lib/promotions";
 import { pixPayload } from "@/lib/pix";
-import { getHandle, settleByNsu } from "@/lib/infinitepay";
+import { settleByNsu } from "@/lib/infinitepay";
+import { pixAutoEnabled } from "@/lib/pix-infinitepay";
 import { firstName, fmtDate, money, fmtTime, spDateOf, spParts, todayISO } from "@/lib/format";
 import { rows, type Announcement, type Appointment } from "@/lib/types";
 
@@ -31,7 +32,7 @@ export default async function StudentHome({ searchParams }: { searchParams: Prom
   const { retro: retroParam, pago, order_nsu, slug, transaction_nsu } = await searchParams;
   if (order_nsu && slug && transaction_nsu) await settleByNsu({ orderNsu: order_nsu, slug, transactionNsu: transaction_nsu }).catch(() => null);
   const ctx = await requireStudent();
-  const ipAuto = !!(await getHandle(ctx.adminId));
+  const ipAuto = await pixAutoEnabled(ctx.adminId);
   const db = createServiceClient();
   const paidRenewal = pago === "1";
   const [trainer, balance, apptRes, annRes, msgRes, retro, report, ckRes, bdRes] = await Promise.all([
