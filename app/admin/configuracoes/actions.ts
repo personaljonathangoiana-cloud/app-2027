@@ -58,7 +58,7 @@ export async function savePix(fd: FormData) {
     }
     if (!erro) {
       const { error } = await supabase.from("trainer_settings").upsert({
-        admin_id: user.id, pix_key: s(fd, "pix_key", 140) || null, pix_name: s(fd, "pix_name", 25) || null, pix_city: s(fd, "pix_city", 15) || null,
+        admin_id: user.id, pix_key: s(fd, "pix_key", 140) || null, pix_name: s(fd, "pix_name", 25) || null, pix_city: s(fd, "pix_city", 15) || null, pix_method: s(fd, "pix_method", 12) === "chave" ? "chave" : "infinitepay",
         payment_link: link || null, pix_qr_url: /^https:\/\//i.test(s(fd, "pix_qr_url", 600)) ? s(fd, "pix_qr_url", 600) : null,
         updated_at: new Date().toISOString()
       }, { onConflict: "admin_id" });

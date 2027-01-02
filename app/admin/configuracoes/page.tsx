@@ -43,6 +43,11 @@ export default async function SettingsPage() {
         <h3 className="card-title">Pix para renovação de pacote</h3>
         <p className="text-xs text-neutral-400">Aparece para o aluno quando o pacote está acabando, com o valor do último pacote dele.</p>
         <div className="grid gap-4 sm:grid-cols-3">
+          <label className="block sm:col-span-3"><span className="label">Como o aluno paga o Pix</span>
+            <select name="pix_method" defaultValue={(st as { pix_method?: string | null }).pix_method === "chave" ? "chave" : "infinitepay"} className="input">
+              <option value="infinitepay">Pela InfinitePay (baixa automática)</option>
+              <option value="chave">Pela minha chave Pix (copia e cola, eu confirmo)</option>
+            </select></label>
           <label className="block sm:col-span-3"><span className="label">Chave Pix</span><input name="pix_key" defaultValue={(st as { pix_key?: string | null }).pix_key || ""} className="input" placeholder="CPF, e-mail, telefone ou chave aleatória" /></label>
           <label className="block sm:col-span-2"><span className="label">Nome do recebedor</span><input name="pix_name" maxLength={25} defaultValue={(st as { pix_name?: string | null }).pix_name || ""} className="input" /></label>
           <label className="block"><span className="label">Cidade</span><input name="pix_city" maxLength={15} defaultValue={(st as { pix_city?: string | null }).pix_city || ""} className="input" /></label>

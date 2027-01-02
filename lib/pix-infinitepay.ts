@@ -5,9 +5,11 @@ import { pixPayload } from "@/lib/pix";
 
 /** Chave Pix cadastrada em Configurações: quando existe, o Pix é o copia e cola estático (sem InfinitePay, sem e-mail, sem verificação). */
 async function staticPixConfig(adminId: string): Promise<{ key: string; name: string; city: string } | null> {
-  const { data } = await createServiceClient().from("trainer_settings").select("pix_key, pix_name, pix_city, display_name").eq("admin_id", adminId).maybeSingle();
-  const c = data as { pix_key: string | null; pix_name: string | null; pix_city: string | null; display_name: string | null } | null;
+  const { data } = await createServiceClient().from("trainer_settings").select("pix_key, pix_name, pix_city, display_name, pix_method").eq("admin_id", adminId).maybeSingle();
+  const c = data as { pix_key: string | null; pix_name: string | null; pix_city: string | null; display_name: string | null; pix_method: string | null } | null;
   if (!c?.pix_key?.trim()) return null;
+  // Só usa a chave quando o personal escolheu "chave" em Configurações; com a InfinitePay escolhida, a chave fica guardada sem uso.
+  if (c.pix_method !== "chave" && (await getHandle(adminId))) return null;
   return { key: c.pix_key.trim(), name: c.pix_name || c.display_name || "Personal", city: c.pix_city || "Sao Paulo" };
 }
 /** O Pix pelo app está disponível: por chave Pix (estático) ou pela InfinitePay. */
