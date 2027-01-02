@@ -18,6 +18,9 @@ export default function StudentForm({ action, student, submitLabel }: { action: 
           <Field label="Instagram" className="sm:col-span-2"><InstagramField defaultValue={(() => { const ig = (st as { instagram?: string | null } | null | undefined)?.instagram || ""; return isValidInstagram(ig) ? ig : ""; })()} /></Field>
           <Field label="Data de nascimento"><input name="birth_date" type="date" defaultValue={st?.birth_date || ""} className="input" /></Field>
           <Field label="Início do acompanhamento"><input name="start_date" type="date" defaultValue={st?.start_date || new Date().toISOString().slice(0, 10)} className="input" /></Field>
+          <Field label="Tipo de treino">
+            <select name="remote_training" defaultValue={st?.remote_training ? "1" : "0"} className="input"><option value="0">Presencial</option><option value="1">À distância (o aluno treina pelo app)</option></select>
+          </Field>
           {st && (
             <Field label="Status">
               <select name="status" defaultValue={st.status} className="input"><option value="active">Ativo</option><option value="inactive">Inativo</option></select>

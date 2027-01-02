@@ -14,6 +14,11 @@ export default function PlanFields({ plan }: { plan?: WorkoutPlan | null }) {
       <label className="block"><span className="label">Quantidade de treinos</span>
         <select name="workouts" defaultValue={String(plan ? planWorkouts(plan) : 3)} className="input">{Array.from({ length: MAX_WORKOUTS }, (_, i) => i + 1).map(n => <option key={n} value={n}>{optionLabel(n)}</option>)}</select>
       </label>
+      <label className="block sm:col-span-2"><span className="label">Treino à distância</span>
+        <select name="remote" defaultValue={plan?.remote === true ? "true" : plan?.remote === false ? "false" : ""} className="input">
+          <option value="">Seguir o cadastro do aluno</option><option value="true">À distância: o aluno inicia e registra séries, cargas e repetições no app dele</option><option value="false">Presencial: você conduz o treino</option>
+        </select>
+      </label>
       <label className="block"><span className="label">Ordem</span><input name="sort_order" type="number" min={0} defaultValue={plan?.sort_order ?? 0} className="input" /></label>
       <p className="-mt-2 text-[11px] text-neutral-500 sm:col-span-2">Você lança cada treino uma vez e eles se repetem em sequência: A, B, C e volta para o A. Se o aluno faltar, continua de onde parou.</p>
       <label className="block sm:col-span-2"><span className="label">Total de aulas até trocar a ficha (opcional)</span><input name="total_sessions" type="number" min={2} max={1000} defaultValue={plan?.total_sessions ?? ""} className="input" placeholder="Ex.: 12" /><span className="mt-1 block text-xs text-neutral-500">Soma todos os treinos feitos nesta ficha. Você recebe um alerta no app quando o aluno fizer o penúltimo. Deixe em branco para não ser avisado.</span></label>

@@ -1,7 +1,7 @@
 export type Student = {
   id: string; admin_id: string; full_name: string; birth_date: string | null; phone: string | null; email: string | null;
   start_date: string | null; goals: string | null; notes: string | null; restrictions: string | null;
-  monthly_fee: number | null; due_day: number | null; status: "active" | "inactive"; created_at: string;
+  monthly_fee: number | null; due_day: number | null; status: "active" | "inactive"; created_at: string; remote_training?: boolean;
 };
 export type Exercise = {
   id: string; name: string; description: string | null; video_path: string | null; video_url: string | null;
@@ -10,7 +10,7 @@ export type Exercise = {
 };
 export type WorkoutPlan = {
   id: string; admin_id?: string; student_id: string; name: string; weekday: string | null; notes: string | null;
-  active: boolean | null; focus: string | null; sort_order: number | null; total_sessions?: number | null; workouts?: number | null; workout_names?: string[] | null; workout_days?: string[] | null; created_at?: string; published_at?: string | null;
+  active: boolean | null; focus: string | null; sort_order: number | null; total_sessions?: number | null; remote?: boolean | null; workouts?: number | null; workout_names?: string[] | null; workout_days?: string[] | null; created_at?: string; published_at?: string | null;
 };
 export type PlanItem = {
   workout_no?: number | null; // 1 = Treino A, 2 = Treino B...
@@ -39,7 +39,7 @@ export type Message = { id: string; student_id: string; sender: "trainer" | "stu
 export type Announcement = { id: string; student_id: string | null; title: string; body: string; created_at: string; students?: { full_name: string } | null };
 export type WorkoutSession = {
   id: string; student_id: string; plan_id: string | null; plan_name: string | null; completed_at: string;
-  notes: string | null; duration_minutes: number | null; effort: number | null; students?: { full_name: string } | null;
+  notes: string | null; duration_minutes: number | null; effort: number | null; remote?: boolean | null; students?: { full_name: string } | null;
 };
 export type TrainerSettings = {
   admin_id: string; display_name: string; brand_name: string; brand_subtitle: string; motto: string;

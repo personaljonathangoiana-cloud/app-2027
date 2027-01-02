@@ -13,6 +13,7 @@ import type { RetroData } from "@/lib/retrospective";
 import SetLog from "@/components/set-log";
 import { aggregateRows, effectiveRows, rowsToDetail, type SetRow } from "@/lib/set-log";
 import { checkInStudent, saveTrainerWorkout } from "@/app/admin/alunos/[id]/treino-actions";
+import { saveRemoteWorkout } from "@/app/aluno/remote-actions";
 import type { Report } from "@/lib/workout-report";
 import { CONTRACTION_OPTIONS } from "@/lib/contraction";
 import type { SheetExercise, SheetPlan } from "@/lib/start-workout-data";
@@ -94,7 +95,7 @@ function Tile({ icon, label, value, sub }: { icon: React.ReactNode; label: strin
   );
 }
 
-export default function StartWorkout({ studentId, studentName, plans, todayCheckin, newPlanHref, viewOnly = false, trigger }: { studentId: string; studentName: string; plans: SheetPlan[]; todayCheckin: { id: string; at: string } | null; newPlanHref: string; /** só mostra os exercícios (sem check-in, registro nem relatório) — usado na biblioteca de treinos */ viewOnly?: boolean; /** no modo viewOnly, o botão que abre o treino */ trigger?: (open: () => void) => React.ReactNode }) {
+export default function StartWorkout({ studentId, studentName, plans, todayCheckin, newPlanHref, viewOnly = false, remote = false, trigger }: { studentId: string; studentName: string; plans: SheetPlan[]; todayCheckin: { id: string; at: string } | null; newPlanHref: string; /** só mostra os exercícios (sem check-in, registro nem relatório) — usado na biblioteca de treinos */ viewOnly?: boolean; /** treino à distância: o aluno faz pelo próprio celular (sem check-in; salva como treino do aluno) */ remote?: boolean; /** no modo viewOnly, o botão que abre o treino */ trigger?: (open: () => void) => React.ReactNode }) {
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
@@ -129,7 +130,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
   const autoT0 = useRef(0);
   const touch = useRef<{ x: number; y: number } | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
-  const draftKey = `jg-trainer-draft-${studentId}`;
+  const draftKey = `${remote ? "jg-remote-draft" : "jg-trainer-draft"}-${studentId}`;
 
   const plan = useMemo(() => plans.find(p => p.id === planId) || null, [plans, planId]);
   const ex = plan?.items[idx] || null;
@@ -178,6 +179,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
     setCkError(null);
     if (stage === "run") { openSheet(); return; }              // treino em andamento: só retoma
     if (stage === "summary") { setReport(null); setStage("pick"); } // treino anterior já concluído: começa outro
+    if (remote) { openSheet(); return; } // à distância: sem check-in, abre direto (openSheet já retoma o rascunho)
     if (checkinId) {
       if (stage !== "summary" && loadDraft()) { openSheet(); return; } // rascunho de hoje: retoma
       setExtraMode(true); setTrial(false); setConfirmOpen(true);       // já houve check-in hoje: pergunta se é outra aula
@@ -262,7 +264,8 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
       };
     });
     if (items.length === 0) { setSaving(false); setError("Todos os exercícios estão marcados como não realizados. Volte e ajuste a lista."); return; }
-    const res = await saveTrainerWorkout(studentId, { planId: p.planId, workoutNo: p.workoutNo, startedAt, notes: null, checkinId, items }).catch(() => null);
+    const payload = { planId: p.planId, workoutNo: p.workoutNo, startedAt, notes: null, checkinId: remote ? null : checkinId, items };
+    const res = await (remote ? saveRemoteWorkout(payload) : saveTrainerWorkout(studentId, payload)).catch(() => null);
     setSaving(false);
     if (!res) { setError("Não foi possível salvar agora. Seus dados continuam guardados — tente novamente."); return; }
     if (!res.ok) { setError(res.error); return; }
@@ -352,7 +355,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
     <div className="space-y-4 p-4 sm:p-6">
       <div>
         <h2 className="font-display text-2xl font-bold text-white">{plans.length > 1 ? "Escolha o treino" : "Treino"}</h2>
-        <p className="text-sm text-neutral-400">Treinos de {studentName.split(" ")[0]}, na ordem da ficha. Os dados ficam guardados se você fechar esta tela.</p>
+        <p className="text-sm text-neutral-400">{remote ? "Seus treinos, na ordem da ficha." : `Treinos de ${studentName.split(" ")[0]}, na ordem da ficha.`} Os dados ficam guardados se você fechar esta tela.</p>
       </div>
       {draft && (() => {
         const dp = plans.find(p => p.id === draft.planId)!;
@@ -566,7 +569,7 @@ export default function StartWorkout({ studentId, studentName, plans, todayCheck
       {viewOnly ? trigger?.(viewStart) : <section className="relative overflow-hidden rounded-3xl border border-gold/40 p-4 sm:p-5" style={{ background: "radial-gradient(90% 140% at 0% 0%, rgba(214,168,79,.22), transparent 65%), linear-gradient(180deg,#14110b,#0a0a0a)" }}>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-[.2em] text-gold-soft">Treino guiado</div>
+            <div className="text-[11px] font-semibold uppercase tracking-[.2em] text-gold-soft">{remote ? "Treino à distância" : "Treino guiado"}</div>
             {suggested ? (
               <>
                 <div className="truncate font-display text-xl font-bold text-white sm:text-2xl">{suggested.name}</div>

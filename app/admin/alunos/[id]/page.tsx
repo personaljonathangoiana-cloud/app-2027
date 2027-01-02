@@ -58,6 +58,16 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
   const suggestedAmount = payments.find(p => Number(p.classes || 0) === suggestedClasses && Number(p.amount) > 0)?.amount;
   const assessments = rows<Assessment>(assessRes.data);
   const workouts = rows<WorkoutSession>(workoutsRes.data);
+  // treinos feitos à distância: séries, cargas e repetições que o aluno registrou
+  type RemoteItem = { session_id: string; exercise_name: string | null; sets_done: number | null; load_kg: number | null; reps_done: number | null; sets_detail: { n?: number; load: number | null; reps: number | null; done?: boolean }[] | null };
+  const remoteIds = workouts.filter(w => w.remote).map(w => w.id);
+  const remoteItems = remoteIds.length ? rows<RemoteItem>((await supabase.from("workout_session_items").select("session_id, exercise_name, sets_done, load_kg, reps_done, sets_detail").in("session_id", remoteIds)).data) : [];
+  const kgTxt = (n: number | null | undefined) => (n === null || n === undefined ? "—" : n.toLocaleString("pt-BR", { maximumFractionDigits: 1 }));
+  const itemLine = (it: RemoteItem) => {
+    const d = Array.isArray(it.sets_detail) ? it.sets_detail.filter(x => x.done !== false) : [];
+    if (d.length) return `${d.length} séries: ${d.map(x => `${kgTxt(x.load)} kg × ${x.reps ?? "—"}`).join(" · ")}`;
+    return `${it.sets_done ?? "—"} séries · ${kgTxt(it.load_kg)} kg × ${it.reps_done ?? "—"}`;
+  };
   const appts = rows<Appointment>(apptRes.data);
   const today = todayISO();
   const balance = await getClassBalance(supabase, id).catch(() => null);
@@ -130,9 +140,21 @@ export default async function StudentDetail({ params }: { params: Promise<{ id: 
               {workouts.length === 0 ? <p className="py-6 text-center text-sm text-neutral-500">O aluno ainda não registrou treinos no app.</p> : (
                 <ul className="divide-y divide-neutral-800 text-sm">
                   {workouts.map(w => (
-                    <li key={w.id} className="flex items-center justify-between gap-2 py-2.5">
-                      <div><p className="font-medium">{w.plan_name || "Treino"}</p>{w.notes && <p className="line-clamp-1 text-xs text-neutral-500">“{w.notes}”</p>}</div>
-                      <div className="text-right text-xs text-neutral-400">{fmtDate(w.completed_at, { dateStyle: "short", timeStyle: "short" })}{w.effort ? <span className="block">esforço {w.effort}/10</span> : null}</div>
+                    <li key={w.id} className="py-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div><p className="font-medium">{w.plan_name || "Treino"}{w.remote && <span className="ml-2 rounded-full border border-gold/50 bg-gold/10 px-2 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-wide text-gold-soft">À distância</span>}</p>{w.notes && <p className="line-clamp-1 text-xs text-neutral-500">“{w.notes}”</p>}</div>
+                        <div className="text-right text-xs text-neutral-400">{fmtDate(w.completed_at, { dateStyle: "short", timeStyle: "short" })}{w.duration_minutes ? <span className="block">{w.duration_minutes} min</span> : null}{w.effort ? <span className="block">esforço {w.effort}/10</span> : null}</div>
+                      </div>
+                      {w.remote && remoteItems.some(it => it.session_id === w.id) && (
+                        <details className="mt-1.5 text-xs text-neutral-300">
+                          <summary className="cursor-pointer text-gold-soft">Ver séries, cargas e repetições</summary>
+                          <ul className="mt-1.5 space-y-1">
+                            {remoteItems.filter(it => it.session_id === w.id).map((it, k) => (
+                              <li key={k}><span className="font-medium text-white">{it.exercise_name || "Exercício"}</span><span className="block text-neutral-400">{itemLine(it)}</span></li>
+                            ))}
+                          </ul>
+                        </details>
+                      )}
                     </li>
                   ))}
                 </ul>

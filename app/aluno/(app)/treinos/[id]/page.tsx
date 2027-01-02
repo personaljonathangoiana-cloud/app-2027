@@ -11,6 +11,10 @@ import { isUuid } from "@/lib/forms";
 import { rows, type PlanItem } from "@/lib/types";
 import WorkoutRunner, { type RunnerItem } from "@/components/workout-runner";
 import { finishWorkout } from "@/app/aluno/actions";
+import StartWorkout from "@/components/start-workout";
+import { buildStartPlans } from "@/lib/start-workout-data";
+import { remotePlanIds } from "@/lib/remote-training";
+import type { ServerSupabase } from "@/lib/auth";
 
 export const metadata = { title: "Treino" };
 
@@ -48,6 +52,10 @@ export default async function StudentWorkout({ params, searchParams }: { params:
     for (const li of sorted) if (li.actual_load && !lastLoad.has(li.exercise_id)) lastLoad.set(li.exercise_id, li.actual_load);
   }
 
+  // treino à distância: o aluno pode iniciar e registrar séries, cargas e repetições pelo próprio celular
+  const isRemote = (await remotePlanIds(db, ctx.student.id)).has(plan.id);
+  const remotePlans = isRemote ? (await buildStartPlans(db as unknown as ServerSupabase, ctx.student.id)).filter(p => p.planId === plan.id) : [];
+
   const runnerItems: RunnerItem[] = items.filter(i => i.exercises).map(i => ({
     id: i.id,
     exerciseId: i.exercise_id,
@@ -79,6 +87,7 @@ export default async function StudentWorkout({ params, searchParams }: { params:
 
   return (
     <div className="space-y-3">
+      {isRemote && remotePlans.length > 0 && <StartWorkout remote studentId={ctx.student.id} studentName={ctx.student.full_name} plans={remotePlans} todayCheckin={null} newPlanHref="/aluno/treinos" />}
       {filled.length > 1 && (
         <div className="flex flex-wrap gap-2">
           {filled.map(n => (

@@ -19,6 +19,7 @@ function studentPayload(fd: FormData) {
     goals: sOrNull(fd, "goals", 2000),
     restrictions: sOrNull(fd, "restrictions", 2000),
     notes: sOrNull(fd, "notes", 4000),
+    remote_training: s(fd, "remote_training") === "1",
     instagram: (() => { const raw = s(fd, "instagram", 60); const u = cleanInstagram(raw); return isValidInstagram(u) ? u : raw.toLowerCase() === "não tenho" ? "não tenho" : null; })()
   };
 }

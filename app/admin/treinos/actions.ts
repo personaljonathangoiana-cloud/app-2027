@@ -100,6 +100,7 @@ function planPayload(fd: FormData) {
     notes: sOrNull(fd, "notes", 3000),
     sort_order: intOrNull(fd, "sort_order") ?? 0,
     workouts: inRange(intOrNull(fd, "workouts")),
+    remote: s(fd, "remote") === "true" ? true : s(fd, "remote") === "false" ? false : null,
     total_sessions: (() => { const t = intOrNull(fd, "total_sessions"); return t && t >= 2 && t <= 1000 ? t : null; })()
   };
 }
