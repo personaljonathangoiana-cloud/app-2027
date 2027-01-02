@@ -50,7 +50,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         <td><div className="flex items-center gap-3"><Avatar name={p.students?.full_name || "?"} size={34} /><div><Link href={`/admin/alunos/${p.student_id}`} className="font-semibold hover:text-gold-light">{p.students?.full_name}</Link><p className="text-xs text-neutral-500">{p.notes || (p.reference_month ? `Mensalidade ${monthLabel(p.reference_month, true)}` : "Lançamento")}</p></div></div></td>
         <td className="whitespace-nowrap">{fmtDate(p.due_at)}</td>
         <td className="whitespace-nowrap font-semibold">{money(p.amount, true)}</td>
-        <td><StatusBadge status={late ? "overdue" : p.status} />{p.status === "pending" && p.student_informed_at && <p className="mt-1 text-[11px] font-semibold text-gold-soft">Aluno avisou que pagou. Confira no extrato.</p>}{p.status === "paid" && <p className="mt-1 text-[11px] text-neutral-500">{fmtDate(p.paid_at)} · {p.payment_method || "—"}</p>}</td>
+        <td><StatusBadge status={late ? "overdue" : p.status} />{p.status === "paid" && <p className="mt-1 text-[11px] text-neutral-500">{fmtDate(p.paid_at)} · {p.payment_method || "—"}</p>}</td>
         <td>
           <div className="flex flex-wrap items-center justify-end gap-1.5">
             {p.status === "pending" && (
